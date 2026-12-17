@@ -62,7 +62,10 @@ function Invoke-InstallerStep([string]$Label, [switch]$ExpectFailure, [switch]$R
     if (!$Remove) { $options += @('/SP-','/NOICONS','/TASKS=""',"/DIR=`"$app`"") }
     if ($Media) { $options += '/MEDIA=1' }
     if ($Updates -in '0','1') { $options += "/UPDATES=$Updates" }
-    $process = Start-Process -FilePath $file -ArgumentList $options -WindowStyle Hidden -PassThru
+    # Inno runs removal from a temporary child that deletes unins000.exe after
+    # its parent exits. Wait for that tree before inspecting the directory.
+    # Setup itself must return while an opted-in media worker is still running.
+    $process = Start-Process -FilePath $file -ArgumentList $options -WindowStyle Hidden -PassThru -Wait:$Remove
     if ($Background) {
         # The wizard's background button uses the same event. Exercise the real installed helper.
         $signal = $null
