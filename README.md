@@ -4,7 +4,7 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터�
 
 ## 바로 사용하기
 
-1. `artifacts/MoaView-0.7.0-win-x64.zip`을 쓰기 가능한 폴더에 전부 푼다. 빌드한 작업 폴더에서는 이미 풀려 있는 `artifacts/MoaView-0.7.0-win-x64`를 사용해도 된다.
+1. [최신 릴리스](https://github.com/hssum9409/MoaView/releases/latest)의 **Assets**에서 [MoaView-0.7.0-win-x64.zip](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/MoaView-0.7.0-win-x64.zip)을 내려받아 쓰기 가능한 폴더에 전부 푼다. 비공개 저장소 접근 권한이 있는 계정으로 로그인해야 한다. 로컬 빌드에서는 `artifacts/MoaView-0.7.0-win-x64`를 사용해도 된다.
 2. **`MoaView.exe`** 를 실행한다. `MoaView.DecodeHost.exe`는 사진을 읽을 때 자동으로 시작되는 보조 프로그램이다. 실행 파일과 나머지 파일을 같은 폴더 구조로 유지한다.
 3. 파일이나 폴더를 창에 끌어다 놓거나 `Ctrl+O`를 누른다. 사진 한 장은 탐색기의 연결 프로그램으로 열 수 있다. 여러 폴더는 `Ctrl+Shift+O`로 함께 선택하거나 실행 인수로 나열한다.
 
@@ -176,6 +176,8 @@ dotnet run --project src/Viewer.App -c Release --no-restore
 ```
 
 ## 포터블 패키지 만들기
+
+버전별 ZIP과 체크섬을 GitHub에 올리는 방법은 [수동 릴리스 절차](docs/RELEASING.md)에 정리했다. 빌드와 검증은 Windows PC에서 실행한다.
 
 ```powershell
 .\tools\Package.ps1 -Name MoaView-local

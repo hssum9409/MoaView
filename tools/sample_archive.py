@@ -2,11 +2,15 @@
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "artifacts/samples"
-NAME = "MoaView-0.7.0-samples"
+VERSION = ElementTree.parse(ROOT / "Directory.Build.props").findtext("./PropertyGroup/Version")
+if not VERSION or len(VERSION.split(".")) != 3 or not all(part.isdecimal() for part in VERSION.split(".")):
+    raise ValueError("Invalid project version")
+NAME = f"MoaView-{VERSION}-samples"
 
 
 raw_examples = {

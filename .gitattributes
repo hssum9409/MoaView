@@ -1,0 +1,4 @@
+# Keep the original bytes of build inputs, test reports and packaged source files.
+* -text
+*.sh text eol=lf
+*.ico binary

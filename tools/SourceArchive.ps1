@@ -1,12 +1,17 @@
 # Export only authored inputs, lockfiles, documentation and notices.
-param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name='MoaView-0.7.0-source')
+param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name)
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$Name) {
+    $version=([xml](Get-Content -LiteralPath "$root\Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version.' }
+    $Name="MoaView-$version-source"
+}
 $out=Join-Path $root "artifacts\$Name.zip"
 if (Test-Path -LiteralPath $out) { throw 'Use a new archive name.' }
 [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out)) | Out-Null
 $inputs=@(
-    foreach ($file in '.gitignore','Directory.Build.props','Directory.Build.targets','global.json','NuGet.Config',
+    foreach ($file in '.gitattributes','.gitignore','Directory.Build.props','Directory.Build.targets','global.json','NuGet.Config',
             'Viewer.slnx','README.md','IMPLEMENTATION_PLAN.md') {
         Get-Item -LiteralPath (Join-Path $root $file) -Force
     }

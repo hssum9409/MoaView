@@ -1,6 +1,11 @@
-param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name='MoaView-0.7.0-win-x64', [switch]$NoZip)
+param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name, [switch]$NoZip)
 . "$PSScriptRoot\Environment.ps1"
 $ErrorActionPreference='Stop'
+if (!$Name) {
+    $version=([xml](Get-Content -LiteralPath "$RepoRoot\Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version.' }
+    $Name="MoaView-$version-win-x64"
+}
 function Invoke-DotnetBuildStep {
     & dotnet @args
     if ($LASTEXITCODE) { throw "dotnet failed with code $LASTEXITCODE" }

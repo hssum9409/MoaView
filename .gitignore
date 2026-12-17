@@ -8,3 +8,9 @@ artifacts/
 *.suo
 **/TestResults/
 **/__pycache__/
+**/Data/
+.env
+.env.*
+*.pfx
+*.p12
+*.key
