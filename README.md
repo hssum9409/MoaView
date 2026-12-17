@@ -2,9 +2,11 @@
 
 Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터블 시험판**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
 
-## 바로 사용하기
+## 소스와 샘플 받기
 
-1. [최신 릴리스](https://github.com/hssum9409/MoaView/releases/latest)의 **Assets**에서 [MoaView-0.7.0-win-x64.zip](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/MoaView-0.7.0-win-x64.zip)을 내려받아 쓰기 가능한 폴더에 전부 푼다. 비공개 저장소 접근 권한이 있는 계정으로 로그인해야 한다. 로컬 빌드에서는 `artifacts/MoaView-0.7.0-win-x64`를 사용해도 된다.
+[v0.7.0 릴리스](https://github.com/hssum9409/MoaView/releases/tag/v0.7.0)에서 [소스 ZIP](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/MoaView-0.7.0-source.zip), [샘플 ZIP](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/MoaView-0.7.0-samples.zip), [SHA-256 체크섬](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/SHA256SUMS.txt)을 받을 수 있다. **이 릴리스에는 실행 파일이 없다.** 영상 플러그인 등 외부 구성 요소의 [배포 조건 검토 결과](docs/DISTRIBUTION.md)를 확인할 수 있다.
+
+1. 소스 ZIP을 풀고 [Windows에서 로컬 빌드](#소스에서-빌드하기)를 진행한다. 포터블 빌드 결과는 `artifacts/MoaView-0.7.0-win-x64`에 있다.
 2. **`MoaView.exe`** 를 실행한다. `MoaView.DecodeHost.exe`는 사진을 읽을 때 자동으로 시작되는 보조 프로그램이다. 실행 파일과 나머지 파일을 같은 폴더 구조로 유지한다.
 3. 파일이나 폴더를 창에 끌어다 놓거나 `Ctrl+O`를 누른다. 사진 한 장은 탐색기의 연결 프로그램으로 열 수 있다. 여러 폴더는 `Ctrl+Shift+O`로 함께 선택하거나 실행 인수로 나열한다.
 
@@ -121,6 +123,22 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터�
 
 PowerShell 7, x64 C++ 빌드 도구와 Windows SDK, Git for Windows, Python 3.12 x64가 필요하다. 검증 자료 생성에는 FFmpeg가 필요하다. 이 작업 폴더에서는 Visual Studio Build Tools 2019, Python 3.12.4, FFmpeg 9.0.2, PowerShell 7.6.6을 사용했다. 처음 준비할 때는 SDK와 패키지를 내려받으므로 네트워크를 사용한다. 아래 명령은 프로젝트 루트에서 실행한다.
 
+### 실행용 폴더 만들기
+
+소스 ZIP을 푼 폴더에서 다음 명령을 순서대로 실행한다. 마지막 단계는 로컬에서 실행할 폴더만 만들며 GitHub에 게시하지 않는다.
+
+```powershell
+.\tools\Bootstrap.ps1
+.\tools\BuildNative.ps1
+.\tools\BuildRaw.ps1
+.\tools\BuildFrameReader.ps1
+.\tools\Package.ps1 -NoZip
+```
+
+### 개발 및 테스트
+
+아래는 전체 검증용 절차다. 이미 위 단계에서 도구와 라이브러리를 준비했다면 필요한 검사만 골라서 실행할 수 있다.
+
 ```powershell
 .\tools\Bootstrap.ps1
 .\tools\BuildNative.ps1 -CheckHeif
@@ -177,7 +195,7 @@ dotnet run --project src/Viewer.App -c Release --no-restore
 
 ## 포터블 패키지 만들기
 
-버전별 ZIP과 체크섬을 GitHub에 올리는 방법은 [수동 릴리스 절차](docs/RELEASING.md)에 정리했다. 빌드와 검증은 Windows PC에서 실행한다.
+로컬 검증용 실행 ZIP을 만드는 절차다. GitHub에는 [수동 릴리스 절차](docs/RELEASING.md)에 따라 소스·샘플 ZIP과 체크섬만 올린다.
 
 ```powershell
 .\tools\Package.ps1 -Name MoaView-local
@@ -198,4 +216,8 @@ python tools/verify_samples.py .\artifacts\MoaView-local
 - [Viewer.Web](src/Viewer.Web)의 가져오기는 중지했다. 모의 전송을 쓰는 개발용 시험에서만 호출할 수 있다.
 - [Viewer.Imaging](src/Viewer.Imaging)과 [Native](src/Native)는 WIC, libwebp, libavif, dav1d, libheif, libde265, LibRaw, GoPro VC-5, Little CMS와 애니메이션 합성을 담당한다. [Viewer.DecodeHost](src/Viewer.DecodeHost)가 사진을 별도 프로세스에서 읽고 매핑된 메모리로 전달한다.
 - [Viewer.App](src/Viewer.App)은 WPF 창과 Windows 연동을 제공한다. [Video](src/Viewer.App/Video)는 첫 동영상에서 LibVLC를 시작한다. 영상 재생은 앱 프로세스 안에서 실행된다. 수동 이동 시 [FrameReader](src/Native/FrameReader.cpp)가 로컬 파일을 별도 프로세스에서 읽는다.
-- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.7.0.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다. 공개 배포에 앞서 영상 플러그인별 소스 제공과 코덱 배포 조건을 추가로 확인해야 한다.
+- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.7.0.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
+
+## 권리와 배포 범위
+
+MoaView 자체 코드와 예제에는 별도의 오픈소스 라이선스를 지정하지 않았다. 저장소의 공개 범위와 코드 재배포 허가는 구분된다. 외부 구성 요소는 각 원저작자의 라이선스를 따른다. 자세한 내용은 [배포 조건과 확인 범위](docs/DISTRIBUTION.md)를 참고한다.

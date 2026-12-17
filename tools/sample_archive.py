@@ -43,7 +43,7 @@ def examples():
     yield "06 비교와 변환/05 사진.avif", "한글 테스트/03.avif"
 
 
-def main():
+def sample_contents():
     manifest = (SAMPLES / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
     hashes = {path: digest for digest, path in (line.split("  ", 1) for line in manifest)}
     contents = {"시작하기.txt": (ROOT / "docs/기능확인.txt").read_bytes()}
@@ -63,6 +63,11 @@ def main():
     contents["02 프레임 이동/05 프레임 번호.mp4"] = (ROOT / "artifacts/checks/frames/counter.mp4").read_bytes()
     for title, (source, _) in raw_examples.items():
         contents["09 카메라 RAW/" + title] = (ROOT / "artifacts/checks/raw" / source).read_bytes()
+    return contents
+
+
+def main():
+    contents = sample_contents()
     output = ROOT / "artifacts" / (NAME + ".zip")
     with ZipFile(output, "x", ZIP_DEFLATED) as package:
         for name, data in contents.items():
