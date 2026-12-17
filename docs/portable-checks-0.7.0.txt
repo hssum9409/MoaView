@@ -1,0 +1,1037 @@
+PASS  493 SHA-256 entries and single root
+PASS  EXE 01.jpg loaded bundled runtime and PresentationCore.dll (2399 ms)
+PASS  Responsive 01.jpg window with matching title at 2884 ms
+PASS  EXE 02.webp loaded bundled runtime and MoaWebp.dll (559 ms)
+PASS  Responsive 02.webp window with matching title at 960 ms
+PASS  EXE 03.avif loaded bundled runtime and MoaAvif.dll (568 ms)
+PASS  Responsive 03.avif window with matching title at 890 ms
+PASS  EXE ..\color\pq.heic loaded bundled runtime and MoaHeif.dll (524 ms)
+PASS  Responsive ..\color\pq.heic window with matching title at 924 ms
+PASS  EXE ..\..\checks\raw\chart.dng loaded bundled runtime and MoaRaw.dll (541 ms)
+PASS  Responsive ..\..\checks\raw\chart.dng window with matching title at 936 ms
+PASS  EXE ..\..\checks\raw\package.eip loaded bundled runtime and MoaRaw.dll (586 ms)
+PASS  Responsive ..\..\checks\raw\package.eip window with matching title at 916 ms
+PASS  EXE 04.mp4 loaded bundled runtime and libvlc (1456 ms)
+PASS  Responsive 04.mp4 window with matching title at 1457 ms
+PASS  EXE first-a1.jpg loaded bundled runtime and PresentationCore.dll (1528 ms)
+PASS  Responsive first-a1.jpg window with matching title at 1529 ms
+PASS  EXE 압축 사진.cbz loaded bundled runtime and MoaWebp.dll (1730 ms)
+PASS  Responsive 압축 사진.cbz window with matching title at 1731 ms
+PASS  Command-line JPEG handed off to main view
+PASS  Buttons and keyboard after initial preview
+
+PASS  Broken first file recovers to WebP
+
+PASS  Close during startup
+
+PASS  Photo and two paths
+PASS  Empty folder preserves navigation
+PASS  Rotated via keyboard
+PASS  Button click routing Visible / Visible
+PASS  Escape closes panel
+PASS  Same name, size and timestamp
+PASS  Unicode names, rename, replace, delete and repopulate
+PASS  AVIF image with misleading MP4 extension
+PASS  Video identified from header
+PASS  Long local path and recovery from video
+PASS  SQLite thumbnail roundtrip
+PASS  Stale cache writes discarded after clear
+PASS  Damaged cache discarded
+PASS  SQLite recovers
+PASS  Key conflict detected
+PASS  Custom shortcut persisted
+PASS  Custom key shown in tooltip
+PASS  Default tooltip restored
+PASS  Default keys restored
+PASS  Keep existing shortcuts when adding video repeat
+PASS  Protect customized keys and initialize color options on upgrade
+PASS  Damaged settings use safe defaults
+
+PASS  Folder list is accessible during viewing
+PASS  Single photo exposes adjacent folder actions
+PASS  Single photo to next sibling folder
+PASS  Skip empty siblings in natural order
+PASS  Do not wrap past last folder by default
+PASS  Sibling wrap follows folder loop preference
+PASS  Reverse wrap to last sibling
+PASS  Duplicate folders collapsed, natural root order, files grouped
+PASS  Append preserves current photo and avoids duplicates
+PASS  Cross folder boundary in both directions
+PASS  Jump to first item in a2
+PASS  Jump to first item in a1
+PASS  Reverse names retain root order
+PASS  Newest inside each folder
+PASS  Sort persists
+PASS  Oldest inside each folder
+PASS  Smallest first leaves video session intact
+PASS  Largest first leaves video session intact
+PASS  Move active folder up without restarting video
+PASS  Move active folder down
+PASS  Selected folder jump
+PASS  Remove active folder without deleting files
+PASS  Child before next root
+PASS  Other folders refresh without moving current file
+PASS  No wrap at final root by default
+PASS  Wrap after final folder
+PASS  Grouped photo slideshow crosses to next folder
+PASS  New open supersedes queued multi-folder scan
+PASS  Empty folder leaves current list untouched
+PASS  Parent with only subfolders offers recursion and preserves selection
+PASS  Browse selected parent from first child
+PASS  Compact folder panel
+
+PASS  File association panel opens from settings
+PASS  Every supported extension present with no automatic registration
+PASS  Individual opt-out
+PASS  Bulk pictures use quoted commands and preserve file defaults
+PASS  Open With registration is distinguished from the real Windows default
+PASS  New version path changes require an explicit opt-in
+PASS  Refresh reads ProgID and Applications defaults without losing pending checks
+PASS  RAW bulk control and count are independent of ordinary pictures and movies
+PASS  One action registers candidates then opens the app-specific Windows settings target
+PASS  Registration action remains in view
+PASS  All 85 registered in Open With, SupportedTypes and Capabilities
+PASS  Current-user application registration
+PASS  Explicit unregister action
+PASS  Idempotent full registration
+PASS  Move installation and narrow registration without orphaned commands
+PASS  Conflict aborts entire selection before mutation
+PASS  Unregistration keeps foreign values and originally empty keys
+PASS  No automatic takeover of a legacy or opted-out registration
+PASS  Relocated copy offers migration without selecting extra formats
+PASS  Opting in migrates the same extension list and open commands, never default choices
+PASS  Default app actions and scrollable extension list fit at minimum size
+PASS  Same version at another path does not steal links
+PASS  Automatic updates reject foreign commands before writing
+PASS  Newer release follows opt-in even when the former folder is gone
+PASS  No repeated writes or automatic downgrade
+PASS  Opting out prevents later migrations
+
+[swscaler @ ...] deprecated pixel format used, make sure you did set range correctly
+[mjpeg @ ...] get_buffer() failed
+[mov,mp4,m4a,3gp,3g2,mj2 @ ...] moov atom not found
+[mov,mp4,m4a,3gp,3g2,mj2 @ ...] moov atom not found
+
+PASS  Explicit software decoder and autoplay off
+PASS  SRT accepted
+PASS  A-B section set
+PASS  Loop at selected position
+PASS  rotation.mp4 audio and video
+PASS  Rotated capture and displayed resolution
+PASS  Capture refuses existing target
+PASS  sample.mov audio and video
+PASS  motion.avi audio and video
+PASS  hevc.mp4 audio and video
+PASS  av1.mkv audio and video
+PASS  Movie repeat initially enabled
+PASS  End reached
+PASS  Replay after end
+PASS  Repeat preserves playback rate
+PASS  Seek and repeat at minimum window width
+PASS  Disable full-video repeat
+PASS  Switching to a photo cancels video repeat
+PASS  Recover after invalid video
+PASS  Animation pause loop.webp
+PASS  Single animation step loop.webp
+PASS  Animation pause loop.avif
+PASS  Single animation step loop.avif
+PASS  Animation pause loop.gif
+PASS  Single animation step loop.gif
+PASS  Animation pause blend.apng
+PASS  Single animation step blend.apng
+PASS  Finite APNG stops at last frame
+PASS  Start, advance and stop slideshow
+
+PASS  Five-frame GIF paused
+PASS  Stepping pauses playback
+PASS  Reuse the exact composited first frame on wrap
+PASS  Rapid steps accumulate
+PASS  Rapid reverse steps accumulate
+PASS  Reverse reconstructs the correct GIF pixels
+PASS  Reuse recently decoded frames while stepping backwards
+PASS  Slower hotkey
+PASS  Faster hotkey
+PASS  Measured GIF speeds 849 vs 93 ms
+PASS  Reverse loop.avif
+PASS  Frame cache reset for loop.avif
+PASS  Reverse loop.webp
+PASS  Frame cache reset for loop.webp
+PASS  Reverse blend.apng
+PASS  Frame cache reset for blend.apng
+PASS  Video has bidirectional frame controls and a time slider
+
+PASS  Different unvisited photo 0
+PASS  Different unvisited photo 1
+PASS  Different unvisited photo 2
+PASS  Random photo history
+PASS  Forward revisits history
+PASS  Custom slideshow interval persists
+PASS  Each slide once 0
+PASS  Each slide once 1
+PASS  Each slide once 2
+PASS  One second slideshow includes every photo
+PASS  Stop removes pending slide
+PASS  Start photos-only slideshow when the last entry is video
+PASS  Random photo history excludes video
+PASS  Going back cannot re-enter excluded video
+PASS  Clamp slide delay to two minutes
+PASS  Clamp slide delay to one second
+PASS  Switching to photo-only immediately skips current video
+
+PASS  Left and right from a single opened WebP traverse its folder
+PASS  Video is longer than slide interval
+PASS  Movie timer elapsed 1028ms
+PASS  Defaults are timed slides and sound off
+PASS  New video starts without audible PCM
+PASS  Startup sound on persisted
+PASS  New video plays with sound
+PASS  M only changes this playback
+PASS  Play to end keeps movie past interval
+PASS  Startup sound restored after temporary mute
+PASS  Sound preference applies on next open
+PASS  Sound off persists across videos
+PASS  Temporary unmute produces audio without changing defaults
+PASS  Stopped slides cancel video timeout
+PASS  Explicit sound-on restores an audible app volume
+PASS  F5 removes A-B repetition
+PASS  Consecutive videos each get one timer
+
+PASS  HEIC color description
+PASS  Current HDR output mode
+PASS  HDR and monitor profiles enabled by default
+PASS  WIC source profile visible
+PASS  Source ICC and test monitor ICC round trip
+PASS  Disable monitor ICC immediately
+PASS  Advanced Color bypasses stale and double monitor conversion
+PASS  Simulated HDR monitor selects real DXGI path
+PASS  HDR surface survives rotation and zoom
+PASS  Disable HDR without reopening
+PASS  Re-enable HDR without reopening
+PASS  Moving to simulated SDR removes DXGI overlay
+PASS  SDR file discards old transfer metadata
+PASS  12 MP HEIC preview 320 ms
+PASS  HEIC 4000 x 3000 at 1:1 515 ms
+
+PASS  FP16 source pq.heic
+GPU pq.heic RGBA16F linear R=12.3750 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source pq.avif
+GPU pq.avif RGBA16F linear R=12.6875 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source pq.png
+GPU pq.png RGBA16F linear R=12.2969 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source hlg.heic
+GPU hlg.heic RGBA16F linear R=2.5508 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source hlg.avif
+GPU hlg.avif RGBA16F linear R=2.5938 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source hlg-limited.png
+GPU hlg-limited.png RGBA16F linear R=2.5391 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  Monitor ICC output 128
+PASS  Invalid display ICC falls back
+
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+PASS  Split replaces single viewer inside the same window
+PASS  First pane retains the original photo
+PASS  No idle controls or reserved toolbar space
+PASS  Mouse reveals only the hovered pane without moving the image
+PASS  Overlay follows the mouse
+PASS  Leaving the pane hides its controls
+PASS  Tab and Right affect the selected pane only
+PASS  Resize to three panes without discarding state
+PASS  A wide video can use the left side with two pictures stacked on the right
+PASS  Rearrange and seek without restarting the player
+PASS  Movie keeps playing through manual navigation and two simultaneous slides
+PASS  Compact three-pane controls fit
+PASS  Narrowing frees the last pane
+PASS  Close split restores original selection
+PASS  Two stacked video players have independent playback
+PASS  Four folders populate a 2 by 2 cross
+PASS  Hover right divider to show the central join button
+PASS  Join button stays open across its clickable surface after pointer polling
+PASS  Join button disappears when moving away from the boundary
+PASS  Drag outside the button resizes the grid without merging
+PASS  Click central button to keep active bottom right and merge upward
+PASS  Merged pane right-click opens the split action
+PASS  Right-click split restores the dragged proportions
+PASS  All four slides stop together
+PASS  Only the two neighboring cells can be merged
+PASS  Right side tall, left side stacked via menu
+PASS  Two independent column merges
+PASS  Split only the active pair
+PASS  Restore all original sessions
+PASS  Stacked rows can retain both right-hand sessions
+PASS  Three columns combine the left pair
+PASS  Vertical divider in a three-column layout
+PASS  Three columns combine the right pair
+PASS  Changing presets keeps previous pane contents
+PASS  Sibling navigation affects only the selected pane
+Hidden video 904 -> 904 ms, visible=False, playing=False, track=-1, nonSilent=0
+PASS  Covered video stops advancing and stays silent
+PASS  Revealed video continues at its original position and mute state
+PASS  Right-click on a visible merged movie opens its menu
+PASS  Splitting through the movie input layer keeps the video session
+PASS  Leaving split releases retained sessions
+PASS  Compare four selected thumbnails
+PASS  Synchronize zoom and pan
+PASS  Unlinked pan is independent
+PASS  Compare returns to original
+PASS  Original video visible and playing after leaving split
+
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+PASS  Ordinary browsing creates no library database
+PASS  Marks survive a reload and distinguish identical file names
+PASS  Media, extension and minimum stars intersect in folder order
+PASS  Held only
+PASS  Favorites only
+PASS  Video only
+PASS  Named point and A–B bookmarks persisted
+PASS  Saved A–B loop restored
+PASS  Point clears range
+PASS  Save ordered roots, sort and second-folder position
+PASS  Fresh window restores selection and sorting
+PASS  Close stores current video position
+PASS  Resume at the stored time
+PASS  Start from first item
+PASS  Missing folder can be relinked
+PASS  Skip missing folder
+PASS  Relink replacement folder
+PASS  Forgetting a list preserves source files and timestamps
+
+PASS  CBZ opens directly from Explorer
+PASS  Filter unsafe and non-photo entries, natural folder and picture order
+PASS  Broken entry has an error
+PASS  Continue reading after a corrupt entry
+PASS  Windowed decoding keeps only nearby images
+PASS  Long list returns to single image
+PASS  No extracted image files on disk
+PASS  ZIP uses the same worker path
+PASS  Continuous view of local folder skips video
+PASS  Leave reader at original photo
+
+PASS  Find exact and similar photos in this list
+내용 일치   a.jpg  ·  b.jpg
+유사 후보   a.jpg  ·  c.jpg
+유사 후보   a.jpg  ·  d.png
+PASS  Same pixels in different files are separated from exact copies
+PASS  Duplicate search is read-only
+PASS  Preview batch export before creating any output
+PASS  Plan shows output names before any writes
+PASS  Batch continues past a corrupt file and blocks a second write to the same directory: 완료   ·   저장 5장   ·   실패 1장
+<test-folder>\사본
+PASS  Collisions block existing output folders
+PASS  Saved PNG is the requested size and aspect ratio
+PASS  HEIC, AVIF and rotated JPEG batch
+PASS  JPEG retains upright pixels without source metadata
+PASS  HEIC alpha survives PNG export
+PASS  Rename-only output is byte-identical
+PASS  Batch never changes source files or timestamps
+PASS  Cancel keeps only completed copies and clears temporary files
+
+PASS  Ctrl+M opens an empty playlist without starting an engine
+PASS  Music plays without a video window or duplicate tracks
+PASS  Photo changes, split, merge and a muted movie preserve the same music player
+PASS  Music mute disables real PCM output
+PASS  Start next track automatically
+PASS  Repeat one track after EOF
+PASS  End playlist without touching the displayed picture
+PASS  PCM for mp3
+PASS  PCM for m4a
+PASS  PCM for flac
+PASS  PCM for ogg
+PASS  PCM for opus
+PASS  PCM for wav
+PASS  PCM for aiff
+PASS  PCM for wma
+PASS  PCM for aac
+PASS  Clearing a playlist stops playback and keeps the files
+
+PASS  Pasting a page cannot start any download or replace the active photo
+PASS  Direct photo URLs are inactive in split view
+PASS  Local clipboard bitmap in a pane
+PASS  Local bitmap still pastes
+PASS  Local clipboard file opens in its own folder
+
+PASS  RAW and EIP keep folder navigation and name order
+PASS  RAW shows the embedded preview with actual sensor dimensions
+PASS  Thumbnail rendered in the filmstrip
+PASS  RAW camera metadata in the information panel
+PASS  100 percent uses fully developed sensor data
+PASS  Next opens correctly oriented portrait without a preview
+PASS  Portrait preview is upright
+PASS  Portrait development keeps the same orientation
+PASS  EIP is one photo and stays in the folder
+PASS  A late RAW result cannot overwrite the next selection
+PASS  Unsupported sensor stays labelled preview-only at 100 percent
+PASS  Malformed CR3 never starts movie playback
+PASS  Split RAW zoom leaves the other preview alone
+PASS  Independent RAW development in both panes
+PASS  Original photo and EIP hashes unchanged
+
+PASS  Fresh video defaults to repeat
+PASS  Movie loops with no extra click
+PASS  Current video can stop at its end
+PASS  GIF repeat visible even for a one-play file
+PASS  GIF repeat toggle stops on the last frame
+PASS  Space replays a stopped GIF without forcing repeat
+PASS  Per-file toggle does not change the next file default
+PASS  Slideshow takes priority over video repeat
+PASS  Ending slideshow restores the current repeat selection
+PASS  Movie and a one-play GIF keep looping in separate panes
+PASS  L changes only the active pane
+PASS  Step backwards on stopped GIF, now 2 / 2  4 / 5
+PASS  Other pane keeps playing while stepping a GIF
+PASS  Split GIF steps forward to the same last frame
+PASS  New repeat preferences default on
+PASS  Disabling GIF repeat overrides a file loop
+PASS  Disabling movie repeat applies to a fresh file
+PASS  Persisted repeat preference also updates the current video
+
+[mpeg2video @ ...] ignoring pic cod ext after 0
+[mpeg2video @ ...] get_buffer() failed
+[mpeg2video @ ...] thread_get_buffer() failed
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[vp9 @ ...] get_buffer() failed
+[vp9 @ ...] thread_get_buffer() failed
+[vp9 @ ...] get_buffer() failed
+[vp9 @ ...] thread_get_buffer() failed
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[swscaler @ ...] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ ...] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ ...] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ ...] deprecated pixel format used, make sure you did set range correctly
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+frame-dvd.mpg fps=25/1 duration=3400
+Rendered frame 7 at 941 ms, native 941 ms, Paused
+Rendered frame 11 at 941 ms, native 941 ms, Paused
+Rendered frame 14 at 941 ms, native 941 ms, Paused
+Rendered frame 15 at 941 ms, native 941 ms, Paused
+Rendered frame 15 at 941 ms, native 941 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 14 at 560 ms, native 941 ms, Paused
+PASS  Visible WPF frame 14, expected 14
+PASS  OemComma renders 14, got 14, then remains paused
+PASS  A decoded frame is available
+Rendered frame 15 at 600 ms, native 941 ms, Paused
+PASS  Visible WPF frame 15, expected 15
+PASS  OemPeriod renders 15, got 15, then remains paused
+PASS  A decoded frame is available
+Rendered frame 16 at 640 ms, native 941 ms, Paused
+PASS  Visible WPF frame 16, expected 16
+PASS  OemPeriod renders 16, got 16, then remains paused
+PASS  A decoded frame is available
+Rendered frame 15 at 600 ms, native 941 ms, Paused
+PASS  Visible WPF frame 15, expected 15
+PASS  OemComma renders 15, got 15, then remains paused
+Rendered frame 20 at 800 ms, native 941 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 13 at 520 ms, native 941 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-ts.ts fps=25/1 duration=4500
+Rendered frame 8 at 1060 ms, native 1060 ms, Paused
+Rendered frame 8 at 1060 ms, native 1060 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 7 at 280 ms, native 1060 ms, Paused
+PASS  Visible WPF frame 7, expected 7
+PASS  OemComma renders 7, got 7, then remains paused
+PASS  A decoded frame is available
+Rendered frame 8 at 320 ms, native 1060 ms, Paused
+PASS  Visible WPF frame 8, expected 8
+PASS  OemPeriod renders 8, got 8, then remains paused
+PASS  A decoded frame is available
+Rendered frame 9 at 360 ms, native 1060 ms, Paused
+PASS  Visible WPF frame 9, expected 9
+PASS  OemPeriod renders 9, got 9, then remains paused
+PASS  A decoded frame is available
+Rendered frame 8 at 320 ms, native 1060 ms, Paused
+PASS  Visible WPF frame 8, expected 8
+PASS  OemComma renders 8, got 8, then remains paused
+Rendered frame 13 at 520 ms, native 1060 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 6 at 240 ms, native 1060 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-24.mp4 fps=24/1 duration=4000
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 16 at 666 ms, native 651 ms, Paused
+PASS  Visible WPF frame 16, expected 16
+PASS  OemComma renders 16, got 16, then remains paused
+PASS  A decoded frame is available
+Rendered frame 17 at 708 ms, native 651 ms, Paused
+PASS  Visible WPF frame 17, expected 17
+PASS  OemPeriod renders 17, got 17, then remains paused
+PASS  A decoded frame is available
+Rendered frame 18 at 750 ms, native 651 ms, Paused
+PASS  Visible WPF frame 18, expected 18
+PASS  OemPeriod renders 18, got 18, then remains paused
+PASS  A decoded frame is available
+Rendered frame 17 at 708 ms, native 651 ms, Paused
+PASS  Visible WPF frame 17, expected 17
+PASS  OemComma renders 17, got 17, then remains paused
+Rendered frame 22 at 916 ms, native 651 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 15 at 625 ms, native 651 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-ntsc.mp4 fps=30000/1001 duration=3203
+Rendered frame 21 at 651 ms, native 651 ms, Paused
+Rendered frame 21 at 651 ms, native 651 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 20 at 667 ms, native 651 ms, Paused
+PASS  Visible WPF frame 20, expected 20
+PASS  OemComma renders 20, got 20, then remains paused
+PASS  A decoded frame is available
+Rendered frame 21 at 700 ms, native 651 ms, Paused
+PASS  Visible WPF frame 21, expected 21
+PASS  OemPeriod renders 21, got 21, then remains paused
+PASS  A decoded frame is available
+Rendered frame 22 at 734 ms, native 651 ms, Paused
+PASS  Visible WPF frame 22, expected 22
+PASS  OemPeriod renders 22, got 22, then remains paused
+PASS  A decoded frame is available
+Rendered frame 21 at 700 ms, native 651 ms, Paused
+PASS  Visible WPF frame 21, expected 21
+PASS  OemComma renders 21, got 21, then remains paused
+Rendered frame 26 at 867 ms, native 651 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 19 at 633 ms, native 651 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-25.webm fps=25/1 duration=3840
+Rendered frame 15 at 541 ms, native 541 ms, Paused
+Rendered frame 15 at 541 ms, native 541 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 14 at 560 ms, native 541 ms, Paused
+PASS  Visible WPF frame 14, expected 14
+PASS  OemComma renders 14, got 14, then remains paused
+PASS  A decoded frame is available
+Rendered frame 15 at 600 ms, native 541 ms, Paused
+PASS  Visible WPF frame 15, expected 15
+PASS  OemPeriod renders 15, got 15, then remains paused
+PASS  A decoded frame is available
+Rendered frame 16 at 640 ms, native 541 ms, Paused
+PASS  Visible WPF frame 16, expected 16
+PASS  OemPeriod renders 16, got 16, then remains paused
+PASS  A decoded frame is available
+Rendered frame 15 at 600 ms, native 541 ms, Paused
+PASS  Visible WPF frame 15, expected 15
+PASS  OemComma renders 15, got 15, then remains paused
+Rendered frame 20 at 800 ms, native 541 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 13 at 520 ms, native 541 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-60.mkv fps=500000/8333 duration=1600
+Rendered frame 35 at 550 ms, native 550 ms, Paused
+Rendered frame 35 at 550 ms, native 550 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 34 at 567 ms, native 550 ms, Paused
+PASS  Visible WPF frame 34, expected 34
+PASS  OemComma renders 34, got 34, then remains paused
+PASS  A decoded frame is available
+Rendered frame 35 at 583 ms, native 550 ms, Paused
+PASS  Visible WPF frame 35, expected 35
+PASS  OemPeriod renders 35, got 35, then remains paused
+PASS  A decoded frame is available
+Rendered frame 36 at 600 ms, native 550 ms, Paused
+PASS  Visible WPF frame 36, expected 36
+PASS  OemPeriod renders 36, got 36, then remains paused
+PASS  A decoded frame is available
+Rendered frame 35 at 583 ms, native 550 ms, Paused
+PASS  Visible WPF frame 35, expected 35
+PASS  OemComma renders 35, got 35, then remains paused
+Rendered frame 40 at 667 ms, native 550 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 33 at 550 ms, native 550 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-variable.mp4 fps=1440/79 duration=5267
+Rendered frame 13 at 650 ms, native 650 ms, Paused
+Rendered frame 13 at 650 ms, native 650 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 12 at 666 ms, native 650 ms, Paused
+PASS  Visible WPF frame 12, expected 12
+PASS  OemComma renders 12, got 12, then remains paused
+PASS  A decoded frame is available
+Rendered frame 13 at 700 ms, native 650 ms, Paused
+PASS  Visible WPF frame 13, expected 13
+PASS  OemPeriod renders 13, got 13, then remains paused
+PASS  A decoded frame is available
+Rendered frame 14 at 733 ms, native 650 ms, Paused
+PASS  Visible WPF frame 14, expected 14
+PASS  OemPeriod renders 14, got 14, then remains paused
+PASS  A decoded frame is available
+Rendered frame 13 at 700 ms, native 650 ms, Paused
+PASS  Visible WPF frame 13, expected 13
+PASS  OemComma renders 13, got 13, then remains paused
+Rendered frame 18 at 1000 ms, native 650 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 11 at 566 ms, native 650 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-av1.mkv fps=1000000/33333 duration=3200
+Rendered frame 22 at 700 ms, native 700 ms, Paused
+Rendered frame 22 at 700 ms, native 700 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 21 at 700 ms, native 700 ms, Paused
+PASS  Visible WPF frame 21, expected 21
+PASS  OemComma renders 21, got 21, then remains paused
+PASS  A decoded frame is available
+Rendered frame 22 at 733 ms, native 700 ms, Paused
+PASS  Visible WPF frame 22, expected 22
+PASS  OemPeriod renders 22, got 22, then remains paused
+PASS  A decoded frame is available
+Rendered frame 23 at 767 ms, native 700 ms, Paused
+PASS  Visible WPF frame 23, expected 23
+PASS  OemPeriod renders 23, got 23, then remains paused
+PASS  A decoded frame is available
+Rendered frame 22 at 733 ms, native 700 ms, Paused
+PASS  Visible WPF frame 22, expected 22
+PASS  OemComma renders 22, got 22, then remains paused
+Rendered frame 27 at 900 ms, native 700 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 20 at 667 ms, native 700 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-hevc.m4v fps=24/1 duration=4000
+Rendered frame 16 at 652 ms, native 652 ms, Paused
+Rendered frame 16 at 652 ms, native 652 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 15 at 625 ms, native 652 ms, Paused
+PASS  Visible WPF frame 15, expected 15
+PASS  OemComma renders 15, got 15, then remains paused
+PASS  A decoded frame is available
+Rendered frame 16 at 666 ms, native 652 ms, Paused
+PASS  Visible WPF frame 16, expected 16
+PASS  OemPeriod renders 16, got 16, then remains paused
+PASS  A decoded frame is available
+Rendered frame 17 at 708 ms, native 652 ms, Paused
+PASS  Visible WPF frame 17, expected 17
+PASS  OemPeriod renders 17, got 17, then remains paused
+PASS  A decoded frame is available
+Rendered frame 16 at 666 ms, native 652 ms, Paused
+PASS  Visible WPF frame 16, expected 16
+PASS  OemComma renders 16, got 16, then remains paused
+Rendered frame 21 at 875 ms, native 652 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 14 at 583 ms, native 652 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-mpeg4.mov fps=24/1 duration=4000
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 16 at 666 ms, native 651 ms, Paused
+PASS  Visible WPF frame 16, expected 16
+PASS  OemComma renders 16, got 16, then remains paused
+PASS  A decoded frame is available
+Rendered frame 17 at 708 ms, native 651 ms, Paused
+PASS  Visible WPF frame 17, expected 17
+PASS  OemPeriod renders 17, got 17, then remains paused
+PASS  A decoded frame is available
+Rendered frame 18 at 750 ms, native 651 ms, Paused
+PASS  Visible WPF frame 18, expected 18
+PASS  OemPeriod renders 18, got 18, then remains paused
+PASS  A decoded frame is available
+Rendered frame 17 at 708 ms, native 651 ms, Paused
+PASS  Visible WPF frame 17, expected 17
+PASS  OemComma renders 17, got 17, then remains paused
+Rendered frame 22 at 916 ms, native 651 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 15 at 625 ms, native 651 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-mjpeg.avi fps=25/1 duration=3000
+Rendered frame 18 at 700 ms, native 700 ms, Paused
+Rendered frame 18 at 700 ms, native 700 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 17 at 680 ms, native 700 ms, Paused
+PASS  Visible WPF frame 17, expected 17
+PASS  OemComma renders 17, got 17, then remains paused
+PASS  A decoded frame is available
+Rendered frame 18 at 720 ms, native 700 ms, Paused
+PASS  Visible WPF frame 18, expected 18
+PASS  OemPeriod renders 18, got 18, then remains paused
+PASS  A decoded frame is available
+Rendered frame 19 at 760 ms, native 700 ms, Paused
+PASS  Visible WPF frame 19, expected 19
+PASS  OemPeriod renders 19, got 19, then remains paused
+PASS  A decoded frame is available
+Rendered frame 18 at 720 ms, native 700 ms, Paused
+PASS  Visible WPF frame 18, expected 18
+PASS  OemComma renders 18, got 18, then remains paused
+Rendered frame 23 at 920 ms, native 700 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 16 at 640 ms, native 700 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+frame-wmv.wmv fps=0/0 duration=3840
+Rendered frame 21 at 800 ms, native 800 ms, Paused
+Rendered frame 21 at 800 ms, native 800 ms, Paused
+PASS  Known start frame
+PASS  A decoded frame is available
+Rendered frame 20 at 800 ms, native 800 ms, Paused
+PASS  Visible WPF frame 20, expected 20
+PASS  OemComma renders 20, got 20, then remains paused
+PASS  A decoded frame is available
+Rendered frame 21 at 840 ms, native 800 ms, Paused
+PASS  Visible WPF frame 21, expected 21
+PASS  OemPeriod renders 21, got 21, then remains paused
+PASS  A decoded frame is available
+Rendered frame 22 at 880 ms, native 800 ms, Paused
+PASS  Visible WPF frame 22, expected 22
+PASS  OemPeriod renders 22, got 22, then remains paused
+PASS  A decoded frame is available
+Rendered frame 21 at 840 ms, native 800 ms, Paused
+PASS  Visible WPF frame 21, expected 21
+PASS  OemComma renders 21, got 21, then remains paused
+Rendered frame 26 at 1040 ms, native 800 ms, Paused
+PASS  Five quick steps accumulate
+Rendered frame 19 at 760 ms, native 800 ms, Paused
+PASS  Seven quick reverse steps accumulate
+PASS  Resume switches back to the video output
+PASS  Step while playing resolves to a visible frame
+PASS  Video exposes previous frame and time seek together
+PASS  Numbered clip goes 18 → 17 → 18
+PASS  Numbered clip reaches frame 49 at two seconds
+PASS  Minimum window retains both directions, repeat and a 64 px seek bar
+PASS  Video resumes at the selected scene and advances to 58
+PASS  A frame reader timeout leaves the player usable and shows its reason
+PASS  Frame stepping recovers immediately after timeout
+PASS  Stepped frame respects movie rotation
+frame-24.mp4 fps=24/1 duration=4000
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+Rendered frame 17 at 1000 ms, native 1000 ms, Paused
+PASS  A decoded frame is available
+Rendered frame 18 at 750 ms, native 1000 ms, Paused
+PASS  Visible WPF frame 18, expected 18
+PASS  OemPeriod renders 18, got 18, then remains paused
+PASS  A decoded frame is available
+Rendered frame 0 at 0 ms, native 0 ms, Paused
+PASS  Visible WPF frame 0, expected 0
+PASS  OemComma renders 0, got 0, then remains paused
+PASS  A decoded frame is available
+Rendered frame 1 at 41 ms, native 0 ms, Paused
+PASS  Visible WPF frame 1, expected 1
+PASS  OemPeriod renders 1, got 1, then remains paused
+Rendered frame 95 at 3958 ms, native 0 ms, Paused
+PASS  Last frame clamps at end
+PASS  A decoded frame is available
+Rendered frame 95 at 3958 ms, native 0 ms, Paused
+PASS  Visible WPF frame 95, expected 95
+PASS  OemPeriod renders 95, got 95, then remains paused
+PASS  A decoded frame is available
+Rendered frame 94 at 3916 ms, native 0 ms, Paused
+PASS  Visible WPF frame 94, expected 94
+PASS  OemComma renders 94, got 94, then remains paused
+PASS  Ordinary seek clears the stepped image
+Rendered frame 17 at 651 ms, native 651 ms, Paused
+PASS  A decoded frame is available
+Rendered frame 16 at 666 ms, native 651 ms, Paused
+PASS  OemComma renders 16, got 16, then remains paused
+PASS  A decoded frame is available
+Rendered frame 17 at 708 ms, native 651 ms, Paused
+PASS  OemPeriod renders 17, got 17, then remains paused
+PASS  Only the active pane pauses and paints a still
+frame-24.mp4 fps=24/1 duration=4000
+Rendered frame 16 at 651 ms, native 651 ms, Paused
+Rendered frame 16 at 651 ms, native 651 ms, Paused
+PASS  Switching files cancels pending frames
+
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+\\.\DISPLAY1 DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1080, Width = 1920, Height = 1080 } dpi=96 bpc=8 main=False advancedSupported=False advancedEnabled=False HDR=False ICC=sRGB Color Space Profile.icm
+\\.\DISPLAY2 DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1080, Width = 1920, Height = 1080 } dpi=96 bpc=8 main=True advancedSupported=False advancedEnabled=False HDR=False ICC=sRGB Color Space Profile.icm
+PASS  Multiple active monitors
+PASS  Place window
+PASS  Window on \\.\DISPLAY2 at 96 dpi
+PASS  Physical 1:1 and correct HDR/SDR choice
+Full \\.\DISPLAY2 photo DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+PASS  Compact controls at bottom left instead of a reserved toolbar
+PASS  Compact controls stay inside work area
+PASS  Expand essential controls
+PASS  Collapse back to essential controls
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Enter fullscreen from maximized on same monitor
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Compact bar also auto-hides in fullscreen
+PASS  Approach anywhere along bottom edge
+PASS  Can keep fullscreen compact controls visible
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Return to maximized work area
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Restore after maximized fullscreen
+Fit in 900,500 = 75,0,750,500
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Place window
+PASS  Window on \\.\DISPLAY1 at 96 dpi
+PASS  Physical 1:1 and correct HDR/SDR choice
+Full \\.\DISPLAY1 photo DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+Max \\.\DISPLAY1 window DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } content 1920,0 – 3840,1032
+PASS  Maximized title and bottom controls fit the exact work area
+PASS  Compact controls at bottom left instead of a reserved toolbar
+PASS  Compact controls stay inside work area
+PASS  Expand essential controls
+PASS  Collapse back to essential controls
+Max \\.\DISPLAY1 window DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } content 1920,0 – 3840,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Enter fullscreen from maximized on same monitor
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Compact bar also auto-hides in fullscreen
+PASS  Approach anywhere along bottom edge
+PASS  Can keep fullscreen compact controls visible
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Return to maximized work area
+Max \\.\DISPLAY1 window DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } content 1920,0 – 3840,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Restore after maximized fullscreen
+Fit in 900,500 = 75,0,750,500
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Place window
+PASS  Window on \\.\DISPLAY1 at 96 dpi
+Full \\.\DISPLAY1 video DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Video output in fullscreen
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+PASS  Continuous audio and video while changing monitors
+PASS  Place window
+PASS  Window on \\.\DISPLAY2 at 96 dpi
+Full \\.\DISPLAY2 video DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Video output in fullscreen
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+PASS  Continuous audio and video while changing monitors
+PASS  Resume photo after multi-monitor playback
+PASS  Place window
+PASS  Window on \\.\DISPLAY2 at 96 dpi
+PASS  Presentation projects the current photo on the second screen
+PASS  Presentation returns to the original monitor
+PASS  Presenter stays on primary with current and upcoming files and a countdown
+PASS  Full bleed video controlled from presenter
+PASS  Simulated disconnect closes presenter and stops playback
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+
+Corrupt JPEG data: 2 extraneous bytes before marker 0xd7
+
+PASS  Local RAW reference files present
+PASS  original.lfp Developed to Developed 3280x3280 in 1394ms
+PASS  original.lfr Embedded to Developed 7728x5368 in 2939ms
+PASS  1116.x3f Embedded to Developed 2651x1767 in 768ms
+PASS  1347.dcr Embedded to Developed 3040x2016 in 549ms
+PASS  1351.srf Embedded to Developed 3287x2460 in 1706ms
+PASS  1582.arw Embedded to Developed 2784x1872 in 459ms
+PASS  1640.fff Embedded to Developed 7327x5502 in 4081ms
+PASS  2073.crw Embedded to Developed 2088x1550 in 726ms
+PASS  2102.cr2 Embedded to Developed 1944x1296 in 325ms
+PASS  2239.pef Embedded to Developed 3896x2616 in 1209ms
+PASS  2282.raw Developed to Developed 3096x2319 in 926ms
+PASS  2338.kdc Embedded to Developed 1301x976 in 189ms
+PASS  2465.tif Embedded to Developed 1276x1024 in 365ms
+PASS  2557.gpr Developed to Developed 4000x3000 in 2216ms
+PASS  2671.dng Developed to Developed 960x540 in 204ms
+PASS  2680.erf Embedded to Developed 3040x2024 in 608ms
+PASS  2726.raf Embedded to Developed 2012x1521 in 403ms
+PASS  2811.rwl Embedded to Developed 2752x2754 in 1092ms
+PASS  2851.3fr Embedded to Developed 7247x5444 in 4400ms
+PASS  2857.ori Embedded to Developed 4640x3472 in 2068ms
+PASS  2908.gpr Developed to Developed 4000x3000 in 2240ms
+PASS  3196.mos Embedded to Developed 5344x4008 in 2647ms
+PASS  3221.sr2 Embedded to Developed 3925x2608 in 1177ms
+PASS  3255.arq Embedded to Developed 7968x5320 in 4162ms
+PASS  3381.nrw Embedded to Developed 4624x3470 in 1669ms
+PASS  3497.ari Developed to Developed 3424x2202 in 873ms
+PASS  3668.srw Embedded to Developed 6496x4336 in 3218ms
+PASS  3900.iiq Embedded to Reduced 7102x5326 in 6663ms
+PASS  3949.gpr Developed to Developed 4000x3000 in 2436ms
+PASS  4140.cam Developed to Developed 320x240 in 13ms
+PASS  4199.raw Embedded to Developed 2592x1944 in 421ms
+PASS  4264.dng Embedded to Developed 3024x4032 in 1669ms
+PASS  4282.nef Embedded to Developed 869x593 in 34ms
+PASS  4445.lri Developed to Developed 4160x3120 in 1262ms
+PASS  4483.gpr Developed to Developed 5568x4176 in 4103ms
+PASS  4510.mdc Developed to Developed 1534x986 in 349ms
+PASS  4659.cr3 Embedded to Developed 3407x2271 in 699ms
+PASS  4883.gpr Developed to Developed 5568x4176 in 4120ms
+PASS  5064.raf Embedded to Developed 6246x4170 in 6952ms
+PASS  5148.nef Embedded to Developed 8280x5520 in 4046ms
+PASS  5227.nef Embedded to Developed 2482x1648 in 434ms
+PASS  5424.orf Embedded to Developed 2256x1684 in 333ms
+PASS  5818.dng Embedded to Developed 6020x4024 in 2504ms
+PASS  6565.3fr Embedded to Reduced 5832x4375 in 1785ms
+PASS  6616.nef Embedded to Developed 8280x5520 in 3983ms
+PASS  6942.sti Embedded to Developed 4992x6668 in 2830ms
+PASS  7008.rw2 Embedded to Developed 1384x1384 in 323ms
+PASS  7104.dng Embedded to Developed 8160x6120 in 5941ms
+PASS  7176.raf Embedded to Reduced 5831x4373 in 3054ms
+PASS  7319.gpr Developed to Developed 5568x4872 in 5661ms
+PASS  7371.gpr Developed to Developed 3104x3000 in 2087ms
+PASS  7795.mrw Embedded to Developed 2056x1544 in 342ms
+PASS  7810.nef Embedded to Developed 4000x2672 in 1062ms
+PASS  7835.arw Embedded to Developed 5636x3768 in 1729ms
+PASS  7881.cr3 Developed to Developed 8222x5488 in 4364ms
+PASS  8010.iiq Embedded to Developed 3658x2740 in 1427ms
+PASS  8041.dng Embedded to Developed 8192x4608 in 4253ms
+PASS  8849.arw Embedded to Developed 4628x3088 in 1711ms
+PASS  8964.cr3 Embedded to Developed 4352x2898 in 1110ms
+PASS  915.dng Embedded to Developed 4032x3024 in 1335ms
+PASS  936.gpr Developed to Developed 4000x3000 in 2256ms
+PASS  45 embedded, 16 direct, 58 native size, 3 half-size with process limits
+
+[vp9 @ ...] get_buffer() failed
+[vp9 @ ...] thread_get_buffer() failed
+[vp9 @ ...] get_buffer() failed
+[vp9 @ ...] thread_get_buffer() failed
+
+PASS  Welcome surface
+First JPEG with worker startup 475 ms
+PASS  Korean path, JPEG and folder enumeration
+PASS  No video engine during photo browsing
+PASS  Zoom from original
+PASS  WebP opened
+PASS  AVIF opened
+First video with engine startup 682 ms
+PASS  Snapshot requested
+PASS  Seek to middle
+PASS  Rate change
+  10 cycles complete
+  20 cycles complete
+  30 cycles complete
+  40 cycles complete
+  50 cycles complete
+  60 cycles complete
+  70 cycles complete
+  80 cycles complete
+  90 cycles complete
+  100 cycles complete
+PASS  100 mixed round trips, decoded PCM stopped, exclusive handles available
+PASS  Move video immediately after switching to PNG
+PASS  sample.webm decoded
+PASS  sample.mkv decoded
+PASS  silent.mp4 decoded
+PASS  Corrupt image reported
+PASS  Animation with pause
+PASS  Multipage TIFF navigation
+PASS  Full resolution on a multipage TIFF
+PASS  100 rapid key commands settle on latest
+PASS  Thumbnails active
+UI smoke complete
+
+PASS  Portable verification

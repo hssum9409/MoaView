@@ -1,0 +1,39 @@
+<UserControl x:Class="Viewer.App.DuplicateView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource Base}" Foreground="{StaticResource Light}">
+    <DockPanel>
+        <Border Width="238" DockPanel.Dock="Left" Background="{StaticResource Rail}" BorderThickness="0,0,1,0" BorderBrush="{StaticResource Line}" Padding="13">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock FontWeight="SemiBold" FontSize="16" Text="중복·유사 사진" Margin="1,2,0,8"/>
+                    <ProgressBar x:Name="ProgressBar" Height="4" Background="{StaticResource Line}" Foreground="{StaticResource Accent}" BorderThickness="0"/>
+                    <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="1,9,0,5" Style="{StaticResource Quiet}"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,7">
+                        <Button x:Name="Exact" Style="{StaticResource PanelAction}" Click="SelectExact" Content="내용 일치"/>
+                        <Button x:Name="Similar" Style="{StaticResource PanelAction}" Click="SelectSimilar" Content="유사 후보"/>
+                    </UniformGrid>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <TextBlock Style="{StaticResource Quiet}" Margin="0,9,0,8" TextWrapping="Wrap"
+                               Text="내용 일치는 SHA-256으로 확인합니다. 유사 후보는 색과 형태가 비슷한 첫 프레임을 묶습니다. 원본은 바뀌지 않습니다."/>
+                    <Button x:Name="Stop" Content="검색 중지" Style="{StaticResource PanelAction}" Click="Cancel"/>
+                </StackPanel>
+                <ListBox x:Name="Results" Style="{StaticResource Records}" MaxHeight="Infinity" SelectionChanged="ChoosePair" AutomationProperties.Name="비교할 사진 쌍">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource Accent}"/>
+                                <TextBlock Text="{Binding Names}" Margin="0,4,0,0" ToolTip="{Binding Names}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <Grid>
+            <TextBlock x:Name="Message" HorizontalAlignment="Center" Style="{StaticResource Quiet}" Text="현재 목록에서 사진을 확인하고 있습니다." TextWrapping="Wrap" Margin="20"/>
+            <ContentControl x:Name="Preview" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Visibility="Collapsed"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

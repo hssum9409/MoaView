@@ -1,0 +1,190 @@
+using System.Windows;
+using System.Windows.Controls;
+using Viewer.App;
+using Microsoft.Win32;
+
+namespace Viewer.Smoke;
+
+internal static partial class Program
+{
+    // This check only queries the actual shell. No buttons that change state
+    // or launch Settings are invoked. All write tests below use a private key.
+    private static async Task VerifyAssociationStatus(MainWindow w)
+    {
+        w.Associations = FileAssociations.CurrentUser();
+        var registration = w.Associations.Read();
+        var defaults = FileAssociations.Formats.Where(e => w.Associations.DefaultFor(e).IsMoaView).ToArray();
+        await w.Execute("Settings");
+        await w.Execute("Associations");
+        Check(w.AssociationDefaults.Text == $"등록 {registration.Extensions.Length}개   ·   기본 {defaults.Length}개",
+            "Panel reflects current Windows file handlers");
+        Console.WriteLine($"Current folder: {Path.GetFileName(Path.GetDirectoryName(registration.Executable))}");
+        Console.WriteLine("Effective MoaView defaults: " + string.Join(", ", defaults));
+        int matching = defaults.Count(ext => string.Equals(w.Associations.DefaultFor(ext).Executable,
+            registration.Executable, StringComparison.OrdinalIgnoreCase));
+        Console.WriteLine($"Default executable matches the registered path for {matching}/{defaults.Length} extensions.");
+        int changes = w.Associations.CheckMigration(registration);
+        Console.WriteLine($"Read-only upgrade preflight: {changes} changed values, no conflicts, nothing written.");
+        await Capture(w, "0.7.0/associations-readonly");
+    }
+
+    private static async Task VerifyAssociations(MainWindow w)
+    {
+        string sandbox = @"Software\MoaView-QA-" + Guid.NewGuid().ToString("N");
+        string relocated = Directory.CreateDirectory(Path.Combine(Reports, "등록 이동 " + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            using var user = Registry.CurrentUser.CreateSubKey(sandbox);
+            string app = Path.Combine(AppContext.BaseDirectory, "MoaView.exe");
+            int notices = 0;
+            int settingsOpened = 0;
+            var defaults = new HashSet<string>();
+            ShellDefault Resolve(string ext) => defaults.Contains(ext)
+                ? new(ext == ".png" ? @"Applications\MoaView.exe" : FileAssociations.ProgId(ext), null)
+                : new("Other", null);
+            w.Associations = new FileAssociations(user, app, () => notices++, Resolve, new Version(0, 5, 0, 0))
+            {
+                ShowSettings = registered => { if (registered) settingsOpened++; }
+            };
+            await w.Execute("Settings");
+            await w.Execute("Associations");
+            await Task.Delay(120);
+            var panel = Require<FrameworkElement>(w, "AssociationPanel");
+            Check(panel.IsVisible, "File association panel opens from settings");
+            Check(w.PictureTypes.Children.Count == 16 && w.MovieTypes.Children.Count == 11 &&
+                w.RawTypes.Children.Count == FileAssociations.Raw.Length && w.RawTypes.Children.Count >= 45 && !w.RegisterTypes.IsEnabled,
+                "Every supported extension present with no automatic registration");
+            string? read(string path, string value)
+            {
+                using var key = user.OpenSubKey(path);
+                return key?.GetValue(value) as string;
+            }
+            const string jpgKey = @"Software\Classes\.jpg";
+            const string jpgOpen = jpgKey + @"\OpenWithProgids";
+            const string jpgCommand = @"Software\Classes\MoaView.jpg\shell\open\command";
+            const string types = FileAssociations.Capabilities + @"\FileAssociations";
+            using (var key = user.CreateSubKey(jpgKey)) key.SetValue("", "Original.Image");
+            using (var key = user.CreateSubKey(jpgOpen)) key.SetValue("Original.Image", "");
+            using (var key = user.CreateSubKey(@"Software\Classes\.heic\OpenWithProgids")) { }
+            await w.Execute("PictureTypes");
+            var jpg = w.PictureTypes.Children.OfType<CheckBox>().Single(c => c.Content as string == ".jpg");
+            SetCheckBox(jpg, false);
+            Check(w.RegisterTypes.Content.ToString()!.Contains("15"), "Individual opt-out");
+            SetCheckBox(jpg, true);
+            w.RegisterTypes.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, w.RegisterTypes));
+            Check(notices == 1 && w.Associations.Read().Extensions.Length == 16 &&
+                read(jpgCommand, "") == $"\"{app}\" \"%1\"" && read(types, ".mp4") == null &&
+                read(jpgOpen, "MoaView.jpg") == "" && read(jpgKey, "") == "Original.Image",
+                "Bulk pictures use quoted commands and preserve file defaults");
+            Check(w.FindName("AssociationDefaults") is TextBlock summary &&
+                summary.Text.Contains("등록 16개") && summary.Text.Contains("기본 0개"),
+                "Open With registration is distinguished from the real Windows default");
+            Check(w.FindName("LinkNewVersions") is CheckBox { IsChecked: false },
+                "New version path changes require an explicit opt-in");
+            defaults.UnionWith([".jpg", ".png"]);
+            await w.Execute("MovieTypes");
+            await w.Execute("RefreshTypes");
+            Check(w.AssociationDefaults.Text.Contains("기본 2개") && w.RegisterTypes.Content.ToString()!.Contains("27") &&
+                  System.Windows.Automation.AutomationProperties.GetItemStatus(jpg) == "Windows 기본 앱",
+                "Refresh reads ProgID and Applications defaults without losing pending checks");
+            await w.Execute("RawTypes");
+            Check(w.RawTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == true) &&
+                w.RegisterTypes.Content.ToString()!.Contains(FileAssociations.Formats.Length.ToString()),
+                "RAW bulk control and count are independent of ordinary pictures and movies");
+            ((FrameworkElement)w.RawTypes.Children[w.RawTypes.Children.Count - 1]).BringIntoView();
+            await Task.Delay(150);
+            await Capture(w, "0.7.0/raw-types");
+            await w.Execute("DefaultApps");
+            Check(settingsOpened == 1 && w.Associations.Read().Extensions.Length == FileAssociations.Formats.Length,
+                "One action registers candidates then opens the app-specific Windows settings target");
+            await Capture(w, "file-associations");
+            Check(w.RegisterTypes.TranslatePoint(new Point(0, w.RegisterTypes.ActualHeight), w.Root).Y < w.Root.ActualHeight
+                && w.RegisterTypes.IsVisible, "Registration action remains in view");
+            Check(w.Associations.Read().Extensions.Length == FileAssociations.Formats.Length && FileAssociations.Formats.All(ext =>
+                read(types, ext) == FileAssociations.ProgId(ext) &&
+                read(FileAssociations.Applications + @"\SupportedTypes", ext) == "" &&
+                read(@"Software\Classes\" + ext + @"\OpenWithProgids", FileAssociations.ProgId(ext)) == ""),
+                $"All {FileAssociations.Formats.Length} registered in Open With, SupportedTypes and Capabilities");
+            Check(read(FileAssociations.RegisteredApps, "MoaView") == FileAssociations.Capabilities &&
+                read(FileAssociations.Applications + @"\shell\open\command", "") == $"\"{app}\" \"%1\"",
+                "Current-user application registration");
+            await w.Execute("ClearTypes");
+            Check(w.RegisterTypes.Content as string == "모든 등록 해제", "Explicit unregister action");
+            await w.Execute("SelectAllTypes");
+            await w.Execute("RegisterTypes");
+            Check(notices == 3 && w.Associations.Read().Extensions.Length == FileAssociations.Formats.Length, "Idempotent full registration");
+            var moved = Path.Combine(relocated, "MoaView.exe");
+            File.Copy(app, moved);
+            var other = new FileAssociations(user, moved, () => notices++);
+            other.Apply([".jpg", ".mp4"]);
+            Check(other.Read().Extensions.Length == 2 && read(jpgCommand, "") == $"\"{moved}\" \"%1\"" &&
+                read(types, ".heic") == null && read(types, ".mp4") == "MoaView.mp4",
+                "Move installation and narrow registration without orphaned commands");
+            using (var foreign = user.CreateSubKey(@"Software\Classes\MoaView.mov"))
+                foreign.SetValue("", "Foreign");
+            try { other.Apply([".jpg", ".mov"]); throw new Exception("Overwrote foreign association"); }
+            catch (InvalidOperationException) { }
+            Check(read(types, ".mp4") == "MoaView.mp4" && read(@"Software\Classes\MoaView.mov", "") == "Foreign",
+                "Conflict aborts entire selection before mutation");
+            try { other.Apply([".txt"]); throw new Exception("Unsupported extension allowed"); }
+            catch (ArgumentException) { }
+            other.Apply([]);
+            using var originallyEmpty = user.OpenSubKey(@"Software\Classes\.heic\OpenWithProgids");
+            using var newKey = user.OpenSubKey(@"Software\Classes\.mp4");
+            Check(other.Read().Executable == null && read(jpgCommand, "") == null && read(jpgOpen, "MoaView.jpg") == null &&
+                read(jpgKey, "") == "Original.Image" && read(jpgOpen, "Original.Image") == "" &&
+                originallyEmpty != null && newKey == null && read(FileAssociations.RegisteredApps, "MoaView") == null,
+                "Unregistration keeps foreign values and originally empty keys");
+
+            string[] original = [".jpg", ".png", ".mp4"];
+            w.Associations.Apply(original);
+            var next = new FileAssociations(user, moved, () => notices++, Resolve, new Version(0, 7, 0, 0));
+            Check(!next.FollowNewVersion() && next.Read().Executable == app, "No automatic takeover of a legacy or opted-out registration");
+            w.Associations = next;
+            await w.Execute("HidePanel");
+            await w.Execute("Associations");
+            Check(w.RegisterTypes.Content.ToString()!.Contains("이전") && w.LinkNewVersions.IsChecked == false,
+                "Relocated copy offers migration without selecting extra formats");
+            SetCheckBox(w.LinkNewVersions, true);
+            await w.Execute("RegisterTypes");
+            Check(next.Read().FollowFrom == new Version(0, 7, 0, 0) && next.Read().Executable == moved &&
+                  next.Read().Extensions.Order().SequenceEqual(original.Order()) && read(types, ".jpg") == "MoaView.jpg" &&
+                  read(jpgCommand, "") == $"\"{moved}\" \"%1\"" && read(jpgKey, "") == "Original.Image",
+                "Opting in migrates the same extension list and open commands, never default choices");
+            await Capture(w, "0.7.0/associations-upgrade");
+            w.Width = w.MinWidth;
+            w.Height = w.MinHeight;
+            await Capture(w, "0.7.0/associations-minimum");
+            Check(w.PanelScroll.ViewportHeight > 60 && w.DefaultAppsButton.IsVisible &&
+                w.DefaultAppsButton.TranslatePoint(new Point(0, w.DefaultAppsButton.ActualHeight), w.Root).Y <= w.Root.ActualHeight,
+                "Default app actions and scrollable extension list fit at minimum size");
+            var same = new FileAssociations(user, app, () => notices++, Resolve, new Version(0, 7, 0, 0));
+            var newer = new FileAssociations(user, app, () => notices++, Resolve, new Version(0, 8, 0, 0));
+            Check(!same.FollowNewVersion() && next.Read().Executable == moved, "Same version at another path does not steal links");
+            using (var changed = user.CreateSubKey(jpgCommand)) changed.SetValue("", "Foreign");
+            try { newer.FollowNewVersion(); throw new Exception("Overwrote an altered registration on upgrade"); }
+            catch (InvalidOperationException) { }
+            Check(next.Read().Executable == moved && read(jpgCommand, "") == "Foreign",
+                "Automatic updates reject foreign commands before writing");
+            using (var own = user.CreateSubKey(jpgCommand)) own.SetValue("", $"\"{moved}\" \"%1\"");
+            File.Delete(moved);
+            Check(newer.FollowNewVersion() && newer.Read().Executable == app &&
+                  newer.Read().Extensions.Order().SequenceEqual(original.Order()) && newer.Read().FollowFrom == new Version(0, 8, 0, 0) &&
+                  read(jpgCommand, "") == $"\"{app}\" \"%1\"" && read(types, ".png") == "MoaView.png" &&
+                  read(FileAssociations.Applications + @"\shell\open\command", "") == $"\"{app}\" \"%1\"",
+                "Newer release follows opt-in even when the former folder is gone");
+            File.Copy(app, moved);
+            Check(!next.FollowNewVersion() && !newer.FollowNewVersion() && newer.Read().Executable == app,
+                "No repeated writes or automatic downgrade");
+            newer.Apply(original, false);
+            var future = new FileAssociations(user, moved, () => notices++, Resolve, new Version(1, 0, 0, 0));
+            Check(!future.FollowNewVersion() && newer.Read().FollowFrom == null, "Opting out prevents later migrations");
+            newer.Apply([]);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(sandbox, false);
+            Directory.Delete(relocated, true);
+        }
+    }
+}

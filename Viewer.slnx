@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Viewer.Core/Viewer.Core.csproj" />
+    <Project Path="src/Viewer.Web/Viewer.Web.csproj" />
+    <Project Path="src/Viewer.Imaging/Viewer.Imaging.csproj" />
+    <Project Path="src/Viewer.DecodeHost/Viewer.DecodeHost.csproj" />
+    <Project Path="src/Viewer.App/Viewer.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Viewer.Smoke/Viewer.Smoke.csproj" />
+    <Project Path="tests/Viewer.Tests/Viewer.Tests.csproj" />
+  </Folder>
+</Solution>

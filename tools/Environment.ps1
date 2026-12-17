@@ -1,0 +1,11 @@
+$ErrorActionPreference = 'Stop'
+$RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$env:DOTNET_ROOT = Join-Path $RepoRoot '.tools\dotnet'
+$env:DOTNET_CLI_HOME = Join-Path $RepoRoot '.tools\home'
+$env:NUGET_PACKAGES = Join-Path $RepoRoot '.packages'
+$env:NUGET_HTTP_CACHE_PATH = Join-Path $RepoRoot '.tools\nuget-http'
+$env:DOTNET_NOLOGO = '1'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"

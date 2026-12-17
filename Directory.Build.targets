@@ -1,0 +1,16 @@
+<Project>
+  <ItemGroup Condition="'$(UseWPF)' == 'true'">
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <!-- Publishing merges the two self-contained outputs in Package.ps1. Never
+       stage that runtime next to a framework-dependent development worker. -->
+  <Target Name="StageDecoder" AfterTargets="Build"
+          Condition="'$(SelfContained)' != 'true' and ('$(MSBuildProjectName)' == 'Viewer.App' or '$(MSBuildProjectName)' == 'Viewer.Tests' or '$(MSBuildProjectName)' == 'Viewer.Smoke')">
+    <ItemGroup>
+      <DecoderFiles Include="$(MSBuildThisFileDirectory)src/Viewer.DecodeHost/bin/$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DecoderFiles)" DestinationFolder="$(TargetDir)decoder/" SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites"/>
+    </Copy>
+  </Target>
+</Project>

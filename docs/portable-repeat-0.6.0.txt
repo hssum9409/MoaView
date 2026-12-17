@@ -1,0 +1,492 @@
+PASS  454 SHA-256 entries and single root
+PASS  EXE 01.jpg loaded bundled runtime and PresentationCore.dll (1187 ms)
+PASS  Responsive 01.jpg window with matching title at 1927 ms
+PASS  EXE 02.webp loaded bundled runtime and MoaWebp.dll (590 ms)
+PASS  Responsive 02.webp window with matching title at 913 ms
+PASS  EXE 03.avif loaded bundled runtime and MoaAvif.dll (466 ms)
+PASS  Responsive 03.avif window with matching title at 891 ms
+PASS  EXE ..\color\pq.heic loaded bundled runtime and MoaHeif.dll (694 ms)
+PASS  Responsive ..\color\pq.heic window with matching title at 1091 ms
+PASS  EXE 04.mp4 loaded bundled runtime and libvlc (1604 ms)
+PASS  Responsive 04.mp4 window with matching title at 1606 ms
+PASS  EXE first-a1.jpg loaded bundled runtime and PresentationCore.dll (1706 ms)
+PASS  Responsive first-a1.jpg window with matching title at 1707 ms
+PASS  EXE 압축 사진.cbz loaded bundled runtime and MoaWebp.dll (1789 ms)
+PASS  Responsive 압축 사진.cbz window with matching title at 1790 ms
+PASS  Command-line JPEG handed off to main view
+PASS  Buttons and keyboard after initial preview
+
+PASS  Broken first file recovers to WebP
+
+PASS  Close during startup
+
+Completed 10 of 30 new process checks.
+Completed 20 of 30 new process checks.
+Completed 30 of 30 new process checks.
+PASS  30 fresh processes, p95 JPEG 1211 ms, controls 1602 ms, video 729 ms
+PASS  Photo and two paths
+PASS  Empty folder preserves navigation
+PASS  Rotated via keyboard
+PASS  Button click routing Visible / Visible
+PASS  Escape closes panel
+PASS  Same name, size and timestamp
+PASS  Unicode names, rename, replace, delete and repopulate
+PASS  AVIF image with misleading MP4 extension
+PASS  Video identified from header
+PASS  Long local path and recovery from video
+PASS  SQLite thumbnail roundtrip
+PASS  Stale cache writes discarded after clear
+PASS  Damaged cache discarded
+PASS  SQLite recovers
+PASS  Key conflict detected
+PASS  Custom shortcut persisted
+PASS  Custom key shown in tooltip
+PASS  Default tooltip restored
+PASS  Default keys restored
+PASS  Keep existing shortcuts when adding video repeat
+PASS  Protect customized keys and initialize color options on upgrade
+PASS  Damaged settings use safe defaults
+
+PASS  Folder list is accessible during viewing
+PASS  Single photo exposes adjacent folder actions
+PASS  Single photo to next sibling folder
+PASS  Skip empty siblings in natural order
+PASS  Do not wrap past last folder by default
+PASS  Sibling wrap follows folder loop preference
+PASS  Reverse wrap to last sibling
+PASS  Duplicate folders collapsed, natural root order, files grouped
+PASS  Append preserves current photo and avoids duplicates
+PASS  Cross folder boundary in both directions
+PASS  Jump to first item in a2
+PASS  Jump to first item in a1
+PASS  Reverse names retain root order
+PASS  Newest inside each folder
+PASS  Sort persists
+PASS  Oldest inside each folder
+PASS  Smallest first leaves video session intact
+PASS  Largest first leaves video session intact
+PASS  Move active folder up without restarting video
+PASS  Move active folder down
+PASS  Selected folder jump
+PASS  Remove active folder without deleting files
+PASS  Child before next root
+PASS  Other folders refresh without moving current file
+PASS  No wrap at final root by default
+PASS  Wrap after final folder
+PASS  Grouped photo slideshow crosses to next folder
+PASS  New open supersedes queued multi-folder scan
+PASS  Empty folder leaves current list untouched
+PASS  Parent with only subfolders offers recursion and preserves selection
+PASS  Browse selected parent from first child
+PASS  Compact folder panel
+
+PASS  File association panel opens from settings
+PASS  Every supported extension present with no automatic registration
+PASS  Individual opt-out
+PASS  Bulk pictures use quoted commands and preserve file defaults
+PASS  Registration action remains in view
+PASS  All 27 registered in Open With, SupportedTypes and Capabilities
+PASS  Current-user application registration
+PASS  Explicit unregister action
+PASS  Idempotent full registration
+PASS  Move installation and narrow registration without orphaned commands
+PASS  Conflict aborts entire selection before mutation
+PASS  Unregistration keeps foreign values and originally empty keys
+
+[swscaler @ ...] deprecated pixel format used, make sure you did set range correctly
+[mjpeg @ ...] get_buffer() failed
+[mov,mp4,m4a,3gp,3g2,mj2 @ ...] moov atom not found
+[mov,mp4,m4a,3gp,3g2,mj2 @ ...] moov atom not found
+
+PASS  Explicit software decoder and autoplay off
+PASS  SRT accepted
+PASS  A-B section set
+PASS  Loop at selected position
+PASS  rotation.mp4 audio and video
+PASS  Rotated capture and displayed resolution
+PASS  Capture refuses existing target
+PASS  sample.mov audio and video
+PASS  motion.avi audio and video
+PASS  hevc.mp4 audio and video
+PASS  av1.mkv audio and video
+PASS  End reached
+PASS  Replay after end
+PASS  Repeat preserves playback rate
+PASS  Seek and repeat at minimum window width
+PASS  Disable full-video repeat
+PASS  Switching to a photo cancels video repeat
+PASS  Recover after invalid video
+PASS  Animation pause loop.webp
+PASS  Single animation step loop.webp
+PASS  Animation pause loop.avif
+PASS  Single animation step loop.avif
+PASS  Animation pause loop.gif
+PASS  Single animation step loop.gif
+PASS  Animation pause blend.apng
+PASS  Single animation step blend.apng
+PASS  Finite APNG stops at last frame
+PASS  Start, advance and stop slideshow
+
+PASS  Five-frame GIF paused
+PASS  Stepping pauses playback
+PASS  Reuse the exact composited first frame on wrap
+PASS  Rapid steps accumulate
+PASS  Rapid reverse steps accumulate
+PASS  Reverse reconstructs the correct GIF pixels
+PASS  Reuse recently decoded frames while stepping backwards
+PASS  Slower hotkey
+PASS  Faster hotkey
+PASS  Measured GIF speeds 829 vs 93 ms
+PASS  Reverse loop.avif
+PASS  Frame cache reset for loop.avif
+PASS  Reverse loop.webp
+PASS  Frame cache reset for loop.webp
+PASS  Reverse blend.apng
+PASS  Frame cache reset for blend.apng
+PASS  Animation controls do not leak into video
+
+PASS  Different unvisited photo 0
+PASS  Different unvisited photo 1
+PASS  Different unvisited photo 2
+PASS  Random photo history
+PASS  Forward revisits history
+PASS  Custom slideshow interval persists
+PASS  Each slide once 0
+PASS  Each slide once 1
+PASS  Each slide once 2
+PASS  One second slideshow includes every photo
+PASS  Stop removes pending slide
+PASS  Start photos-only slideshow when the last entry is video
+PASS  Random photo history excludes video
+PASS  Going back cannot re-enter excluded video
+PASS  Clamp slide delay to two minutes
+PASS  Clamp slide delay to one second
+PASS  Switching to photo-only immediately skips current video
+
+PASS  Left and right from a single opened WebP traverse its folder
+PASS  Video is longer than slide interval
+PASS  Movie timer elapsed 1024ms
+PASS  Defaults are timed slides and sound off
+PASS  New video starts without audible PCM
+PASS  Startup sound on persisted
+PASS  New video plays with sound
+PASS  M only changes this playback
+PASS  Play to end keeps movie past interval
+PASS  Startup sound restored after temporary mute
+PASS  Sound preference applies on next open
+PASS  Sound off persists across videos
+PASS  Temporary unmute produces audio without changing defaults
+PASS  Stopped slides cancel video timeout
+PASS  Explicit sound-on restores an audible app volume
+PASS  F5 removes A-B repetition
+PASS  Consecutive videos each get one timer
+
+PASS  HEIC color description
+PASS  Current HDR output mode
+PASS  HDR and monitor profiles enabled by default
+PASS  WIC source profile visible
+PASS  Source ICC and test monitor ICC round trip
+PASS  Disable monitor ICC immediately
+PASS  Advanced Color bypasses stale and double monitor conversion
+PASS  Simulated HDR monitor selects real DXGI path
+PASS  HDR surface survives rotation and zoom
+PASS  Disable HDR without reopening
+PASS  Re-enable HDR without reopening
+PASS  Moving to simulated SDR removes DXGI overlay
+PASS  SDR file discards old transfer metadata
+PASS  12 MP HEIC preview 325 ms
+PASS  HEIC 4000 x 3000 at 1:1 527 ms
+
+PASS  FP16 source pq.heic
+GPU pq.heic RGBA16F linear R=12.3750 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source pq.avif
+GPU pq.avif RGBA16F linear R=12.6875 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source pq.png
+GPU pq.png RGBA16F linear R=12.2969 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source hlg.heic
+GPU hlg.heic RGBA16F linear R=2.5508 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source hlg.avif
+GPU hlg.avif RGBA16F linear R=2.5938 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  FP16 source hlg-limited.png
+GPU hlg-limited.png RGBA16F linear R=2.5391 A=1.0000
+PASS  Swap chain preserves extended luminance
+PASS  Rotated and resized black sample
+PASS  Monitor ICC output 128
+PASS  Invalid display ICC falls back
+
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+PASS  Split replaces single viewer inside the same window
+PASS  First pane retains the original photo
+PASS  No idle controls or reserved toolbar space
+PASS  Mouse reveals only the hovered pane without moving the image
+PASS  Overlay follows the mouse
+PASS  Leaving the pane hides its controls
+PASS  Tab and Right affect the selected pane only
+PASS  Resize to three panes without discarding state
+PASS  A wide video can use the left side with two pictures stacked on the right
+PASS  Rearrange and seek without restarting the player
+PASS  Movie keeps playing through manual navigation and two simultaneous slides
+PASS  Compact three-pane controls fit
+PASS  Narrowing frees the last pane
+PASS  Close split restores original selection
+PASS  Two stacked video players have independent playback
+PASS  Four folders populate a 2 by 2 cross
+PASS  Hover right divider to show the central join button
+PASS  Join button stays open across its clickable surface
+PASS  Drag outside the button resizes the grid without merging
+PASS  Click central button to keep active bottom right and merge upward
+PASS  Merged pane right-click opens the split action
+PASS  Right-click split restores the dragged proportions
+PASS  All four slides stop together
+PASS  Only the two neighboring cells can be merged
+PASS  Right side tall, left side stacked via menu
+PASS  Two independent column merges
+PASS  Split only the active pair
+PASS  Restore all original sessions
+PASS  Stacked rows can retain both right-hand sessions
+PASS  Three columns combine the left pair
+PASS  Three columns combine the right pair
+PASS  Changing presets keeps previous pane contents
+PASS  Sibling navigation affects only the selected pane
+Hidden video 904 -> 904 ms, visible=False, playing=False, track=-1, nonSilent=0
+PASS  Covered video stops advancing and stays silent
+PASS  Revealed video continues at its original position and mute state
+PASS  Leaving split releases retained sessions
+PASS  Compare four selected thumbnails
+PASS  Synchronize zoom and pan
+PASS  Unlinked pan is independent
+PASS  Compare returns to original
+PASS  Original video visible and playing after leaving split
+
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+PASS  Ordinary browsing creates no library database
+PASS  Marks survive a reload and distinguish identical file names
+PASS  Media, extension and minimum stars intersect in folder order
+PASS  Held only
+PASS  Favorites only
+PASS  Video only
+PASS  Named point and A–B bookmarks persisted
+PASS  Saved A–B loop restored
+PASS  Point clears range
+PASS  Save ordered roots, sort and second-folder position
+PASS  Fresh window restores selection and sorting
+PASS  Close stores current video position
+PASS  Resume at the stored time
+PASS  Start from first item
+PASS  Missing folder can be relinked
+PASS  Skip missing folder
+PASS  Relink replacement folder
+PASS  Forgetting a list preserves source files and timestamps
+
+PASS  CBZ opens directly from Explorer
+PASS  Filter unsafe and non-photo entries, natural folder and picture order
+PASS  Broken entry has an error
+PASS  Continue reading after a corrupt entry
+PASS  Windowed decoding keeps only nearby images
+PASS  Long list returns to single image
+PASS  No extracted image files on disk
+PASS  ZIP uses the same worker path
+PASS  Continuous view of local folder skips video
+PASS  Leave reader at original photo
+
+PASS  Find exact and similar photos in this list
+내용 일치   a.jpg  ·  b.jpg
+유사 후보   a.jpg  ·  c.jpg
+유사 후보   a.jpg  ·  d.png
+PASS  Same pixels in different files are separated from exact copies
+PASS  Duplicate search is read-only
+PASS  Preview batch export before creating any output
+PASS  Plan shows output names before any writes
+PASS  Batch continues past a corrupt file and blocks a second write to the same directory: 완료   ·   저장 5장   ·   실패 1장
+(temporary path omitted)
+PASS  Collisions block existing output folders
+PASS  Saved PNG is the requested size and aspect ratio
+PASS  HEIC, AVIF and rotated JPEG batch
+PASS  JPEG retains upright pixels without source metadata
+PASS  HEIC alpha survives PNG export
+PASS  Rename-only output is byte-identical
+PASS  Batch never changes source files or timestamps
+PASS  Cancel keeps only completed copies and clears temporary files
+
+PASS  Ctrl+M opens an empty playlist without starting an engine
+PASS  Music plays without a video window or duplicate tracks
+PASS  Photo changes, split, merge and a muted movie preserve the same music player
+PASS  Music mute disables real PCM output
+PASS  Start next track automatically
+PASS  Repeat one track after EOF
+PASS  End playlist without touching the displayed picture
+PASS  PCM for mp3
+PASS  PCM for m4a
+PASS  PCM for flac
+PASS  PCM for ogg
+PASS  PCM for opus
+PASS  PCM for wav
+PASS  PCM for aiff
+PASS  PCM for wma
+PASS  PCM for aac
+PASS  Clearing a playlist stops playback and keeps the files
+
+PASS  WebP and AVIF from a page, missing and repeated images skipped
+PASS  Browse downloaded page pictures
+PASS  Direct image paste is restricted to the selected pane
+PASS  Success message offers a permanent copy
+PASS  Keep web images in a fresh subfolder without re-encoding
+PASS  Finish early without removing an album in another pane
+PASS  Escape cancels only the pending fetch
+PASS  HTTP failure leaves the original pane intact
+PASS  Refuse non-public links before download
+PASS  Close split cleans independent web files
+PASS  Opening a local file supersedes the request and removes obsolete web files
+PASS  Clipboard bitmap still works
+PASS  Clipboard file paste still opens its local folder
+
+[h264 @ ...] get_buffer() failed
+[h264 @ ...] thread_get_buffer() failed
+[h264 @ ...] no frame!
+
+\\.\DISPLAY1 DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1080, Width = 1920, Height = 1080 } dpi=96 bpc=8 main=False advancedSupported=False advancedEnabled=False HDR=False ICC=sRGB Color Space Profile.icm
+\\.\DISPLAY2 DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1080, Width = 1920, Height = 1080 } dpi=96 bpc=8 main=True advancedSupported=False advancedEnabled=False HDR=False ICC=sRGB Color Space Profile.icm
+PASS  Multiple active monitors
+PASS  Place window
+PASS  Window on \\.\DISPLAY2 at 96 dpi
+PASS  Physical 1:1 and correct HDR/SDR choice
+Full \\.\DISPLAY2 photo DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+PASS  Compact controls at bottom left instead of a reserved toolbar
+PASS  Compact controls stay inside work area
+PASS  Expand essential controls
+PASS  Collapse back to essential controls
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Enter fullscreen from maximized on same monitor
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Compact bar also auto-hides in fullscreen
+PASS  Approach anywhere along bottom edge
+PASS  Can keep fullscreen compact controls visible
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Return to maximized work area
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Restore after maximized fullscreen
+Fit in 900,500 = 75,0,750,500
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Place window
+PASS  Window on \\.\DISPLAY1 at 96 dpi
+PASS  Physical 1:1 and correct HDR/SDR choice
+Full \\.\DISPLAY1 photo DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+Max \\.\DISPLAY1 window DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } content 1920,0 – 3840,1032
+PASS  Maximized title and bottom controls fit the exact work area
+PASS  Compact controls at bottom left instead of a reserved toolbar
+PASS  Compact controls stay inside work area
+PASS  Expand essential controls
+PASS  Collapse back to essential controls
+Max \\.\DISPLAY1 window DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } content 1920,0 – 3840,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Enter fullscreen from maximized on same monitor
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Compact bar also auto-hides in fullscreen
+PASS  Approach anywhere along bottom edge
+PASS  Can keep fullscreen compact controls visible
+Fit in 1920,1080 = 150,0,1620,1080
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Return to maximized work area
+Max \\.\DISPLAY1 window DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1032, Width = 1920, Height = 1032 } content 1920,0 – 3840,1032
+PASS  Maximized title and bottom controls fit the exact work area
+Fit in 1920,922 = 268.5,0,1383,922
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Restore after maximized fullscreen
+Fit in 900,500 = 75,0,750,500
+PASS  Photo is fully visible and fills at least one axis in Fit
+PASS  Place window
+PASS  Window on \\.\DISPLAY1 at 96 dpi
+Full \\.\DISPLAY1 video DesktopBounds { Left = 1920, Top = 0, Right = 3840, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Video output in fullscreen
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 1958, Top = 46, Right = 2858, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+PASS  Continuous audio and video while changing monitors
+PASS  Place window
+PASS  Window on \\.\DISPLAY2 at 96 dpi
+Full \\.\DISPLAY2 video DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1080, Width = 1920, Height = 1080 }
+PASS  Full screen covers chosen monitor with controls hidden
+PASS  Bottom hover opens full controls without reducing photo or video area
+PASS  Video output in fullscreen
+PASS  Move away to hide the toolbar
+Restore expected DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 } actual DesktopBounds { Left = 38, Top = 46, Right = 938, Bottom = 656, Width = 900, Height = 610 }
+PASS  Escape restores original bounds and display
+PASS  Continuous audio and video while changing monitors
+PASS  Resume photo after multi-monitor playback
+PASS  Place window
+PASS  Window on \\.\DISPLAY2 at 96 dpi
+PASS  Presentation projects the current photo on the second screen
+PASS  Presentation returns to the original monitor
+PASS  Presenter stays on primary with current and upcoming files and a countdown
+PASS  Full bleed video controlled from presenter
+PASS  Simulated disconnect closes presenter and stops playback
+Max \\.\DISPLAY2 window DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } work DesktopBounds { Left = 0, Top = 0, Right = 1920, Bottom = 1032, Width = 1920, Height = 1032 } content 0,0 – 1920,1032
+PASS  Maximized title and bottom controls fit the exact work area
+
+PASS  Welcome surface
+First JPEG with worker startup 439 ms
+PASS  Korean path, JPEG and folder enumeration
+PASS  No video engine during photo browsing
+PASS  Zoom from original
+PASS  WebP opened
+PASS  AVIF opened
+First video with engine startup 582 ms
+PASS  Snapshot requested
+PASS  Seek to middle
+PASS  Rate change
+PASS  1 mixed round trips, decoded PCM stopped, exclusive handles available
+PASS  Move video immediately after switching to PNG
+PASS  sample.webm decoded
+PASS  VP9 reached end of file
+PASS  sample.mkv decoded
+PASS  silent.mp4 decoded
+PASS  Corrupt image reported
+PASS  Animation with pause
+PASS  Multipage TIFF navigation
+PASS  Full resolution on a multipage TIFF
+PASS  100 rapid key commands settle on latest
+PASS  Thumbnails active
+UI smoke complete
+
+PASS  Portable verification

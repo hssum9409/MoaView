@@ -1,0 +1,15 @@
+gif animation  60s  300 changes  71 MiB  864 handles
+gif animation  120s  600 changes  70 MiB  858 handles
+PASS  Animation advances with bounded memory
+Still pictures  100 files  98 MiB  889 handles
+Still pictures  200 files  98 MiB  879 handles
+Still pictures  300 files  96 MiB  876 handles
+Still pictures  400 files  96 MiB  876 handles
+Still pictures  500 files  96 MiB  878 handles
+Still pictures  600 files  95 MiB  878 handles
+Still pictures  700 files  96 MiB  886 handles
+Still pictures  800 files  95 MiB  884 handles
+Still pictures  900 files  97 MiB  884 handles
+Still pictures  1000 files  96 MiB  886 handles
+PASS  1000 stills, growth from pass 2 within 100 MiB
+PASS  Video engine stayed unloaded during soak

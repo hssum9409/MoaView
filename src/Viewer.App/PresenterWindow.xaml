@@ -1,0 +1,66 @@
+<Window x:Class="Viewer.App.PresenterWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="모아뷰 · 발표자 화면" Icon="{StaticResource Mark}" Width="725" Height="418" MinWidth="555" MinHeight="324"
+        WindowStartupLocation="Manual" ShowInTaskbar="False" Background="{StaticResource Rail}" Foreground="{StaticResource Light}"
+        FontSize="13" FontFamily="Segoe UI Variable Text, Malgun Gothic" UseLayoutRounding="True"
+        PreviewKeyDown="OnKey" ButtonBase.Click="OnClick">
+    <Grid x:Name="Controls" Background="{StaticResource Rail}">
+    <Grid Margin="18,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+            <Button Tag="Escape" DockPanel.Dock="Right" Content="발표 종료  Esc" Background="#30343A"/>
+            <TextBlock Text="발표자 화면" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Status" Style="{StaticResource Quiet}" Margin="14,0"/>
+        </DockPanel>
+        <UniformGrid Grid.Row="1" Columns="2">
+            <Grid Margin="0,0,6,0">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="현재" Foreground="{StaticResource Accent}" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="NowName"/>
+                </DockPanel>
+                <Grid Grid.Row="1" Background="{StaticResource Base}" ClipToBounds="True">
+                    <Image x:Name="Current"/>
+                    <TextBlock x:Name="NowVideo" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"/>
+                </Grid>
+            </Grid>
+            <Grid Margin="6,0,0,0">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="다음" Style="{StaticResource Quiet}" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="NextName"/>
+                </DockPanel>
+                <Grid Grid.Row="1" Background="{StaticResource Base}">
+                    <Image x:Name="Upcoming"/>
+                    <TextBlock x:Name="NextVideo" Foreground="{StaticResource Dim}" HorizontalAlignment="Center"/>
+                </Grid>
+            </Grid>
+        </UniformGrid>
+        <DockPanel Grid.Row="2" Margin="0,12">
+            <TextBlock x:Name="Remaining" DockPanel.Dock="Right" FontWeight="SemiBold" FontSize="17" Foreground="{StaticResource Accent}"/>
+            <TextBlock x:Name="Position" Style="{StaticResource Quiet}"/>
+        </DockPanel>
+        <DockPanel Grid.Row="3">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Tag="Play" x:Name="Play" Content="재생 / 정지" ToolTip="재생 또는 일시 정지 (Space)"/>
+                <Button Tag="Mute" x:Name="Mute" Content="음소거" ToolTip="음소거 전환 (M)"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button Tag="Previous" Content="←  이전"/>
+                <Button Tag="Slide" x:Name="Run" MinWidth="116" Background="{StaticResource Pinned}" Foreground="{StaticResource Accent}" ToolTip="슬라이드쇼 시작 / 중지 (F5)"/>
+                <Button Tag="Next" Content="다음  →"/>
+                <Border Style="{StaticResource Divider}"/>
+                <Button Tag="Shorter" Content="−" ToolTip="간격 줄이기"/>
+                <TextBlock x:Name="Seconds"/>
+                <Button Tag="Longer" Content="+" ToolTip="간격 늘리기"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+    </Grid>
+</Window>

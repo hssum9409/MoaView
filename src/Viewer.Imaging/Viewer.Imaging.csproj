@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Viewer.Core/Viewer.Core.csproj" />
+    <Content Include="../../.tools/native/vcomp140.dll;../../.tools/native/MoaRaw.dll;../../.tools/native/MoaAvif.dll;../../.tools/native/MoaWebp.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../.tools/native/MoaColor.dll;../../.tools/native/MoaHeif.dll;../../.tools/imaging/bin/heif.dll;../../.tools/imaging/bin/libde265.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireNativeLibraries" BeforeTargets="PrepareForBuild" Condition="!Exists('../../.tools/native/vcomp140.dll') or !Exists('../../.tools/native/MoaRaw.dll') or !Exists('../../.tools/native/MoaAvif.dll') or !Exists('../../.tools/native/MoaWebp.dll') or !Exists('../../.tools/native/MoaColor.dll') or !Exists('../../.tools/native/MoaHeif.dll') or !Exists('../../.tools/imaging/bin/heif.dll') or !Exists('../../.tools/imaging/bin/libde265.dll')">
+    <Error Text="Build the native image libraries first with tools/BuildNative.ps1 and tools/BuildRaw.ps1." />
+  </Target>
+</Project>

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Viewer.Core/Viewer.Core.csproj" />
+    <PackageReference Include="AngleSharp" Version="1.11.1" />
+    <InternalsVisibleTo Include="Viewer.Tests" />
+    <InternalsVisibleTo Include="Viewer.Smoke" />
+  </ItemGroup>
+</Project>

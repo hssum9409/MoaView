@@ -1,0 +1,10 @@
+.tools/
+.packages/
+artifacts/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+**/TestResults/
+**/__pycache__/

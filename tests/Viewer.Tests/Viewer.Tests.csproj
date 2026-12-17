@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Viewer.Core/Viewer.Core.csproj" />
+    <ProjectReference Include="../../src/Viewer.Web/Viewer.Web.csproj" />
+    <ProjectReference Include="../../src/Viewer.Imaging/Viewer.Imaging.csproj" />
+    <ProjectReference Include="../../src/Viewer.DecodeHost/Viewer.DecodeHost.csproj" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

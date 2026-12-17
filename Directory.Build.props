@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Version>0.7.0</Version>
+    <Product>MoaView</Product>
+    <Authors>MoaView</Authors>
+    <DebugType>embedded</DebugType>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <!-- Local file playback only. The native package otherwise includes streaming,
+       capture, discovery, encoder, disc and networking plugins for three CPUs. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Viewer.App' or '$(MSBuildProjectName)' == 'Viewer.Smoke'">
+    <VlcWindowsX64IncludeFiles Include="libvlc.dll;libvlccore.dll;plugins\access\libfilesystem_plugin.dll;plugins\access\libattachment_plugin.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\audio_filter\%2A.dll;plugins\audio_mixer\%2A.dll;plugins\audio_output\%2A.dll;plugins\packetizer\%2A.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\video_chroma\%2A.dll;plugins\video_output\%2A.dll;plugins\d3d11\%2A.dll;plugins\d3d9\%2A.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\stream_filter\libcache%2A.dll;plugins\stream_filter\libprefetch_plugin.dll;plugins\stream_filter\libskiptags_plugin.dll;plugins\text_renderer\libfreetype_plugin.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\video_filter\libblend_plugin.dll;plugins\video_filter\libtransform_plugin.dll;plugins\video_filter\libscale_plugin.dll;plugins\video_filter\libdeinterlace_plugin.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\demux\libmp4_plugin.dll;plugins\demux\libavi_plugin.dll;plugins\demux\libasf_plugin.dll;plugins\demux\libmkv_plugin.dll;plugins\demux\libogg_plugin.dll;plugins\demux\libps_plugin.dll;plugins\demux\libts_plugin.dll;plugins\demux\libsubtitle_plugin.dll;plugins\demux\libvobsub_plugin.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\codec\%2A.dll" />
+    <VlcWindowsX64IncludeFiles Include="plugins\demux\libes_plugin.dll;plugins\demux\libwav_plugin.dll;plugins\demux\libaiff_plugin.dll;plugins\demux\libflacsys_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\codec\libx264%2A.dll;plugins\codec\libtwolame_plugin.dll;plugins\video_output\libflaschen_plugin.dll" />
+  </ItemGroup>
+</Project>
