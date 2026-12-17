@@ -4,8 +4,8 @@ using System.Security.Cryptography;
 
 namespace Viewer.Core;
 
-// The public portable application does not distribute a video codec package.
-// Only the explicit control in Settings downloads these two upstream archives.
+// The public application does not distribute a video codec package.
+// Only an explicit choice in the setup wizard or Settings downloads these two upstream archives.
 public static class PlaybackComponents
 {
 #if MOAVIEW_PUBLIC
@@ -15,7 +15,7 @@ public static class PlaybackComponents
 #endif
     private const string Version = "video-3.0.24-945159fc5b-v1";
     private const string Ffmpeg = "ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1";
-    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "Data", "Playback");
+    private static readonly string Root = Path.Combine(AppStorage.DataPath, "Playback");
     private static readonly string Folder = Path.Combine(Root, Version);
     private static readonly string Disabled = Path.Combine(Root, "windows-only");
     private static readonly Lazy<bool> Extension = new(() => Enabled && VerifyInstallation());
@@ -64,18 +64,11 @@ public static class PlaybackComponents
         return Convert.ToHexString(SHA256.HashData(file)).Equals(digest, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void RequireDirectory(string path)
-    {
-        Directory.CreateDirectory(path);
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("연결된 폴더에는 미디어 구성 요소를 설치할 수 없습니다.");
-    }
-
     private static bool VerifyInstallation()
     {
         try
         {
-            return !File.GetAttributes(Path.Combine(AppContext.BaseDirectory, "Data")).HasFlag(FileAttributes.ReparsePoint)
+            return !File.GetAttributes(AppStorage.DataPath).HasFlag(FileAttributes.ReparsePoint)
                 && !File.GetAttributes(Root).HasFlag(FileAttributes.ReparsePoint) && Verify(Folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
@@ -83,7 +76,9 @@ public static class PlaybackComponents
 
     // Trust only the entries selected at build time. Do not load any extra DLL,
     // VLC plugin cache, symlink or nested plugin directory left in user data.
-    internal static bool Verify(string folder)
+    internal static bool Verify(string folder) => Verify(folder, replacingBridges: false);
+
+    private static bool Verify(string folder, bool replacingBridges)
     {
         try
         {
@@ -108,6 +103,8 @@ public static class PlaybackComponents
                     if (!expected.Remove(name)) return false;
                     if (!files.TryGetValue(name, out var hash))
                     {
+                        // Imports and upgrades replace these three files from the current app.
+                        if (replacingBridges) continue;
                         using var bridge = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "extensions", Path.GetFileName(name)));
                         hash = Convert.ToHexString(SHA256.HashData(bridge));
                     }
@@ -117,6 +114,57 @@ public static class PlaybackComponents
             return expected.Count == 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { return false; }
+    }
+
+    // Copy only known upstream files into a fresh import. The native bridge DLLs/executable
+    // always come from this release, never from the user's old portable directory.
+    public static bool Import(string data, string stage)
+    {
+        string playback = Path.Combine(data, "Playback");
+        string source = Path.Combine(playback, Version);
+        if (!Directory.Exists(source)) return false;
+        if (File.GetAttributes(playback).HasFlag(FileAttributes.ReparsePoint) ||
+            !Verify(source, replacingBridges: true))
+            throw new InvalidDataException("포터블 미디어 확장 파일을 확인하지 못했습니다.");
+        string destination = Path.Combine(stage, "Playback", Version);
+        foreach (string name in Files.Value.Keys)
+        {
+            string output = Path.Combine(destination, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            File.Copy(Path.Combine(source, name), output);
+        }
+        CopyBridges(destination);
+        if (!Verify(destination)) throw new InvalidDataException("복사된 미디어 확장 파일을 확인하지 못했습니다.");
+        if (File.Exists(Path.Combine(playback, "windows-only")))
+            File.WriteAllText(Path.Combine(stage, "Playback", "windows-only"), "Use Windows media components after restart.");
+        return true;
+    }
+
+    private static void CopyBridges(string destination)
+    {
+        foreach (var name in Bridges)
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "extensions", name), Path.Combine(destination, "ffmpeg", name));
+    }
+
+    public static bool RefreshBridges()
+    {
+        if (!Installed || VerifyInstallation()) return true;
+        if (File.GetAttributes(AppStorage.DataPath).HasFlag(FileAttributes.ReparsePoint) ||
+            File.GetAttributes(Root).HasFlag(FileAttributes.ReparsePoint) ||
+            !Verify(Folder, replacingBridges: true)) return false;
+        // The installer only invokes this while the installed viewer is closed.
+        // Replace each file atomically. A failed repair still falls back to Windows.
+        foreach (string name in Bridges)
+        {
+            string temp = Path.Combine(Root, Guid.NewGuid().ToString("N"));
+            try
+            {
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "extensions", name), temp);
+                File.Move(temp, Path.Combine(CodecDirectory, name), overwrite: true);
+            }
+            finally { File.Delete(temp); }
+        }
+        return VerifyInstallation();
     }
 
     internal static async Task ExtractAsync(Package package, string archive, string stage, CancellationToken token)
@@ -187,16 +235,16 @@ public static class PlaybackComponents
     public static Task InstallAsync(IProgress<int> progress, CancellationToken token) => Task.Run(async () =>
     {
         if (!PublicBuild) throw new InvalidOperationException();
-        RequireDirectory(Path.Combine(AppContext.BaseDirectory, "Data"));
-        RequireDirectory(Root);
+        AppStorage.RequireDirectory(AppStorage.DataPath);
+        AppStorage.RequireDirectory(Root);
         if (Installed)
         {
-            if (!Verify(Folder)) throw new InvalidDataException("구성 파일이 변경되었습니다. 앱을 닫고 Data\\Playback 폴더를 다른 곳으로 옮긴 뒤 다시 시도하세요.");
+            if (!Verify(Folder)) throw new InvalidDataException("구성 파일이 변경되었습니다. 앱을 닫고 데이터 폴더의 Playback을 다른 곳으로 옮긴 뒤 다시 시도하세요.");
         }
         else
         {
             string stage = Path.Combine(Root, "install-" + Guid.NewGuid().ToString("N"));
-            RequireDirectory(stage);
+            AppStorage.RequireDirectory(stage);
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -211,8 +259,7 @@ public static class PlaybackComponents
                     File.Delete(file);
                     offset += package.Length;
                 }
-                foreach (var name in Bridges)
-                    File.Copy(Path.Combine(AppContext.BaseDirectory, "extensions", name), Path.Combine(stage, "ffmpeg", name));
+                CopyBridges(stage);
                 if (!Verify(stage)) throw new InvalidDataException("미디어 구성 요소 검증에 실패했습니다.");
                 token.ThrowIfCancellationRequested();
                 Directory.Move(stage, Folder);
@@ -230,8 +277,8 @@ public static class PlaybackComponents
     public static void UseWindows()
     {
         if (!PublicBuild || !Installed) return;
-        RequireDirectory(Path.Combine(AppContext.BaseDirectory, "Data"));
-        RequireDirectory(Root);
+        AppStorage.RequireDirectory(AppStorage.DataPath);
+        AppStorage.RequireDirectory(Root);
         if (!File.Exists(Disabled)) File.WriteAllText(Disabled, "Use Windows media components after restart.");
     }
 }

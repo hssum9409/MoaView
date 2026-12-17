@@ -79,6 +79,7 @@ public partial class MainWindow
         UpdateSortButtons();
         UpdateFolderRows();
         SetupComponents();
+        SetupUpdates();
         BuildKeyRows();
         _syncPlayback = false;
     }
@@ -141,7 +142,7 @@ public partial class MainWindow
         _saveTimer.Stop();
         if (!_settings.Save())
         {
-            SettingsMessage.Text = "앱 폴더에 쓰기 권한이 없어 이번 실행에만 설정을 적용합니다.";
+            SettingsMessage.Text = "데이터 폴더에 쓰기 권한이 없어 이번 실행에만 설정을 적용합니다.";
             Notify("설정을 저장하지 못했습니다.");
         }
     }

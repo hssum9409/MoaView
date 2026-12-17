@@ -1,11 +1,12 @@
 # MoaView Windows x64 배포 조건
 
-## 0.7.1 공개용 구성
+## 0.8.0 공개용 구성
 
 공개 배포를 위한 기술 검토 기록이다. 공개 ZIP에는 `tools/Package.ps1 -Public`으로 만든 실행 파일을 사용한다. `-Public`을 생략하면 기존 로컬 검증용 패키지가 생성된다. 두 패키지의 파일명은 같을 수 있어 결과 폴더와 승인된 파일 구성을 모두 검사한다. [수동 게시 절차](RELEASING.md)를 참고한다.
 
 | 항목 | 공개용 처리 |
 |---|---|
+| 사용자별 설치 파일 | [Inno Setup 7.1.1](https://jrsoftware.org/inno-setup/)의 수정하지 않은 설치 엔진을 사용한다. [사용 조건](https://jrsoftware.org/files/is/license.txt)에 따라 원래 저작권과 웹 주소 표시를 유지한다. 설치본은 공개 포터블과 같은 파일, 설치 표식과 제거 프로그램으로 구성된다. 설치 도구 입력과 사용법은 소스 ZIP에 있다. |
 | 사용자 경로와 기호 | Release 빌드에서 내장 PDB를 끄고, 개발 PC 경로가 남았던 로컬 FFmpeg DLL을 제외한다. 압축을 풀어 앱·문서의 사용자 경로와 내장 디버그 정보, 원본 소스 압축 파일의 SHA-256을 검사한다. |
 | 영상과 배경음악 | 기본 재생은 Windows에 맡긴다. 기존 네이티브 LibVLC 본체와 플러그인 152개는 ZIP에 포함하지 않는다. 모듈별 조건은 [VideoLAN 안내](https://github.com/videolan/vlc/blob/master/doc/standalone/libvlc.md#license)를 따른다. |
 | LibVLCSharp 3.10.2 | 관리형 바인딩 두 DLL은 [지정 리비전](https://github.com/videolan/libvlcsharp/tree/3082c09ca955131c705fc4767fde03e9c4a14999)의 데스크톱 소스로 빌드한다. 소스·라이선스·교체용 빌드 프로젝트와 사용법을 `licenses/LibVLCSharp-source.zip`에 넣는다. |
@@ -14,13 +15,23 @@
 | 카메라 RAW | [LibRaw](https://www.libraw.org/about)의 LGPL 2.1 선택지를 적용하고 `LibRaw.dll`을 `MoaRaw.dll`에서 분리했다. `licenses/raw-source`에 소스와 빌드 스크립트를 넣었다. DCB·X3F·DNG 관련 고지와 libjpeg-turbo, IJG, zlib, GoPro VC-5 고지를 제공한다. OpenMP와 `vcomp140.dll` 의존성은 제거했다. |
 | 나머지 의존성 | .NET 10과 Windows Desktop, AngleSharp, SQLite 계열의 승인된 255개 런타임 파일과 외부 고지문 17개를 경로·SHA-256 목록으로 대조한다. libavif, dav1d, WebP 및 Little CMS의 라이선스와 WebP 추가 특허 고지를 포함한다. |
 
+### 설치판 업데이트
+
+설치판은 `%LOCALAPPDATA%\Programs\MoaView`를 기본 실행 위치로 사용한다. 데이터는 `%LOCALAPPDATA%\MoaView`에 별도 저장한다. 포터블판은 기존처럼 실행 파일 옆 `Data`를 사용한다. 제거 시 사용자 데이터는 삭제하지 않는다. 설치 시 가져오기는 새 프로필에만 적용하며 임의 DLL이나 캐시는 복사하지 않는다. 사용자 선택으로 포터블 데이터를 가져오면 현재 Windows 계정의 기존 모아뷰 등록도 함께 이전한다. Windows의 기본 앱 선택은 바꾸지 않는다.
+
+두 버전에서 사용자가 버전 확인을 요청할 수 있다. 마법사 또는 설치판 F2에서 하루 한 번 확인을 켜면 실행 시 같은 요청을 보낸다. [GitHub 정식 릴리스 API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)에서 공개된 버전과 자산 정보를 받는다. 설치는 사용자가 승인한 경우에만 시작한다. 크기와 API의 SHA-256, 같은 릴리스의 체크섬을 확인한다. 이 검사는 파일 손상·교체를 감지하지만 GitHub 게시자 계정 자체의 침해까지 판별하지는 못한다.
+
+### 고지 및 열람
+
+설치 전에는 마법사에서 **라이선스 및 오픈소스**를 열어 배포본에 포함된 텍스트 고지와 Inno Setup 라이선스를 선택해 읽을 수 있다. 단순 실행에 고지문 동의를 강제하지 않는다. 설치 후와 포터블판은 F2에서 구성 요소 및 교체 방법을 열 수 있다. 실행 파일 옆 `licenses`에 라이선스 원문과 해당 소스를 함께 보관한다.
+
 ### 선택 설치와 이용 범위
 
-F2에서 사용자가 확인하면 [VideoLAN의 NuGet 패키지](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24)와 FFmpeg-Builds의 LGPL 공유 라이브러리를 각 제공자로부터 받는다. 앱은 정해진 원본 두 파일의 크기·해시를 확인하고 [목록](../src/Viewer.Core/PlaybackFiles.txt)에 있는 파일만 풀어 다시 검사한다. 검증되지 않은 파일을 게시하거나 미러링하지 않는다. `Data` 폴더는 재배포 대상에서 제외한다. 외부 패키지·개별 모듈의 권리와 가용성은 공급자에 달려 있다.
+설치 마법사에서 미디어 확장을 선택하거나 앱의 F2에서 사용자가 확인하면 [VideoLAN의 NuGet 패키지](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24)와 FFmpeg-Builds의 LGPL 공유 라이브러리를 각 제공자로부터 받는다. 앱은 정해진 원본 두 파일의 크기·해시를 확인하고 [목록](../src/Viewer.Core/PlaybackFiles.txt)에 있는 파일만 풀어 다시 검사한다. 검증되지 않은 파일을 게시하거나 미러링하지 않는다. `Data` 폴더는 재배포 대상에서 제외한다. 외부 패키지·개별 모듈의 권리와 가용성은 공급자에 달려 있다.
 
 [구성 요소 고지](../licenses/COMPONENTS.txt)는 본인 사용을 위한 수정, 라이브러리 교체와 재링크, 해당 변경의 디버깅을 위한 역공학을 허용한다. [LGPL 2.1 제4·6조](https://spdx.org/licenses/LGPL-2.1-only.html), [LGPL 3 제4조](https://spdx.org/licenses/LGPL-3.0-or-later.html), [FFmpeg 배포 안내](https://ffmpeg.org/legal.html)를 참고했다. MoaView 자체 코드와 샘플에 포괄적인 오픈소스 라이선스를 지정하지 않았다. 배포를 허용한 외부 구성 요소의 권리는 그대로 유지된다.
 
-이 검토는 지역별 코덱 특허 사용권, 유료·상용 배포 가능성이나 개별 계약 조건에 대한 법률 의견을 대신하지 않는다. 공개용 ZIP은 코드 서명이 없다. SHA-256은 파일 비교에 쓰며 Windows의 게시자 인증을 제공하지 않는다.
+이 검토는 지역별 코덱 특허 사용권, 유료·상용 배포 가능성이나 개별 계약 조건에 대한 법률 의견을 대신하지 않는다. 모아뷰 설치 파일과 ZIP 안의 모아뷰 실행 파일은 코드 서명이 없다. SHA-256은 파일 비교에 쓰며 Windows의 게시자 인증을 제공하지 않는다.
 
 ---
 

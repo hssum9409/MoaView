@@ -39,8 +39,12 @@ internal static partial class Program
             "Playback choice and notices available");
         await w.Execute("Settings");
         await Until(() => w.ChangePlayback.IsEnabled && w.ChangePlayback.Content != null, "Settings ready");
+        await Until(() => w.UpdateOptions.IsVisible, "Update controls ready");
+        Check(w.AutoUpdateCheck.IsVisible == AppStorage.Installed &&
+            !w.InstallUpdate.IsVisible && w.CheckUpdate.IsEnabled &&
+            w.OpenData.ToolTip as string == ViewerSettings.DataPath, "Correct update and data controls for this distribution");
         w.PlaybackOptions.BringIntoView();
-        await Capture(w, "0.7.1/media-settings");
+        await Capture(w, "0.8.0/media-settings");
         Check(w.ChangePlayback.IsVisible && w.ChangePlayback.ActualWidth > 100 && w.UseGpu.IsEnabled != windows,
             "Installation and acceleration reflect active playback");
         await w.Execute("Escape");

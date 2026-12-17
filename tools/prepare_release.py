@@ -17,6 +17,7 @@ ARTIFACTS = ROOT / "artifacts"
 SUMS = "SHA256SUMS.txt"
 PUBLIC_KINDS = ("samples", "source")
 PRIVATE_KINDS = ("win-x64", *PUBLIC_KINDS)
+INSTALLER_INPUTS = ("MoaView.iss", "SetupWizard.iss", "SetupAssociations.iss", "SetupWizardTests.iss", "BuildInstaller.ps1", "BootstrapInstaller.ps1", "VerifyInstaller.ps1")
 
 
 def entries(archive, prefix):
@@ -84,7 +85,31 @@ def check_portable(archive, files, version):
         raise ValueError(f"Unlisted portable files: {sorted(remaining)}")
 
 
-def check(directory, version, *, public=False, generated=None, executable=False, candidate=False):
+def check_installer(directory, version, sources, require_proof):
+    from verify_public_binary import no_machine_paths
+    path = directory / f"MoaView-{version}-Setup-x64.exe"
+    if not 0 < path.stat().st_size <= 384 * 1024 * 1024:
+        raise ValueError("Unexpected installer size")
+    data = path.read_bytes()
+    if not data.startswith(b"MZ"):
+        raise ValueError("Invalid installer header")
+    no_machine_paths(path.name, data)
+    sha = hashlib.sha256(data).hexdigest()
+    if require_proof:
+        proof = ARTIFACTS / "public-builds" / (path.name + ".verified.json")
+        if not proof.is_file() or proof.is_symlink():
+            raise ValueError("Run VerifyInstaller.ps1 -InstallPlayback before staging Setup")
+        with (directory / f"MoaView-{version}-win-x64.zip").open("rb") as content:
+            portable = digest(content)
+        expected = {"version": version, "installer": sha, "portable": portable, "media": True,
+                    "inputs": {name: hashlib.sha256(sources["tools/" + name]).hexdigest() for name in INSTALLER_INPUTS}}
+        if json.loads(proof.read_bytes()) != expected:
+            raise ValueError("Installer, portable ZIP or packaging inputs differ from the verified release")
+    print(f"OK {path.name} ({len(data)} bytes)")
+    return f"{sha}  {path.name}\n"
+
+
+def check(directory, version, *, public=False, generated=None, executable=False, installer=False, candidate=False):
     sources = read_sources(version, candidate)
     if ElementTree.fromstring(sources["Directory.Build.props"]).findtext("./PropertyGroup/Version") != version:
         raise ValueError("Source version differs from the requested version")
@@ -126,6 +151,10 @@ def check(directory, version, *, public=False, generated=None, executable=False,
         with path.open("rb") as stream:
             sums.append(f"{digest(stream)}  {path.name}\n")
         print(f"OK {path.name} ({len(files)} files)")
+    if installer:
+        if not public or not executable:
+            raise ValueError("Installer requires the public portable package")
+        sums.append(check_installer(directory, version, sources, require_proof=generated is not None))
     return "".join(sums).encode("ascii")
 
 
@@ -134,6 +163,7 @@ def main():
     parser.add_argument("tag", help="e.g. v0.7.0")
     parser.add_argument("--public", action="store_true", help="stage only source and generated samples")
     parser.add_argument("--include-executable", action="store_true", help="include only the audited public-builds ZIP")
+    parser.add_argument("--include-installer", action="store_true", help="add the installer verified against that same ZIP")
     parser.add_argument("--candidate", action="store_true", help="local public preview against working files, never a tagged release")
     parser.add_argument("--verify", type=Path, help="verify downloaded assets against a staged release")
     args = parser.parse_args()
@@ -142,9 +172,13 @@ def main():
     version = args.tag[1:]
     if (args.include_executable or args.candidate) and not args.public:
         parser.error("--include-executable and --candidate require --public")
-    options = dict(public=args.public, executable=args.include_executable, candidate=args.candidate)
+    if args.include_installer and not args.include_executable:
+        parser.error("--include-installer requires --public --include-executable")
+    options = dict(public=args.public, executable=args.include_executable, installer=args.include_installer, candidate=args.candidate)
     kinds = PUBLIC_KINDS if args.public and not args.include_executable else PRIVATE_KINDS
     names = [f"MoaView-{version}-{kind}.zip" for kind in kinds]
+    if args.include_installer:
+        names.append(f"MoaView-{version}-Setup-x64.exe")
     group = "public-releases" if args.public else "releases"
     target = ARTIFACTS / ("candidates" if args.candidate else group) / args.tag
 
@@ -155,7 +189,7 @@ def main():
 
     if args.verify:
         if not exact_files(args.verify) or not exact_files(target):
-            raise ValueError(f"Expected exactly {len(names)} regular ZIPs and SHA256SUMS.txt")
+            raise ValueError(f"Expected exactly {len(names)} release files and SHA256SUMS.txt")
         sums = check(args.verify, version, **options)
         if (args.verify / SUMS).read_bytes() != sums or (target / SUMS).read_bytes() != sums:
             raise ValueError("Downloaded files differ from the staged release")
@@ -170,7 +204,7 @@ def main():
         staging = Path(scratch) / args.tag
         staging.mkdir()
         for name in names:
-            folder = ARTIFACTS / "public-builds" if args.public and name.endswith("-win-x64.zip") else ARTIFACTS
+            folder = ARTIFACTS / "public-builds" if args.public and name.endswith(("-win-x64.zip", "-Setup-x64.exe")) else ARTIFACTS
             origin = folder / name
             if not origin.is_file() or origin.is_symlink() or folder.is_junction() or folder.is_symlink():
                 raise ValueError(f"Missing or redirected release input: {origin}")

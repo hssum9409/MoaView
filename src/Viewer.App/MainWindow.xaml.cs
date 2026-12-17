@@ -96,7 +96,10 @@ public partial class MainWindow : Window
         if (_closing) return;
         if (warning != null) Notify(warning);
         await FollowNewVersion();
+        if (_closing) return;
         if (IsActive) Keyboard.Focus(this);
+        if (PlaybackComponents.PublicBuild && ReleaseUpdates.AutomaticCheck && _updateOperation == null)
+            _updateTask = CheckForUpdateAsync(automatic: true);
     }
 
     private void Notify(string message)
@@ -318,7 +321,9 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        StopSetupMediaObserver();
         _componentDownload?.Cancel();
+        _updateOperation?.Cancel();
         StopWeb();
         StopOverlays();
         if (MusicPopup != null) MusicPopup.IsOpen = false;
@@ -349,6 +354,7 @@ public partial class MainWindow : Window
         if (_music != null) await _music.DisposeAsync();
         await CloseWebAsync();
         if (_componentTask != null) await _componentTask;
+        if (_updateTask != null) await _updateTask;
         _closed = true;
         Close();
     }

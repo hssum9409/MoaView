@@ -5,7 +5,7 @@ namespace Viewer.App;
 
 internal sealed class ViewerSettings
 {
-    internal static readonly string DataPath = Path.Combine(AppContext.BaseDirectory, "Data");
+    internal static readonly string DataPath = AppStorage.DataPath;
     private static string ConfigPath => Path.Combine(DataPath, "settings.json");
     public bool AlwaysOnTop { get; set; }
     public bool CompactControls { get; set; }
@@ -34,14 +34,16 @@ internal sealed class ViewerSettings
     public bool AutoHdr { get; set; } = true;
     public Dictionary<string, string> Keys { get; set; } = [];
 
-    public static ViewerSettings Load(out string? warning)
+    public static ViewerSettings Load(out string? warning) => Load(ConfigPath, out warning);
+
+    internal static ViewerSettings Load(string file, out string? warning)
     {
         warning = null;
         try
         {
-            if (!File.Exists(ConfigPath)) return new();
-            if (new FileInfo(ConfigPath).Length > 65536) throw new JsonException();
-            var s = JsonSerializer.Deserialize<ViewerSettings>(File.ReadAllText(ConfigPath)) ?? throw new JsonException();
+            if (!File.Exists(file)) return new();
+            if (new FileInfo(file).Length > 65536) throw new JsonException();
+            var s = JsonSerializer.Deserialize<ViewerSettings>(File.ReadAllText(file)) ?? throw new JsonException();
             s.Interval = Math.Clamp(s.Interval, 1, 120);
             s.Volume = Math.Clamp(s.Volume, 0, 100);
             s.MusicVolume = Math.Clamp(s.MusicVolume, 0, 100);

@@ -17,7 +17,7 @@ $inputs=@(
     }
     foreach ($dir in 'tools','docs','licenses') {
         Get-ChildItem -LiteralPath (Join-Path $root $dir) -File |
-            Where-Object { $_.Extension -in '.ps1','.cmd','.py','.md','.txt','.sh' -or
+            Where-Object { $_.Extension -in '.ps1','.cmd','.py','.md','.txt','.sh','.iss' -or
                 ($dir -eq 'docs' -and $_.Name -in 'metrics.csv','startup.csv','startup-repeat.csv','startup-candidates.csv','startup-breakdown.csv',
                     'metrics-0.5.0.csv','startup-0.5.0.csv','startup-repeat-0.5.0.csv',
                     'metrics-0.6.0.csv','startup-0.6.0.csv','startup-repeat-0.6.0.csv') }

@@ -1,6 +1,7 @@
 """Exercise publication boundaries without network, app builds, or a real Git tag."""
 import hashlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -99,6 +100,46 @@ class PublicReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing public runtime"):
             self.stage("--include-executable")
         self.assertFalse(self.staged.exists())
+
+    def test_installer_is_a_separate_opt_in_and_cannot_be_uploaded_alone(self):
+        with self.assertRaises(SystemExit):
+            self.stage("--include-installer")
+        self.assertFalse(self.staged.exists())
+
+    def test_installer_receipt_covers_exact_setup_portable_and_recipe(self):
+        public = self.root / "public-builds"
+        public.mkdir()
+        exe = public / "MoaView-1.2.3-Setup-x64.exe"
+        executable = b"MZinstaller"
+        exe.write_bytes(executable)
+        portable = public / "MoaView-1.2.3-win-x64.zip"
+        portable.write_bytes(b"audited ZIP")
+        receipt = public / (exe.name + ".verified.json")
+        sources = {"tools/" + name: name.encode() for name in release.INSTALLER_INPUTS}
+        expected = {"version": "1.2.3", "installer": hashlib.sha256(executable).hexdigest(), "media": True,
+                    "portable": hashlib.sha256(portable.read_bytes()).hexdigest(),
+                    "inputs": {name: hashlib.sha256(name.encode()).hexdigest() for name in release.INSTALLER_INPUTS}}
+
+        def check():
+            with patch.object(release, "ARTIFACTS", self.root), redirect_stdout(io.StringIO()):
+                return release.check_installer(public, "1.2.3", sources, True)
+
+        with self.assertRaisesRegex(ValueError, "VerifyInstaller"):
+            check()
+        receipt.write_text(json.dumps({**expected, "media": False}))
+        with self.assertRaisesRegex(ValueError, "differ from the verified"):
+            check()
+        receipt.write_text(json.dumps(expected))
+        self.assertEqual(check(), f"{expected['installer']}  {exe.name}\n")
+        for path in (exe, portable):
+            original = path.read_bytes()
+            path.write_bytes(original + b"changed")
+            with self.assertRaisesRegex(ValueError, "differ from the verified"):
+                check()
+            path.write_bytes(original)
+        sources["tools/MoaView.iss"] += b"changed"
+        with self.assertRaisesRegex(ValueError, "differ from the verified"):
+            check()
 
     def test_unlisted_files_and_incorrect_sources_are_rejected_even_with_a_new_manifest(self):
         for path, expected in [("libvlc/win-x64/libvlc.dll", "Unexpected public file"),

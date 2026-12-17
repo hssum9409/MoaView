@@ -2,7 +2,7 @@ MoaView | Windows x64 | third-party notices and replacement instructions
 Individual component rights and notices are retained in this directory.
 The viewer is independently authored. No third-party viewer code, artwork or executable was used as its foundation.
 
-Permissions for the public portable distribution
+Permissions for the installer and public portable distribution
   You may install, copy for your own use, and run MoaView. You may modify the work
   for your own use, replace or relink its libraries with interface-compatible
   versions, and reverse engineer it for debugging those modifications. No term of
@@ -15,6 +15,14 @@ Permissions for the public portable distribution
   the executable. Close MoaView before replacing any files. The checksum manifest
   describes the original package. It does not block running a modified copy.
   https://github.com/hssum9409/MoaView/releases
+
+Windows installation
+  Setup is built using unmodified Inno Setup 7.1.1, https://jrsoftware.org/
+  Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+  Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+  https://jrsoftware.org/files/is/license.txt
+  "Data" below means the folder next to MoaView.exe in a portable distribution,
+  or %LOCALAPPDATA%\MoaView when installed. Open it from Settings (F2).
 
 Native picture support
   libavif v1.4.2, BSD-2-Clause, https://github.com/AOMediaCodec/libavif/releases/tag/v1.4.2
@@ -81,7 +89,7 @@ Windows playback and optional media components
   reads local files through Media Foundation in the public distribution.
   No native VLC, VLC plugins, FFmpeg runtime DLLs or libde265 binaries are
   distributed in that package. Windows format support varies by installation.
-  Only if requested in Settings, the app obtains two upstream packages:
+  Only if requested in the setup wizard or Settings, the app obtains two upstream packages:
   - VideoLAN.LibVLC.Windows 3.0.24 from NuGet.org. Copyright VideoLAN and
     contributors. Individual modules and their dependencies have their own terms.
     https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24

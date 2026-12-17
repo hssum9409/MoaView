@@ -19,7 +19,7 @@ public partial class MainWindow
 
     private async Task FollowNewVersion()
     {
-        if (Application.Current is not Bootstrap ||
+        if (Viewer.Core.AppStorage.Installed || Application.Current is not Bootstrap ||
             Environment.GetEnvironmentVariable("MOAVIEW_SKIP_ASSOCIATION_UPDATE") == "1" ||
             !string.Equals(Environment.ProcessPath, Associations.Executable, StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(AppContext.BaseDirectory, "MoaView.DecodeHost.exe")) ||
@@ -56,7 +56,8 @@ public partial class MainWindow
         {
             _registered = Associations.Read();
             foreach (var (ext, box) in _extensionBoxes) box.IsChecked = _registered.Extensions.Contains(ext);
-            LinkNewVersions.IsChecked = _registered.FollowFrom != null;
+            LinkNewVersions.Visibility = ShowIf(!Viewer.Core.AppStorage.Installed);
+            LinkNewVersions.IsChecked = !Viewer.Core.AppStorage.Installed && _registered.FollowFrom != null;
             AssociationMessage.Text = RegistrationMoved
                 ? MigrationMessage(_registered.Executable!)
                 : "기본 앱으로 쓰려면 Windows 설정에서 모아뷰를 선택하세요.";

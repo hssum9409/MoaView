@@ -6,6 +6,7 @@ param(
     [switch]$Publish,
     [switch]$Public,
     [switch]$IncludeExecutable,
+    [switch]$IncludeInstaller,
     [switch]$CreateRepository
 )
 $ErrorActionPreference = 'Stop'
@@ -28,6 +29,8 @@ try {
     if ($Public) { $options += '--public' }
     if ($IncludeExecutable -and !$Public) { throw '-IncludeExecutable requires -Public.' }
     if ($IncludeExecutable) { $options += '--include-executable' }
+    if ($IncludeInstaller -and !$IncludeExecutable) { throw '-IncludeInstaller requires -Public -IncludeExecutable.' }
+    if ($IncludeInstaller) { $options += '--include-installer' }
     if ($CreateRepository -and $Public) { throw '-CreateRepository only creates a private repository.' }
     if ($CreateRepository -and !$Publish) { throw '-CreateRepository requires -Publish.' }
     if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { throw "Missing release notes: $notes" }
@@ -72,6 +75,7 @@ try {
     }
     $names = @("MoaView-$version-samples.zip", "MoaView-$version-source.zip", 'SHA256SUMS.txt')
     if (!$Public -or $IncludeExecutable) { $names += "MoaView-$version-win-x64.zip" }
+    if ($IncludeInstaller) { $names += "MoaView-$version-Setup-x64.exe" }
     $files = @(Get-ChildItem -LiteralPath $assets -Force)
     if ($files.Count -ne $names.Count -or ($files | Where-Object {
         $_.PSIsContainer -or $_.LinkType -eq 'SymbolicLink' -or $_.Name -cnotin $names

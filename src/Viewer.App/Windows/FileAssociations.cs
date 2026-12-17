@@ -188,6 +188,29 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
             return true;
         });
 
+    // Setup selections are additive. A fixed install path never opts into
+    // automatic relocation when a newer portable copy happens to start.
+    internal void RegisterInstallation(bool migrate, string[] additions) =>
+        WithWriteLock(() =>
+        {
+            var previous = Read();
+            if (additions.Length == 0 && (!migrate || previous.Extensions.Length == 0)) return false;
+            if (!migrate && previous.Executable != null &&
+                !string.Equals(previous.Executable, Executable, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("기존 모아뷰의 파일 연결을 먼저 이전해 주세요.");
+            Commit(Prepare(previous.Extensions.Concat(additions), previous, false));
+            return true;
+        });
+
+    internal bool RemoveInstallation() => WithWriteLock(() =>
+    {
+        var previous = Read();
+        if (!string.Equals(previous.Executable, Executable, StringComparison.OrdinalIgnoreCase) ||
+            Get(Journal) is not string || !Equals(Get(new(RegisteredApps, Name)), Capabilities)) return false;
+        Commit(Prepare([], previous, false));
+        return true;
+    });
+
     private static bool WithWriteLock(Func<bool> action)
     {
         using var gate = new Mutex(false, @"Local\MoaView.FileAssociations");

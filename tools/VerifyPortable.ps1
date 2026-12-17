@@ -23,6 +23,12 @@ if (!(Test-Path -LiteralPath "$sample\03.avif") -or !(Test-Path -LiteralPath "$s
 }
 
 if ($InstallPlayback -and (!$Public -or $LaunchOnly)) { throw '-InstallPlayback requires -Public and full checks.' }
+if ($InstallPlayback) {
+    $version = ([xml](Get-Content -LiteralPath "$root\Directory.Build.props" -Raw)).Project.PropertyGroup.Version
+    if (!(Test-Path -LiteralPath "$root\artifacts\MoaView-$version-samples.zip" -PathType Leaf)) {
+        throw 'Run tools/sample_archive.py before the full playback and sample checks.'
+    }
+}
 if ($Public) {
     if ($MultipleDisplays -or $StartupRuns) { throw 'The display and benchmark suites target the private build.' }
     if (![IO.File]::Exists($source)) { throw 'Pass the public ZIP, not a directory.' }
@@ -177,6 +183,7 @@ try {
                 # This explicit developer option installs only into the temporary copy.
                 Write-Host (Invoke-PortableCheck '--install-playback' 960000)
                 Write-Host (Invoke-PortableCheck '--public-extended' 90000)
+                Write-Host (Invoke-PortableCheck '--setup-data' 90000)
                 $installed=@(Get-ChildItem -LiteralPath "$folder\Data\Playback" -Directory)
                 if ($installed.Count -ne 1) { throw 'Unexpected installation directory.' }
                 $unexpected=Join-Path $installed[0].FullName 'vlc\plugins\unlisted-test.dll'

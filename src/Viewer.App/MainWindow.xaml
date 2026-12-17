@@ -412,6 +412,21 @@
                                     <Button x:Name="ChangePlayback" Click="ChangePlaybackClick" Margin="0,8,0,0"
                                             Foreground="{StaticResource Accent}" Background="#213932"/>
                                 </StackPanel>
+                                <StackPanel x:Name="UpdateOptions" Visibility="Collapsed">
+                                    <TextBlock Text="모아뷰 업데이트" Margin="0,17,0,6" Foreground="{StaticResource Accent}"/>
+                                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource Quiet}" TextWrapping="Wrap"
+                                               AutomationProperties.LiveSetting="Polite"/>
+                                    <CheckBox x:Name="AutoUpdateCheck" Click="ToggleAutomaticUpdates" Margin="0,7,0,0"
+                                              Content="하루 한 번 새 버전 자동 확인" ToolTip="앱을 열 때 GitHub에 최신 정식 버전을 확인합니다. 설치는 직접 선택합니다."/>
+                                    <UniformGrid Columns="2" Margin="0,7,0,0">
+                                        <Button x:Name="CheckUpdate" Content="버전 확인" Click="CheckUpdateClick" Background="#2A2D34"
+                                                Margin="0,0,3,0"/>
+                                        <Button x:Name="ViewRelease" Content="릴리스 ↗" Click="ViewReleaseClick" Background="#2A2D34"
+                                                Margin="3,0,0,0" ToolTip="GitHub에서 릴리스 보기"/>
+                                    </UniformGrid>
+                                    <Button x:Name="InstallUpdate" Click="InstallUpdateClick" Margin="0,6,0,0" Visibility="Collapsed"
+                                            Foreground="{StaticResource Accent}" Background="#213932"/>
+                                </StackPanel>
                                 <TextBlock Text="보기" Foreground="{StaticResource Accent}" Margin="0,12,0,6"/>
                                 <CheckBox x:Name="PinWindow" Content="항상 위에 표시" Tag="Preferences"/>
                                 <CheckBox x:Name="UseCompact" Content="왼쪽 아래에 작은 조작부만 표시" Tag="Preferences"/>
@@ -463,6 +478,7 @@
                                 <Button Tag="ResetKeys" Content="단축키 초기화" ToolTip="기본 단축키로 복원" Background="#2A2D34" Margin="0,6,0,8"/>
                                 <TextBlock x:Name="SettingsMessage" TextWrapping="Wrap" Style="{StaticResource Quiet}"/>
                                 <TextBlock x:Name="VersionText" Margin="0,14,0,0" Style="{StaticResource Quiet}" TextWrapping="Wrap"/>
+                                <Button x:Name="OpenData" Content="데이터 폴더 열기" Click="OpenDataClick" Background="#2A2D34" Margin="0,6,0,0"/>
                                 <Button x:Name="ComponentNotices" Content="라이선스 및 소스 안내" Click="OpenNotices" Background="#2A2D34" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Grid>
@@ -613,6 +629,18 @@
                 <Button Tag="Full" ToolTip="전체 화면 전환 (F11)" Padding="5,0"><Path Width="15" Height="15" Data="M1 8V1H8 M14 1H21V8 M21 14V21H14 M8 21H1V14"/></Button>
                 <Button x:Name="MiniMore" Tag="ExpandBar" Content="···" ToolTip="전체 조작부 펼치기" FontWeight="Bold" Padding="5,0"/>
             </StackPanel>
+        </Border>
+        <Border x:Name="SetupNotice" Grid.Row="1" Grid.RowSpan="3" Visibility="Collapsed" Panel.ZIndex="105"
+                VerticalAlignment="Top" HorizontalAlignment="Right" Margin="18" Padding="16,13,10,13"
+                CornerRadius="10" Background="#FA222A2B" BorderBrush="#6054B99B" BorderThickness="1"
+                AutomationProperties.LiveSetting="Polite">
+            <DockPanel>
+                <Button Click="DismissSetupNotice" DockPanel.Dock="Right" Margin="14,0,0,0" Content="닫기" Padding="8,1"/>
+                <StackPanel VerticalAlignment="Center" MaxWidth="340">
+                    <TextBlock x:Name="SetupNoticeTitle" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="SetupNoticeDetail" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

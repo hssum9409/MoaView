@@ -12,13 +12,14 @@ internal static class LocalData
         return true;
     });
 
-    internal static SqliteConnection Open(string path)
+    internal static SqliteConnection Open(string path, bool readOnly = false)
     {
         _ = Initialized.Value;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (!readOnly) Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = path,
+            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
             Pooling = false,
             DefaultTimeout = 1
         }.ToString());
@@ -51,7 +52,7 @@ internal sealed class LibraryStore(string file)
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or JsonException or
             InvalidCastException or TypeInitializationException or DllNotFoundException or OverflowException or FormatException)
         {
-            throw new InvalidDataException("보관함을 읽거나 저장하지 못했습니다. 앱 폴더의 쓰기 권한과 여유 공간을 확인해 주세요.", ex);
+            throw new InvalidDataException("보관함을 읽거나 저장하지 못했습니다. 데이터 폴더의 쓰기 권한과 여유 공간을 확인해 주세요.", ex);
         }
     }
 

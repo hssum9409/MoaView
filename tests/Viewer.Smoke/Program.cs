@@ -24,6 +24,8 @@ internal static partial class Program
         // A hidden Windows process can inherit the OEM code page instead of
         // the caller's UTF-8 console. Keep Korean paths and messages intact.
         if (Console.IsOutputRedirected) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        if (args is ["--setup-data"]) return VerifySetupData();
+        if (args is ["--update-feed"]) return VerifyUpdateFeed().GetAwaiter().GetResult();
         if (args is ["--install-playback"] or ["--disable-playback"]) return SwitchPlayback(args[0]);
         if (args is ["--shell-associations", var exe]) return VerifyShellRegistration(exe);
         bool measure = args.Length == 1 && args[0].StartsWith("--startup=", StringComparison.Ordinal);
@@ -94,6 +96,8 @@ internal static partial class Program
                 }
                 if (measure)
                     await MeasureStartup(window, start, () => firstFrame);
+                else if (args is ["--installed-ui"]) await VerifyInstalledUi(window);
+                else if (args is ["--installed-background"]) await VerifyBackgroundMedia(window);
                 else if (args is ["--public-windows"] or ["--public-extended"]) await VerifyPublic(window, args[0] == "--public-windows");
                 else if (args is ["--initial"]) await VerifyFirstPhoto(window);
                 else if (args is ["--initial-broken"])
