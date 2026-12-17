@@ -46,9 +46,10 @@ public sealed class DecoderClient : IDisposable
             try
             {
                 token.ThrowIfCancellationRequested();
-                var process = Start();
+                bool raw = MediaLibrary.IsRaw(file.Path);
+                var process = Start(raw);
                 var request = new DecodeRequest(file.Path, index, edge, Guid.NewGuid().ToString("N"), file.Size, file.WriteTime, includeHdr, archiveIndex);
-                using var timeout = new CancellationTokenSource(MediaLibrary.IsRaw(file.Path) ? _rawTimeLimit : _timeLimit);
+                using var timeout = new CancellationTokenSource(raw ? _rawTimeLimit : _timeLimit);
                 // Reuse a warm worker on short key repeats. Bound the wait for
                 // a superseded decode if the codec is still busy after 150 ms.
                 using var superseded = token.Register(() => timeout.CancelAfter(150));
@@ -98,12 +99,21 @@ public sealed class DecoderClient : IDisposable
             }
         }, token);
 
-    private Process Start()
+    private Process Start(bool raw)
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_process is { HasExited: false }) return _process;
+            if (_process is { HasExited: false } childProcess)
+            {
+                // A prior sensor render can leave large managed arenas committed
+                // after its pixels have been released. Native LibRaw allocations
+                // cannot trigger a GC. Start the next RAW with headroom inside the
+                // same 1536 MiB job limit (1152 MiB codec budget plus workspace).
+                if (!raw) return childProcess;
+                childProcess.Refresh();
+                if (childProcess.PrivateMemorySize64 < 256L * 1024 * 1024) return childProcess;
+            }
             Reset();
             string exe = Path.Combine(AppContext.BaseDirectory, "decoder", "MoaView.DecodeHost.exe");
             if (!File.Exists(exe)) exe = Path.Combine(AppContext.BaseDirectory, "MoaView.DecodeHost.exe");

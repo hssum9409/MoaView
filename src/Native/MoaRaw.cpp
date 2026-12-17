@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
-#include <omp.h>
 #include <cstring>
 #include <vector>
 
@@ -40,8 +39,6 @@ struct Decoder {
 API Decoder* MoaRaw_Open(void* input, uint64_t length, Description* result) noexcept {
     if (!input || length < 8 || length > maxInput || !result) return nullptr;
     try {
-        // Multiple panes can decode concurrently. Bound per-worker threads and scratch buffers.
-        omp_set_num_threads(std::min(4, omp_get_num_procs()));
         auto owner = std::make_unique<Decoder>();
         auto& raw = owner->raw;
         auto& data = raw.imgdata;
@@ -81,7 +78,6 @@ API Decoder* MoaRaw_OpenBayer(const unsigned char* buffer, int width, int height
         (bits != 10 && bits != 12 && bits != 14) || black < 0 || black >= (1 << bits) ||
         (pattern != 0x94 && pattern != 0x61 && pattern != 0x49 && pattern != 0x16)) return nullptr;
     try {
-        omp_set_num_threads(std::min(4, omp_get_num_procs()));
         auto owner = std::make_unique<Decoder>();
         owner->sensor = true;
         auto& raw = owner->raw;

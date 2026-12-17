@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+$')][string]$Tag,
     [switch]$Publish,
     [switch]$Public,
+    [switch]$IncludeExecutable,
     [switch]$CreateRepository
 )
 $ErrorActionPreference = 'Stop'
@@ -25,6 +26,8 @@ try {
     $assets = if ($Public) { "artifacts/public-releases/$Tag" } else { "artifacts/releases/$Tag" }
     $options = @()
     if ($Public) { $options += '--public' }
+    if ($IncludeExecutable -and !$Public) { throw '-IncludeExecutable requires -Public.' }
+    if ($IncludeExecutable) { $options += '--include-executable' }
     if ($CreateRepository -and $Public) { throw '-CreateRepository only creates a private repository.' }
     if ($CreateRepository -and !$Publish) { throw '-CreateRepository requires -Publish.' }
     if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { throw "Missing release notes: $notes" }
@@ -36,6 +39,8 @@ try {
     $current = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
     if ($current -ne $version) { throw 'Only the current project version can be published as Latest.' }
     Invoke-ReleaseCommand git merge-base --is-ancestor "refs/tags/$Tag" HEAD
+    if ($IncludeExecutable -and (Invoke-ReleaseCommand git rev-parse "refs/tags/$Tag^{commit}") -ne
+            (Invoke-ReleaseCommand git rev-parse HEAD)) { throw 'The public executable must come from the tagged HEAD.' }
     $login = Invoke-ReleaseCommand gh api user --hostname github.com --jq .login
     if ($login -ne $repo.Split('/')[0]) { throw "Unexpected GitHub account for $repo." }
     $hasOrigin = (Invoke-ReleaseCommand git remote) -contains 'origin'
@@ -58,7 +63,7 @@ try {
     if ($prior -and !$prior.isDraft) { throw "Release $Tag is already published." }
     Invoke-ReleaseCommand git push --atomic -u origin refs/heads/main "refs/tags/$Tag"
     if (!$prior) {
-        $title = if ($Public) { "MoaView $version · 소스와 샘플" } else { "MoaView $version · Windows x64" }
+        $title = if ($Public -and !$IncludeExecutable) { "MoaView $version · 소스와 샘플" } else { "MoaView $version · Windows x64" }
         Invoke-ReleaseCommand gh release create $Tag --repo $repo --draft --verify-tag --title $title --notes-file $notes
     }
     $draft = Invoke-ReleaseCommand gh release view $Tag --repo $repo --json 'isDraft,assets,body' | ConvertFrom-Json
@@ -66,7 +71,7 @@ try {
         throw 'Check existing release notes before continuing.'
     }
     $names = @("MoaView-$version-samples.zip", "MoaView-$version-source.zip", 'SHA256SUMS.txt')
-    if (!$Public) { $names += "MoaView-$version-win-x64.zip" }
+    if (!$Public -or $IncludeExecutable) { $names += "MoaView-$version-win-x64.zip" }
     $files = @(Get-ChildItem -LiteralPath $assets -Force)
     if ($files.Count -ne $names.Count -or ($files | Where-Object {
         $_.PSIsContainer -or $_.LinkType -eq 'SymbolicLink' -or $_.Name -cnotin $names

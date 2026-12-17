@@ -112,7 +112,7 @@ public partial class MainWindow
         int section = _unfiltered.SectionAt(i);
         int offset = section < 0 ? 0 : i - _unfiltered.Sections[section].Start;
         var playback = Workspace is SplitView { Comparing: false, First: { } first } &&
-            first.Current == _path && first.Video.Player != null ? first.Video : _videoPlayer;
+            first.Current == _path && first.Video.Session != null ? first.Video : _videoPlayer;
         long position = _video && (!playback.HasEnded || playback.DisplayedFrame != null) ? playback.DisplayTime : 0;
         return new(name, roots, _recursive, _settings.Sort, _stamp, offset, position);
     }
@@ -264,7 +264,7 @@ public partial class MainWindow
 
     private async Task BookmarkCommand(string action)
     {
-        if (!_video || _path == null || _videoPlayer.Player is not { } player) { BookmarkNotice.Text = "동영상을 열어 주세요."; return; }
+        if (!_video || _path == null || _videoPlayer.Session is not { } player) { BookmarkNotice.Text = "동영상을 열어 주세요."; return; }
         if (action == "SaveBookmark")
         {
             long start = _loopA ?? _videoPlayer.DisplayTime;

@@ -1,4 +1,4 @@
-param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name, [switch]$NoZip)
+param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name, [switch]$NoZip, [switch]$Public)
 . "$PSScriptRoot\Environment.ps1"
 $ErrorActionPreference='Stop'
 if (!$Name) {
@@ -13,20 +13,31 @@ function Invoke-DotnetBuildStep {
 Push-Location $RepoRoot
 $scratch = $null
 try {
-    $dist = Join-Path $RepoRoot "artifacts\$Name"
+    $output = Join-Path $RepoRoot 'artifacts'
+    $publishFlags = @()
+    if ($Public) {
+        $output = Join-Path $output 'public-builds'
+        $publishFlags += '-p:MoaPublicPortable=true'
+    }
+    $dist = Join-Path $output $Name
     if ((Test-Path -LiteralPath $dist) -or (Test-Path -LiteralPath "$dist.zip")) {
         throw 'An artifact with this name exists. Pass a new -Name for this build.'
     }
     if (!(Test-Path -LiteralPath "$env:DOTNET_ROOT\dotnet.exe")) { throw 'Run tools/Bootstrap.ps1 first.' }
     $scratch = Join-Path $RepoRoot ('.tools\publish-' + [Guid]::NewGuid().ToString('N'))
     $app = Join-Path $scratch $Name
+    if ($Public) {
+        [IO.Directory]::CreateDirectory($scratch) | Out-Null
+        & '.\.tools\python\Scripts\python.exe' -X utf8 'tools\verify_public_binary.py' --write-inputs "$scratch\BUILD-SHA256.txt"
+        if ($LASTEXITCODE) { throw 'Could not record the source inputs.' }
+    }
     $decoder = Join-Path $scratch ('decoder-' + [Guid]::NewGuid().ToString('N'))
     $toolsBuild = 'tests/Viewer.Smoke/bin/Release/net10.0-windows/win-x64/Viewer.Smoke.dll'
     Invoke-DotnetBuildStep restore Viewer.slnx --configfile NuGet.Config --locked-mode
     Invoke-DotnetBuildStep build tests/Viewer.Smoke -c Release --no-restore --verbosity quiet
-    Invoke-DotnetBuildStep restore src/Viewer.App -r win-x64 '-p:SelfContained=true' --configfile NuGet.Config --locked-mode
-    Invoke-DotnetBuildStep publish src/Viewer.App -r win-x64 -c Release --self-contained true --no-restore '-p:SatelliteResourceLanguages=ko' -o $app
-    Invoke-DotnetBuildStep publish src/Viewer.DecodeHost -r win-x64 -c Release --self-contained true --no-restore '-p:SatelliteResourceLanguages=ko' -o $decoder
+    Invoke-DotnetBuildStep restore src/Viewer.App -r win-x64 '-p:SelfContained=true' @publishFlags --configfile NuGet.Config --locked-mode
+    Invoke-DotnetBuildStep publish src/Viewer.App -r win-x64 -c Release --self-contained true --no-restore '-p:SatelliteResourceLanguages=ko' @publishFlags -o $app
+    Invoke-DotnetBuildStep publish src/Viewer.DecodeHost -r win-x64 -c Release --self-contained true --no-restore '-p:SatelliteResourceLanguages=ko' @publishFlags -o $decoder
 
     # Both processes run from a single, byte-identical copy of the desktop runtime.
     foreach ($file in Get-ChildItem -LiteralPath $decoder -Recurse -File) {
@@ -40,16 +51,38 @@ try {
             Copy-Item -LiteralPath $file.FullName -Destination $dest
         }
     }
-    foreach ($relative in @('MoaView.exe','MoaView.DecodeHost.exe','MoaRaw.dll','vcomp140.dll','MoaWebp.dll','MoaAvif.dll','MoaDisplay.dll',
-            'frames\MoaView.FrameReader.exe','frames\avcodec-62.dll','frames\avformat-62.dll','frames\avutil-60.dll','frames\swscale-9.dll',
-            'MoaColor.dll','MoaHeif.dll','heif.dll','libde265.dll','coreclr.dll','PresentationFramework.dll','libvlc\win-x64\libvlc.dll')) {
+    $required = @('MoaView.exe','MoaView.DecodeHost.exe','MoaRaw.dll','LibRaw.dll','MoaWebp.dll','MoaAvif.dll','MoaDisplay.dll',
+        'frames\MoaView.FrameReader.exe','MoaColor.dll','coreclr.dll','PresentationFramework.dll')
+    if ($Public) {
+        if (Test-Path -LiteralPath "$app\libvlc") { throw 'Native VLC must not be published.' }
+        $ext = New-Item -ItemType Directory -Path "$app\extensions"
+        Copy-Item -LiteralPath '.tools\ffreader\bin\MoaView.FrameReader.exe','.tools\public-heif\bin\MoaHeif.dll',
+            '.tools\public-heif\bin\heif.dll' -Destination $ext.FullName
+        $required += @('extensions\MoaView.FrameReader.exe','extensions\MoaHeif.dll','extensions\heif.dll')
+    } else {
+        $required += @('frames\avcodec-62.dll','frames\avformat-62.dll','frames\avutil-60.dll','frames\swscale-9.dll',
+            'MoaHeif.dll','heif.dll','libde265.dll','libvlc\win-x64\libvlc.dll')
+    }
+    foreach ($relative in $required) {
         if (!(Test-Path -LiteralPath (Join-Path $app $relative))) { throw "Missing $relative" }
     }
-    if ((Get-ChildItem "$app\libvlc\win-x64\plugins\access" -File | Where-Object Name -notin @('libfilesystem_plugin.dll','libattachment_plugin.dll'))) {
+    if (!$Public -and (Get-ChildItem "$app\libvlc\win-x64\plugins\access" -File | Where-Object Name -notin @('libfilesystem_plugin.dll','libattachment_plugin.dll'))) {
         throw 'Unexpected access plugin in local-only build.'
     }
-    Invoke-DotnetBuildStep $toolsBuild --cache $app
+    if (!$Public) { Invoke-DotnetBuildStep $toolsBuild --cache $app }
     Copy-Item -LiteralPath 'licenses' -Destination "$app\licenses" -Recurse
+    if ($Public) {
+        Copy-Item -LiteralPath "$scratch\BUILD-SHA256.txt" -Destination "$app\licenses"
+        $bindingZip = "$app\licenses\LibVLCSharp-source.zip"
+        & '.\.tools\python\Scripts\python.exe' -X utf8 'tools\binding_sources.py' $bindingZip
+        if ($LASTEXITCODE) { throw 'Cannot obtain verified LibVLCSharp source.' }
+        $bindings = "$scratch\bindings"
+        [IO.Compression.ZipFile]::ExtractToDirectory($bindingZip, $bindings)
+        Invoke-DotnetBuildStep build "$bindings\rebuild\Wpf\LibVLCSharp.WPF.csproj" -c Release '-p:NuGetAudit=false' --verbosity quiet
+        foreach ($assembly in 'LibVLCSharp.dll','LibVLCSharp.WPF.dll') {
+            Copy-Item -LiteralPath "$bindings\rebuild\Wpf\bin\Release\net10.0-windows\$assembly" -Destination $app -Force
+        }
+    }
     $net = Join-Path $env:NUGET_PACKAGES 'microsoft.netcore.app.runtime.win-x64\10.0.16'
     $desktop = Join-Path $env:NUGET_PACKAGES 'microsoft.windowsdesktop.app.runtime.win-x64\10.0.16'
     $notices = @{
@@ -73,12 +106,15 @@ try {
         'desktop.txt'="$desktop\LICENSE"
         'packages.lock.json'='src\Viewer.App\packages.lock.json'
     }
+    if ($Public) { $notices.Remove('libde265.txt') }
     foreach ($entry in $notices.GetEnumerator()) {
         Copy-Item -LiteralPath $entry.Value -Destination (Join-Path "$app\licenses" $entry.Key)
     }
     $heifSource = New-Item -ItemType Directory -Path "$app\licenses\heif-source"
-    foreach ($item in @('.tools\libheif-v1.23.7.tar.gz','.tools\libde265-v1.1.3.tar.gz',
-            'tools\BuildImageLibraries.cmd','tools\BuildNative.ps1','tools\CompileNative.cmd','tools\Environment.ps1')) {
+    $heifInputs = @('.tools\libheif-v1.23.7.tar.gz','src\Native\MoaHeif.cpp','tools\Environment.ps1')
+    if ($Public) { $heifInputs += @('tools\CompilePublicHeif.cmd','tools\BuildFrameReader.ps1') }
+    else { $heifInputs += @('.tools\libde265-v1.1.3.tar.gz','tools\BuildImageLibraries.cmd','tools\BuildNative.ps1','tools\CompileNative.cmd') }
+    foreach ($item in $heifInputs) {
         Copy-Item -LiteralPath $item -Destination $heifSource.FullName
     }
     if (!(Test-Path -LiteralPath '.tools\gpr-vc5-446c736a.tar')) {
@@ -108,12 +144,21 @@ try {
         (Get-FileHash -LiteralPath $_.FullName).Hash + '  ' + [IO.Path]::GetRelativePath($app,$_.FullName)
     }
     [IO.File]::WriteAllLines("$app\SHA256SUMS.txt",[string[]]$hashes)
-    [IO.Directory]::CreateDirectory((Join-Path $RepoRoot 'artifacts')) | Out-Null
+    [IO.Directory]::CreateDirectory($output) | Out-Null
     if (!(Test-Path -LiteralPath $app) -or !([IO.Path]::GetFullPath($app)).StartsWith("$RepoRoot\.tools\publish-") -or
         !([IO.Path]::GetFullPath($dist)).StartsWith("$RepoRoot\artifacts\")) { throw 'Bad staging path.' }
+    # Validate while still in the temporary build tree. A failed build must
+    # never leave a public-looking ZIP in the release input directory.
+    if (!$NoZip -or $Public) {
+        [IO.Compression.ZipFile]::CreateFromDirectory($app,"$app.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
+    }
+    if ($Public) {
+        & '.\.tools\python\Scripts\python.exe' -X utf8 'tools\verify_public_binary.py' "$app.zip" --local-build
+        if ($LASTEXITCODE) { throw 'Public package audit failed.' }
+    }
     [IO.Directory]::Move($app,$dist)
     if (!$NoZip) {
-        [IO.Compression.ZipFile]::CreateFromDirectory($dist,"$dist.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
+        [IO.File]::Move("$app.zip","$dist.zip")
         Get-FileHash -LiteralPath "$dist.zip" | Format-List
     }
     Write-Host "Built $dist"

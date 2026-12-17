@@ -10,6 +10,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import prepare_release as release
+import verify_public_binary as binary
 
 
 def archive(target, files, prefix=""):
@@ -38,7 +39,8 @@ class PublicReleaseTests(unittest.TestCase):
         tree = io.BytesIO()
         archive(tree, self.sources)
         with patch.object(release, "ARTIFACTS", self.root), \
-                patch.object(release.subprocess, "check_output", return_value=tree.getvalue()), \
+                patch.object(release.subprocess, "check_output", side_effect=lambda cmd, **_:
+                             b"1" * 40 if "rev-parse" in cmd else tree.getvalue()), \
                 patch("sample_archive.sample_contents", return_value=self.samples), \
                 patch.object(sys, "argv", ["prepare_release.py", "v1.2.3", "--public", *options]), \
                 redirect_stdout(io.StringIO()):
@@ -84,6 +86,67 @@ class PublicReleaseTests(unittest.TestCase):
         (self.staged / release.SUMS).write_bytes(b"obsolete")
         with self.assertRaisesRegex(ValueError, "Downloaded files differ"):
             self.stage("--verify", str(self.staged))
+
+    def test_executable_option_cannot_fall_back_to_a_private_build(self):
+        name = "MoaView-1.2.3-win-x64.zip"
+        (self.root / name).write_bytes(b"private output")
+        with self.assertRaisesRegex(ValueError, "Missing or redirected release input"):
+            self.stage("--include-executable")
+        self.assertFalse(self.staged.exists())
+        public = self.root / "public-builds"
+        public.mkdir()
+        archive(public / name, {"MoaView.exe": b"MZ", "libvlc/win-x64/libvlc.dll": b"MZ"}, name[:-4] + "/")
+        with self.assertRaisesRegex(ValueError, "Missing public runtime"):
+            self.stage("--include-executable")
+        self.assertFalse(self.staged.exists())
+
+    def test_unlisted_files_and_incorrect_sources_are_rejected_even_with_a_new_manifest(self):
+        for path, expected in [("libvlc/win-x64/libvlc.dll", "Unexpected public file"),
+                               ("extensions/avcodec-62.dll", "Unexpected public file"),
+                               ("licenses/LibVLCSharp-source.zip", "Incorrect corresponding source"),
+                               ("licenses/raw-source/tools/BuildRaw.ps1", "differs from source")]:
+            with self.subTest(path=path):
+                with patch.object(binary, "REQUIRED", {path}):
+                    contents = io.BytesIO()
+                    archive(contents, {path: b"changed"})
+                    with ZipFile(contents) as z, self.assertRaisesRegex(ValueError, expected):
+                        binary.audit(z, release.entries(z, ""), "1.2.3", {"tools/BuildRaw.ps1": b"original"})
+
+    def test_pdb_and_narrow_or_wide_build_paths_are_rejected(self):
+        for data in (b"MPDB", b"c:" + b"\\UsErs\\test\\file.cs", ("D:" + "/Users/test/app").encode("utf-16le"),
+                     b".t3" + b"/scratch/project/src"):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                binary.no_machine_paths("Viewer.Core.dll", data)
+
+    def test_no_aliases_user_data_or_path_traversal(self):
+        for path in ("Data/settings.json", "../test", "VLC./input", "a:stream", "a/./b", "app\\file"):
+            contents = io.BytesIO()
+            archive(contents, {path: b"data"})
+            # ZipInfo normalizes Windows separators while creating an entry.
+            # Put the malformed name in both headers of the actual test ZIP.
+            if "\\" in path:
+                contents = io.BytesIO(contents.getvalue().replace(b"app/file", b"app\\file"))
+            with self.subTest(path=path), ZipFile(contents) as z, self.assertRaisesRegex(ValueError, "archive path"):
+                release.entries(z, "")
+
+    def test_tagged_binary_cannot_claim_a_different_commit(self):
+        name = "MoaView.exe"
+        contents = io.BytesIO()
+        archive(contents, {name: b"MZ" + ("1.2.3+" + "b" * 40).encode("utf-16le")})
+        with patch.object(binary, "REQUIRED", {name}), ZipFile(contents) as z, \
+                self.assertRaisesRegex(ValueError, "revision mismatch"):
+            binary.audit(z, release.entries(z, ""), "1.2.3", revision="a" * 40)
+
+    def test_changed_application_source_invalidates_prebuilt_archive(self):
+        contents = io.BytesIO()
+        inputs = binary.build_inputs()
+        archive(contents, {binary.INPUTS: inputs})
+        paths = (line.split("  ", 1)[1] for line in inputs.decode().splitlines())
+        sources = {name: (binary.ROOT / name).read_bytes() for name in paths}
+        sources["src/Viewer.Core/PlaybackComponents.cs"] += b"// later edit"
+        with patch.object(binary, "REQUIRED", {binary.INPUTS}), ZipFile(contents) as z, \
+                self.assertRaisesRegex(ValueError, "build inputs differ"):
+            binary.audit(z, release.entries(z, ""), "1.2.3", sources)
 
 
 if __name__ == "__main__":

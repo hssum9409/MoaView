@@ -134,6 +134,11 @@ internal static partial class Program
             DecodeReply? initial = null;
             foreach (int edge in new[] { 1440, 0 })
             {
+                if (client.ProcessId is int id)
+                {
+                    using var prior = Process.GetProcessById(id);
+                    Console.WriteLine($"RAW {Path.GetFileName(path)} edge={edge} prior={prior.PrivateMemorySize64 / 1048576} MiB");
+                }
                 var result = await client.ReadMappedAsync(file, 0, edge, static (reply, pixels) =>
                 {
                     int lo = 255, hi = 0;

@@ -35,6 +35,7 @@ internal sealed class WicDecoder : PictureDecoder, IOriginalRaster
             "PNG" => new PngBitmapDecoder(source, options, cache),
             "ICO" => new IconBitmapDecoder(source, options, cache),
             "TIFF" => new TiffBitmapDecoder(source, options, cache),
+            "HEIC" => BitmapDecoder.Create(source, options, cache),
             _ => throw Invalid()
         };
         if (_decoder.Frames.Count is 0 or > PixelLimits.MaxFrames) throw Invalid();

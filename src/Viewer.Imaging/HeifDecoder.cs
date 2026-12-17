@@ -6,6 +6,16 @@ namespace Viewer.Imaging;
 
 internal sealed unsafe class HeifDecoder : PictureDecoder
 {
+    static HeifDecoder()
+    {
+        if (PlaybackComponents.PublicBuild)
+            NativeLibrary.SetDllImportResolver(typeof(HeifDecoder).Assembly, (name, assembly, _) =>
+                name == "MoaHeif"
+                    ? NativeLibrary.Load(Path.Combine(PlaybackComponents.CodecDirectory, "MoaHeif.dll"), assembly,
+                        DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32)
+                    : IntPtr.Zero);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Header { public int Width, Height, Depth, Primaries, Transfer, IccSize; }
 
@@ -41,7 +51,7 @@ internal sealed unsafe class HeifDecoder : PictureDecoder
                     if (moa_heif_profile(_decoder, bytes, (nuint)data.Length) != 0) _icc = data;
             }
             _primaries = h.Primaries;
-            Info = new PictureInfo("HEIC", h.Width, h.Height, Depth: h.Depth, Details: "내장 HEIC 디코더",
+            Info = new PictureInfo("HEIC", h.Width, h.Height, Depth: h.Depth, Details: PlaybackComponents.PublicBuild ? "확장 HEIC 디코더" : "내장 HEIC 디코더",
                 Color: NativeColor.Describe(h.Primaries, h.Transfer, _icc), Transfer: h.Transfer);
         }
         catch { Dispose(); throw; }

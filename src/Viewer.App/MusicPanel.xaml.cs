@@ -53,7 +53,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
             return;
         }
         ListSongs();
-        if (Audio.Player == null) await Start(before);
+        if (Audio.Session == null) await Start(before);
         else Status.Text = $"{Queue.Tracks.Count - before}곡을 추가했습니다.";
     }
 
@@ -119,7 +119,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
 
     private void Seek(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (!_updating && !_closed && Audio.Player is { Length: > 0 } player)
+        if (!_updating && !_closed && Audio.Session is { Length: > 0 } player)
             player.Time = Math.Min(player.Length - 1, (long)(player.Length * e.NewValue / 1000));
     }
 
@@ -127,7 +127,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
     {
         if (_closed) return;
         _updating = true;
-        var player = Audio.Player;
+        var player = Audio.Session;
         long length = Math.Max(0, player?.Length ?? 0), time = Math.Max(0, player?.Time ?? 0);
         Position.IsEnabled = length > 0;
         if (!Position.IsMouseCaptureWithin) Position.Value = length == 0 ? 0 : time * 1000d / length;
@@ -194,7 +194,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
                 break;
             case "Next" or "Previous": await Start(Queue.Next(action == "Next" ? 1 : -1, false)); break;
             case "Play":
-                if (Audio.Player is { } player && !Audio.HasEnded) player.SetPause(player.IsPlaying);
+                if (Audio.Session is { } player && !Audio.HasEnded) player.SetPause(player.IsPlaying);
                 else if (Queue.Current != null) await Start(Tracks.SelectedIndex >= 0 ? Tracks.SelectedIndex : Queue.Index);
                 else await Command("Add");
                 break;
@@ -215,7 +215,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
                 break;
             case "Remove" when Tracks.SelectedIndex >= 0:
                 bool current = Tracks.SelectedIndex == Queue.Index;
-                bool playing = Audio.Player?.IsPlaying == true;
+                bool playing = Audio.Session?.IsPlaying == true;
                 Queue.Remove(Tracks.SelectedIndex);
                 ListSongs();
                 if (current && playing && Queue.Current != null) await Start(Queue.Index);

@@ -56,9 +56,9 @@ public partial class MainWindow
         StopWeb();
         TogglePanel("HidePanel");
         if (_slides) SetSlideshow(false);
-        _resumeMovie = _videoPlayer.Player?.IsPlaying == true;
+        _resumeMovie = _videoPlayer.Session?.WantsPlayback == true;
         _resumeAnimation = _animationPlaying;
-        if (_resumeMovie) _videoPlayer.Player!.SetPause(true);
+        if (_resumeMovie) _videoPlayer.Session!.SetPause(true);
         if (_resumeAnimation) PauseAnimation();
         ClearOutput();
         ContentGrid.Visibility = MainActions.Visibility = ThumbPanel.Visibility = Toolbar.Visibility =
@@ -87,7 +87,7 @@ public partial class MainWindow
         StopOverlays();
         long resumeAt = -1;
         if (workspace is SplitView { Comparing: false, First: { } first } && first.Current == _path &&
-            first.Video.Player != null)
+            first.Video.Session != null)
         {
             resumeAt = first.Video.DisplayTime;
             _resumeMovie = first.WantsPlayback;
@@ -108,7 +108,7 @@ public partial class MainWindow
         UpdateStrip();
         UpdateLayout();
         ApplyDisplay(CurrentDisplay);
-        if (_videoPlayer.Player is { } original)
+        if (_videoPlayer.Session is { } original)
         {
             _videoPlayer.SetSound(_isMuted, _settings.Volume);
             if (resumeAt >= 0 && resumeAt < original.Length) _videoPlayer.Seek(resumeAt);

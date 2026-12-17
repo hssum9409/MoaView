@@ -11,11 +11,13 @@ find_library(JPEG_LIB NAMES jpeg-static jpeg PATHS "${TOOLS}/raw-jpeg" NO_DEFAUL
 file(GLOB_RECURSE RAW_SOURCES CONFIGURE_DEPENDS "${RAW}/src/*.cpp")
 # Placeholder objects are only for builds without demosaicing and postprocessing.
 list(FILTER RAW_SOURCES EXCLUDE REGEX "_ph\\.cpp$")
-add_library(MoaRawCodec STATIC ${RAW_SOURCES})
+# LibRaw can be replaced without relinking the application or VC-5 bridge.
+add_library(MoaRawCodec SHARED ${RAW_SOURCES})
+set_target_properties(MoaRawCodec PROPERTIES OUTPUT_NAME LibRaw RUNTIME_OUTPUT_DIRECTORY "${TOOLS}/native")
 target_compile_features(MoaRawCodec PUBLIC cxx_std_17)
 target_include_directories(MoaRawCodec PUBLIC "${RAW}" "${TOOLS}/libjpeg-turbo-3.2.1/src" "${TOOLS}/raw-jpeg")
-target_compile_definitions(MoaRawCodec PUBLIC LIBRAW_NODLL USE_JPEG USE_ZLIB USE_X3FTOOLS USE_6BY9RPI PRIVATE LIBRAW_BUILDLIB _CRT_SECURE_NO_WARNINGS)
-target_compile_options(MoaRawCodec PUBLIC /openmp PRIVATE /utf-8)
+target_compile_definitions(MoaRawCodec PUBLIC LIBRAW_WIN32_DLLDEFS USE_JPEG USE_ZLIB USE_X3FTOOLS USE_6BY9RPI PRIVATE LIBRAW_BUILDLIB _CRT_SECURE_NO_WARNINGS)
+target_compile_options(MoaRawCodec PRIVATE /utf-8)
 target_link_libraries(MoaRawCodec PUBLIC zlibstatic "${JPEG_LIB}")
 # Only the VC-5 decoder and its supporting C libraries. No encoder, DNG SDK or XMP.
 set(GPR "${TOOLS}/gpr-446c736a/source/lib")

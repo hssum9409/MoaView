@@ -112,12 +112,12 @@ public partial class MainWindow
             {
                 _floating.Hide();
                 var pane = deck?.Active;
-                bool video = pane != null ? pane.Video.Player != null : Workspace == null && _video;
+                bool video = pane != null ? pane.Video.Session != null : Workspace == null && _video;
                 bool play = pane?.CanPlay ?? (video || Workspace == null && _image?.Info.Animated == true);
                 MiniPlay.Visibility = ShowIf(play);
                 MiniSound.Visibility = ShowIf(video);
                 MiniSpeaker.Data = (pane?.Muted ?? _isMuted) ? SoundOff : SoundOn;
-                MiniPlayback.Data = (pane?.Playing ?? (_videoPlayer.Player?.IsPlaying ?? _animationPlaying)) ? PauseGlyph : PlayGlyph;
+                MiniPlayback.Data = (pane?.Playing ?? (_videoPlayer.Session?.IsPlaying ?? _animationPlaying)) ? PauseGlyph : PlayGlyph;
                 MiniSlide.Visibility = ShowIf(Workspace is null or SplitView { Comparing: false });
                 MiniSlide.Foreground = (Brush)FindResource((deck?.Running ?? _slides) ? "Accent" : "Light");
                 _mini.Show(Root, 12, compact: true);

@@ -22,7 +22,7 @@ public static class VideoFrameReader
             if (MediaLibrary.LocalPath(path) is not string local || delta is < -4096 or > 4096 ||
                 anchorUs is < 0 or > MaxTimeUs || sample != null && sample.Length != SampleWidth * SampleHeight * 4)
                 throw new InvalidDataException(Unsupported);
-            string exe = Path.Combine(AppContext.BaseDirectory, "frames", "MoaView.FrameReader.exe");
+            string exe = PlaybackComponents.Reader;
             if (!File.Exists(exe)) throw new InvalidDataException("프레임 이동 구성 요소를 찾을 수 없습니다.");
             var start = new ProcessStartInfo(exe)
             {
@@ -52,7 +52,7 @@ public static class VideoFrameReader
                     var request = new byte[16];
                     BinaryPrimitives.WriteInt64LittleEndian(request, anchorUs);
                     BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(8), delta);
-                    BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(12), sample == null ? 0 : 1);
+                    BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(12), (sample == null ? 0 : 1) | (PlaybackComponents.Windows ? 2 : 0));
                     var input = child.StandardInput.BaseStream;
                     await input.WriteAsync(request, ct);
                     if (sample != null) await input.WriteAsync(sample, ct);
@@ -92,7 +92,8 @@ public static class VideoFrameReader
             {
                 token.ThrowIfCancellationRequested();
                 if (timeout.IsCancellationRequested) throw new TimeoutException("프레임을 찾는 시간이 너무 깁니다.", ex);
-                throw new InvalidDataException(Unsupported, ex);
+                throw new InvalidDataException(PlaybackComponents.Windows
+                    ? "Windows에서 이 프레임을 읽지 못했습니다. F2에서 확장 미디어 구성 요소를 설치해 보세요." : Unsupported, ex);
             }
         }, token);
 }

@@ -1,21 +1,29 @@
 # 모아뷰 · MoaView
 
-Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터블 시험판**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
+Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.1 포터블**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
 
-## 소스와 샘플 받기
+## Windows에서 실행하기
 
-[v0.7.0 릴리스](https://github.com/hssum9409/MoaView/releases/tag/v0.7.0)에서 [소스 ZIP](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/MoaView-0.7.0-source.zip), [샘플 ZIP](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/MoaView-0.7.0-samples.zip), [SHA-256 체크섬](https://github.com/hssum9409/MoaView/releases/download/v0.7.0/SHA256SUMS.txt)을 받을 수 있다. **이 릴리스에는 실행 파일이 없다.** 영상 플러그인 등 외부 구성 요소의 [배포 조건 검토 결과](docs/DISTRIBUTION.md)를 확인할 수 있다.
+[GitHub 릴리스](https://github.com/hssum9409/MoaView/releases)에서 `MoaView-0.7.1-win-x64.zip`과 `SHA256SUMS.txt`를 선택한다. 직접 빌드하는 경우 [소스에서 빌드하기](#소스에서-빌드하기)를 따른다. 이전 [v0.7.0](https://github.com/hssum9409/MoaView/releases/tag/v0.7.0)은 소스와 샘플만 제공한다.
 
-1. 소스 ZIP을 풀고 [Windows에서 로컬 빌드](#소스에서-빌드하기)를 진행한다. 포터블 빌드 결과는 `artifacts/MoaView-0.7.0-win-x64`에 있다.
+1. `Get-FileHash .\MoaView-0.7.1-win-x64.zip -Algorithm SHA256` 결과를 체크섬과 비교한다. 쓰기 가능한 새 폴더에 ZIP 전체를 푼다. .NET을 따로 설치할 필요가 없다.
 2. **`MoaView.exe`** 를 실행한다. `MoaView.DecodeHost.exe`는 사진을 읽을 때 자동으로 시작되는 보조 프로그램이다. 실행 파일과 나머지 파일을 같은 폴더 구조로 유지한다.
 3. 파일이나 폴더를 창에 끌어다 놓거나 `Ctrl+O`를 누른다. 사진 한 장은 탐색기의 연결 프로그램으로 열 수 있다. 여러 폴더는 `Ctrl+Shift+O`로 함께 선택하거나 실행 인수로 나열한다.
 
-선택 사항인 `MoaView-0.7.0-samples.zip`에는 표본 41개와 [기능 확인 안내](docs/기능확인.txt)가 들어 있다. `02 프레임 이동` 폴더의 번호 영상을 열고 쉼표와 마침표를 누르면 한 장씩 바뀌는지 확인할 수 있다. `09 카메라 RAW`에는 미리보기 포함 DNG, 미리보기 없는 세로 DNG, EIP 예제가 있다.
+### 기본 재생과 확장 기능
+
+기본 상태에서는 Windows의 영상·음악 재생 기능을 사용한다. WebP, AVIF, 카메라 RAW는 앱에 포함된 라이브러리로 연다. 기본 HEIC는 Windows의 HEIF·HEVC 코덱 설치 상태에 따라 달라진다.
+
+**F2 → 미디어 구성 요소 → 확장 기능 설치**를 선택하고 확인하면 NuGet.org의 VideoLAN 패키지와 GitHub FFmpeg-Builds의 공유 라이브러리 패키지를 직접 받는다. 두 파일의 합계는 약 227 MB다. 앱 폴더에 쓰기 권한이 필요하다. 사진과 동영상을 전송하지 않는다. 확인한 파일은 `Data/Playback`에 저장한다. 앱을 닫고 다시 열면 외부 자막, 추가 코덱, HEIC의 투명도·색상·HDR 처리와 정밀 프레임 이동을 사용할 수 있다. 같은 메뉴에서 Windows 기본 재생으로 되돌릴 수 있다.
+
+인터넷이 없거나 공급자가 파일을 내리면 새로 설치할 수 없다. 기본 재생과 이미 설치되어 검증을 통과한 파일은 오프라인에서 사용할 수 있다. [포함 항목과 배포 조건](docs/DISTRIBUTION.md)을 참조한다.
+
+선택 사항인 `MoaView-0.7.1-samples.zip`에는 표본 41개와 [기능 확인 안내](docs/기능확인.txt)가 들어 있다. `02 프레임 이동` 폴더의 번호 영상을 열고 쉼표와 마침표를 누르면 한 장씩 바뀌는지 확인할 수 있다. `09 카메라 RAW`에는 미리보기 포함 DNG, 미리보기 없는 세로 DNG, EIP 예제가 있다.
 
 개발 폴더에서는 아래 명령으로 혼합 탐색용 첫 사진을 열 수 있다. 샘플과 개발 도구는 실행용 ZIP에 포함하지 않는다.
 
 ```powershell
-& .\artifacts\MoaView-0.7.0-win-x64\MoaView.exe ".\artifacts\samples\한글 테스트\01.jpg"
+& .\artifacts\public-builds\MoaView-0.7.1-win-x64\MoaView.exe ".\artifacts\samples\한글 테스트\01.jpg"
 ```
 
 | 하고 싶은 일 | 기본 조작 |
@@ -62,7 +70,7 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터�
 
 ### 배경음악
 
-상단 음표나 Ctrl+M으로 여러 곡을 추가한다. MP3, M4A, AAC, WAV, FLAC, OGG, Opus, WMA, AIFF를 지원한다. 음악의 음소거, 음량과 재생 시점은 영상과 독립적이다. 전체 반복이 기본이며 한 곡 반복과 반복 끔을 선택할 수 있다. 음악 창을 닫아도 재생은 계속된다. 음원 경로는 저장하지 않는다.
+상단 음표나 Ctrl+M으로 여러 곡을 추가한다. 확장 재생에서는 MP3, M4A, AAC, WAV, FLAC, OGG, Opus, WMA, AIFF를 지원한다. 음악의 음소거, 음량과 재생 시점은 영상과 독립적이다. 전체 반복이 기본이며 한 곡 반복과 반복 끔을 선택할 수 있다. 음악 창을 닫아도 재생은 계속된다. 음원 경로는 저장하지 않는다.
 
 ### 클립보드에서 열기
 
@@ -88,7 +96,7 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터�
 
 **영상에서 이전·다음 프레임**은 쉼표와 마침표로 이동한다. 한 장씩 볼 때 재생이 멈추며 분할 화면에서는 선택한 칸만 멈춘다. 첫 장과 마지막 장을 넘지 않는다. `Space`로 이어서 재생하고 단일 화면에서 `F12`로 고른 장면을 저장할 수 있다. 방향키와 별개로 설정에서 프레임 키를 바꿀 수 있다.
 
-영상은 기본으로 음소거 상태에서 시작한다. `F2 → 동영상과 GIF → 동영상 소리 켜고 시작`에서 기본값을 바꾼다. `M`은 지금 보는 영상에만 적용한다. 앱 음량이 0일 때 기본 소리를 켜면 다음 영상에서 55로 복원한다. 자동 재생과 하드웨어 가속 우선도 변경할 수 있다. 구간만 반복하려면 재생 바의 A–B 버튼을 시작점과 끝점에서 누른다.
+영상은 기본으로 음소거 상태에서 시작한다. `F2 → 동영상과 GIF → 동영상 소리 켜고 시작`에서 기본값을 바꾼다. `M`은 지금 보는 영상에만 적용한다. 앱 음량이 0일 때 기본 소리를 켜면 다음 영상에서 55로 복원한다. 자동 재생과 확장 기능의 하드웨어 가속 우선 여부도 변경할 수 있다. 구간만 반복하려면 재생 바의 A–B 버튼을 시작점과 끝점에서 누른다.
 
 ### Windows 파일 연결
 
@@ -102,22 +110,22 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.7.0 포터�
 
 ## 지원 범위
 
-- **사진**은 JPEG, PNG, BMP, ICO, TIFF, GIF, WebP, AVIF, HEIC·HEIF를 연다. JPEG의 EXIF 방향과 AVIF의 회전 정보를 적용한다. WebP, AVIF와 HEVC 기반 HEIC 주 사진은 내장 디코더로 읽는다. 움직이는 GIF·WebP·APNG·AVIF와 여러 페이지가 든 TIFF도 지원한다.
+- **사진**은 JPEG, PNG, BMP, ICO, TIFF, GIF, WebP, AVIF, HEIC·HEIF를 연다. JPEG의 EXIF 방향과 AVIF의 회전 정보를 적용한다. HEIC의 주 사진은 Windows 코덱이나 선택한 확장 기능으로 읽는다. 움직이는 GIF·WebP·APNG·AVIF와 여러 페이지가 든 TIFF도 지원한다.
 - **카메라 RAW**는 [58개 확장자 목록과 확인 범위](docs/CAMERA-RAW.md)를 제공한다. 내장 사진을 먼저 보여 주고 확대하거나 `1`을 누르면 센서 원본을 현상한다. 내장 사진이 없으면 처음부터 현상한다. 정보 패널 `I`에서 모드와 촬영 정보를 본다. 1억 화소를 넘는 지원 센서는 최대 2억 화소까지 가로와 세로를 각각 절반으로 현상한다. 압축 방식에 따라 미리보기만 열리거나 열리지 않을 수도 있다.
-- **동영상**은 MP4·MKV의 H.264/AAC와 WebM의 VP9/Opus를 우선 대상으로 삼았다. 추가로 시험한 조합과 실제 확인 범위는 [검증 기록](docs/VERIFICATION-0.7.0.md)에 적었다. 같은 확장자라도 내부 코덱·프로필·손상 여부에 따라 결과가 달라진다.
-- **프레임 이동**은 내장 FFmpeg로 표시 순서에 맞게 디코딩한다. 첫 이동은 현재 보이는 영상을 작은 사진으로 대조하고 다음부터는 표시 시각을 이용한다. 같은 화면이 길게 이어지거나 시간 정보가 부정확한 파일은 처음 위치에 오차가 생길 수 있다. 별도 코덱이 필요한 영상, 손상되거나 비정상적으로 긴 파일, 가로·세로 8,192 또는 35,389,440픽셀을 넘는 영상은 이동이 제한될 수 있다. 프레임 작업은 12초, 1.5GiB로 제한한다. 정지 화면은 SDR로 표시하며 외부 자막을 합성하지 않는다.
-- **색상**은 JPEG·PNG·TIFF의 WIC 색상 컨텍스트와 WebP·AVIF·HEIC의 내장 RGB ICC를 읽어 sRGB로 변환한다. HEIC·AVIF의 Display P3·BT.2020 색역도 처리한다. 일반 화면에서는 해당 모니터의 사용자 지정 ICC를 적용하며 Windows 고급 색상 모드에서는 시스템이 모니터 변환을 맡는다. `I`로 원본과 출력 정보를 확인하고 `F2 → 사진 색상`에서 변경할 수 있다.
-- **HDR 사진**은 PQ·HLG가 명시된 HEIC·AVIF와 cICP가 있는 정지 PNG를 지원한다. SDR 화면에는 톤 매핑한 미리보기를 표시한다. Windows가 HDR로 동작하는 화면에서는 Direct3D 11의 16비트 부동소수점 scRGB 경로를 사용한다. 원본 또는 미리보기의 출력 픽셀이 33,554,432개를 넘거나 HDR 출력이 실패하면 SDR로 표시한다.
+- **동영상**은 Windows의 지원 범위와 선택한 재생 방식에 따라 달라진다. 같은 확장자라도 내부 코덱·프로필·손상 여부에 따라 결과가 다르다. [버전별 검증 기록](docs/VERIFICATION-0.7.1.md)을 참고한다.
+- **프레임 이동**은 Windows Media Foundation을 사용한다. DVD용 MPEG-2나 구형 MPEG-4 MOV는 확장 기능을 권장한다. 확장 기능에서는 FFmpeg를 사용하며 첫 이동은 현재 보이는 영상을 작은 사진으로 대조하고 다음부터는 표시 시각을 이용한다. 같은 화면이 길게 이어지거나 시간 정보가 부정확한 파일은 처음 위치에 오차가 생길 수 있다. 별도 코덱이 필요한 영상, 손상되거나 비정상적으로 긴 파일, 가로·세로 8,192 또는 35,389,440픽셀을 넘는 영상은 이동이 제한될 수 있다. 프레임 작업은 12초, 1.5GiB로 제한한다. 정지 화면은 SDR로 표시하며 외부 자막을 합성하지 않는다.
+- **색상**은 JPEG·PNG·TIFF의 WIC 색상 컨텍스트와 WebP·AVIF·HEIC(확장 기능)의 내장 RGB ICC를 읽어 sRGB로 변환한다. HEIC·AVIF의 Display P3·BT.2020 색역도 처리한다. 일반 화면에서는 해당 모니터의 사용자 지정 ICC를 적용하며 Windows 고급 색상 모드에서는 시스템이 모니터 변환을 맡는다. `I`로 원본과 출력 정보를 확인하고 `F2 → 사진 색상`에서 변경할 수 있다.
+- **HDR 사진**은 PQ·HLG가 명시된 HEIC(확장 기능)·AVIF와 cICP가 있는 정지 PNG를 지원한다. SDR 화면에는 톤 매핑한 미리보기를 표시한다. Windows가 HDR로 동작하는 화면에서는 Direct3D 11의 16비트 부동소수점 scRGB 경로를 사용한다. 원본 또는 미리보기의 출력 픽셀이 33,554,432개를 넘거나 HDR 출력이 실패하면 SDR로 표시한다.
 - **남은 범위**는 보조 게인 맵 복원, HDR 애니메이션·영상의 정밀 출력, RAW 편집, PDF 탐색과 편집이다. 분할·비교·이어보기·썸네일과 클립보드는 SDR이다. HDR 패널의 발광·색 정확도는 추가 실측이 필요하다.
 - **파일 보존**을 위해 회전과 반전은 현재 보기에만 적용한다. 이미지 복사는 현재 디코딩된 해상도를 사용한다. 큰 사진의 원본 화질이 필요하면 1을 누르고 원본이 표시된 뒤 복사한다. 동영상 캡처는 새 파일로만 저장한다.
 
 ## 로컬 데이터와 문제 해결
 
-- 프로그램은 로그인이나 서버 연결을 요구하지 않는다. 최근 파일 목록을 자동으로 저장하지 않는다. 직접 만든 목록·별점·즐겨찾기·보류·영상 북마크는 경로를 포함해 `Data/library.sqlite`에 기록한다. 실행 폴더의 `Data/settings.json`에 변경한 설정을 기록한다. 폴더에 쓰기 권한이 없으면 해당 실행에만 적용한다.
+- 기본 열람에는 로그인이나 인터넷이 필요 없다. 확장 기능 설치 시에는 사용자가 동의한 뒤 외부 공급자에 접속한다. 최근 파일 목록을 자동으로 저장하지 않는다. 직접 만든 목록·별점·즐겨찾기·보류·영상 북마크는 경로를 포함해 `Data/library.sqlite`에 기록한다. 실행 폴더의 `Data/settings.json`에 변경한 설정을 기록한다. 폴더에 쓰기 권한이 없으면 해당 실행에만 적용한다.
 - 디스크 썸네일은 기본으로 꺼져 있다. 켜면 `Data/thumbs.sqlite`에 파일 식별 정보의 해시와 축소 픽셀을 저장한다. **썸네일에는 사진 내용이 보인다.** 저장을 꺼도 기존 캐시는 유지된다. 이미 저장된 내용은 설정에서 **썸네일 캐시 비우기**를 누르면 지울 수 있다.
 - 일반 사진은 최대 256MiB, 단독 RAW는 512MiB, ZIP·CBZ·EIP 안의 사진은 장당 128MiB다. 표시 비트맵은 1억 픽셀, 한 변 64,000픽셀, 12,000프레임으로 제한한다. 각 사진 처리기의 커밋 한도는 1.5GiB다. 파일 매핑을 포함한 실제 작업 집합은 더 클 수 있다. 파일이 한도에 가까우면 내부 디코더의 추가 메모리 때문에 더 일찍 실패할 수 있다.
 - 오류 화면에서 다시 시도하거나 다음 파일로 이동할 수 있다. 영상에 문제가 있으면 설정에서 하드웨어 가속 우선을 끄고 다시 열어 본다. 코덱 구성 파일 오류가 나면 실행 파일만 따로 옮기지 않았는지 확인한다.
-- 서명 전 로컬 시험판이다. 설치와 자동 업데이트가 없으며 Windows 연결 프로그램 등록은 선택 사항이다. 쓰기 가능한 별도 폴더에서 사용하고, 다른 PC에 옮길 때는 개인 설정이나 썸네일이 없는 원본 ZIP을 사용한다.
+- 코드 서명이 없어 Windows에서 확인 경고가 뜰 수 있다. 설치와 자동 업데이트가 없으며 Windows 연결 프로그램 등록은 선택 사항이다. 쓰기 가능한 별도 폴더에서 사용하고, 다른 PC에 옮길 때는 개인 설정이나 썸네일이 없는 원본 ZIP을 사용한다.
 
 ## 소스에서 빌드하기
 
@@ -125,14 +133,16 @@ PowerShell 7, x64 C++ 빌드 도구와 Windows SDK, Git for Windows, Python 3.12
 
 ### 실행용 폴더 만들기
 
-소스 ZIP을 푼 폴더에서 다음 명령을 순서대로 실행한다. 마지막 단계는 로컬에서 실행할 폴더만 만들며 GitHub에 게시하지 않는다.
+소스 ZIP을 푼 폴더에서 다음 명령을 순서대로 실행한다. 실행 폴더와 공개용 ZIP은 `artifacts/public-builds`에 생성한다. 이 명령만으로 GitHub에 게시되지는 않는다.
 
 ```powershell
 .\tools\Bootstrap.ps1
 .\tools\BuildNative.ps1
 .\tools\BuildRaw.ps1
 .\tools\BuildFrameReader.ps1
-.\tools\Package.ps1 -NoZip
+.\tools\BuildFrameReader.ps1 -Windows
+.\tools\BuildFrameReader.ps1 -PublicHeif
+.\tools\Package.ps1 -Public
 ```
 
 ### 개발 및 테스트
@@ -171,7 +181,7 @@ dotnet $smoke --soak-gif 120
 
 `Bootstrap.ps1`은 [global.json](global.json)에 지정한 SDK를 작업 폴더의 `.tools`에 설치하고 SHA-512를 검사한다. [BuildNative.ps1](tools/BuildNative.ps1)은 버전과 SHA-256을 고정한 소스를 준비한다. [CompileNative.cmd](tools/CompileNative.cmd)가 네이티브 디코더를 빌드한다. `-CheckHeif`는 [네이티브 예외 처리 검사](tests/Native/HeifFailureChecks.cpp)를 별도로 빌드해 HEIC를 여는 중과 픽셀을 읽는 중 할당 실패가 발생해도 자원을 정리하고 다시 읽을 수 있는지 확인한다. 검증용 Python 패키지는 [PrepareSamples.ps1](tools/PrepareSamples.ps1)이 가상 환경에 설치한다. [fixtures.py](tools/fixtures.py)와 [color_fixtures.py](tools/color_fixtures.py)에서 자체 표본과 해시 목록을 만든다.
 
-[BuildRaw.ps1](tools/BuildRaw.ps1)은 고정한 LibRaw·libjpeg-turbo·zlib·GoPro 소스를 검증하고 `MoaRaw.dll`과 x64 OpenMP 런타임을 준비한다. [raw_samples.py](tools/raw_samples.py)는 색상표와 해상도 표식을 사용해 재현 가능한 센서 데이터를 생성한다. `--raw`는 이 자체 표본으로 동작한다. 별도 공개 표본은 배포하지 않는다.
+[BuildRaw.ps1](tools/BuildRaw.ps1)은 고정한 LibRaw·libjpeg-turbo·zlib·GoPro 소스를 검증하고 `MoaRaw.dll`과 교체 가능한 `LibRaw.dll`을 준비한다. [raw_samples.py](tools/raw_samples.py)는 색상표와 해상도 표식을 사용해 재현 가능한 센서 데이터를 생성한다. `--raw`는 이 자체 표본으로 동작한다. 별도 공개 표본은 배포하지 않는다.
 
 공개 원본을 이용하는 추가 검사는 선택 사항이다. [목록](tools/raw_reference_files.txt)의 표본은 약 1.91GB이며 일반 빌드와 앱 실행에는 필요 없다. 아래 첫 명령의 `--fetch`를 빼면 다운로드 없이 로컬 파일의 크기와 SHA-256만 대조한다. 외부 테스트 파일이 없어도 기본 검사 `--raw`를 실행할 수 있다.
 
@@ -195,7 +205,7 @@ dotnet run --project src/Viewer.App -c Release --no-restore
 
 ## 포터블 패키지 만들기
 
-로컬 검증용 실행 ZIP을 만드는 절차다. GitHub에는 [수동 릴리스 절차](docs/RELEASING.md)에 따라 소스·샘플 ZIP과 체크섬만 올린다.
+`-Public`을 지정해야 공개용 ZIP을 만든다. [수동 릴리스 절차](docs/RELEASING.md)에 따라 소스·샘플 ZIP과 함께 검증한다. `-Public`이 없는 명령은 기존 영상 플러그인을 포함하는 **로컬 개발 전용** 빌드를 만든다. 아래 예시는 그 개발 빌드의 회귀 검사다.
 
 ```powershell
 .\tools\Package.ps1 -Name MoaView-local
@@ -204,7 +214,7 @@ python tools/verify_heic.py .\artifacts\MoaView-local
 python tools/verify_samples.py .\artifacts\MoaView-local
 ```
 
-이전 빌드를 보존하기 위해 같은 이름이 있으면 패키징을 중단한다. 이때 새 이름을 지정한다. 이름을 생략하면 `MoaView-0.7.0-win-x64`를 사용한다. 포터블은 x64 .NET 데스크톱 런타임, 사진 처리기, 영상 라이브러리와 허용한 플러그인, HEIC 및 프레임 이동 라이브러리 원본 소스 및 고지문, [사용 안내](docs/사용안내.txt), 파일별 해시를 포함한다. ZIP은 새 한글 경로에 풀어 검증한다. `VerifyPortable.ps1`은 직접 빌드한 패키지의 실행 파일을 구동하므로 신뢰하는 빌드에만 사용한다.
+이미 같은 이름이 있으면 기존 결과를 보존하고 중단한다. 새 이름으로 검증할 때는 `-Name`을 지정한다. `VerifyPortable.ps1`은 실행 파일을 구동하므로 직접 빌드해 신뢰하는 패키지에만 사용한다. `-Public`으로 기본 모드를 검사한다. `-InstallPlayback`을 함께 주면 임시 복사본에만 확장 기능을 내려받고 설치·전환·재생·무결성 오류 복구를 확인한다.
 
 [SourceArchive.ps1](tools/SourceArchive.ps1)은 소스·테스트·빌드 스크립트·설계 문서와 의존성 고지문만 별도 ZIP으로 묶고, 원본과 압축 항목의 SHA-256을 비교한다. 실행용 ZIP을 만들려면 소스 압축을 푼 뒤 위 빌드 절차를 실행한다.
 
@@ -214,10 +224,10 @@ python tools/verify_samples.py .\artifacts\MoaView-local
 
 - [Viewer.Core](src/Viewer.Core)는 정렬·선택·뷰포트·캐시와 디코더 통신을 담당한다.
 - [Viewer.Web](src/Viewer.Web)의 가져오기는 중지했다. 모의 전송을 쓰는 개발용 시험에서만 호출할 수 있다.
-- [Viewer.Imaging](src/Viewer.Imaging)과 [Native](src/Native)는 WIC, libwebp, libavif, dav1d, libheif, libde265, LibRaw, GoPro VC-5, Little CMS와 애니메이션 합성을 담당한다. [Viewer.DecodeHost](src/Viewer.DecodeHost)가 사진을 별도 프로세스에서 읽고 매핑된 메모리로 전달한다.
-- [Viewer.App](src/Viewer.App)은 WPF 창과 Windows 연동을 제공한다. [Video](src/Viewer.App/Video)는 첫 동영상에서 LibVLC를 시작한다. 영상 재생은 앱 프로세스 안에서 실행된다. 수동 이동 시 [FrameReader](src/Native/FrameReader.cpp)가 로컬 파일을 별도 프로세스에서 읽는다.
-- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.7.0.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
+- [Viewer.Imaging](src/Viewer.Imaging)과 [Native](src/Native)는 WIC, libwebp, libavif, dav1d, libheif, libde265(개발 빌드), LibRaw, GoPro VC-5, Little CMS와 애니메이션 합성을 담당한다. [Viewer.DecodeHost](src/Viewer.DecodeHost)가 사진을 별도 프로세스에서 읽고 매핑된 메모리로 전달한다.
+- [Viewer.App](src/Viewer.App)은 WPF 창과 Windows 연동을 제공한다. [영상 재생](src/Viewer.App/Video)은 Windows 또는 선택 설치한 LibVLC를 사용한다. 프레임 이동은 별도 프로세스에서 [Media Foundation](src/Native/WindowsFrameReader.cpp) 또는 [FFmpeg](src/Native/FrameReader.cpp)를 사용한다.
+- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.7.1.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
 
 ## 권리와 배포 범위
 
-MoaView 자체 코드와 예제에는 별도의 오픈소스 라이선스를 지정하지 않았다. 저장소의 공개 범위와 코드 재배포 허가는 구분된다. 외부 구성 요소는 각 원저작자의 라이선스를 따른다. 자세한 내용은 [배포 조건과 확인 범위](docs/DISTRIBUTION.md)를 참고한다.
+[이용 및 라이브러리 교체 조건](licenses/COMPONENTS.txt)에 따라 앱을 사용하고 본인 사용을 위해 수정·재링크하거나 라이브러리 변경 사항을 디버깅할 수 있다. 자체 코드와 예제에 일반적인 재배포 라이선스를 지정하지 않았다. 외부 구성 요소의 권리는 해당 라이선스를 따른다. [배포 조건 검토](docs/DISTRIBUTION.md)에 공개용 구성과 남은 제약을 정리했다.

@@ -15,8 +15,9 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
     private Task _stopping = Task.CompletedTask;
     private int _generation;
     private int? _lastAudioTrack;
-    public MediaPlayer? Player { get; private set; }
-    public bool Initialized => _engine != null;
+    internal PlaybackSession? Session { get; private set; }
+    internal MediaPlayer? Player => Session?.Native;
+    public bool Initialized => _engine != null || Session != null;
     public bool HardwareRequested { get; private set; }
     internal UIElement? InputLayer { get; init; }
     public bool HasEnded { get; private set; }
@@ -28,7 +29,9 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
 
     private static readonly Lazy<string> LibraryRoot = new(() =>
     {
-        string root = Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64");
+        string root = PlaybackComponents.VlcDirectory;
+        if (PlaybackComponents.PublicBuild)
+            Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", Path.Combine(root, "plugins"));
         LibVLCSharp.Shared.Core.Initialize(root);
         return root;
     });
@@ -38,7 +41,8 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         string root = LibraryRoot.Value;
         List<string> options = ["--no-video-title-show","--no-snapshot-preview","--no-metadata-network-access",
                                "--no-sub-autodetect-file","--no-osd","--quiet"];
-        if (File.Exists(Path.Combine(root, "plugins", "plugins.dat"))) options.Add("--no-plugins-scan");
+        if (PlaybackComponents.PublicBuild) options.Add("--no-plugins-cache");
+        else if (File.Exists(Path.Combine(root, "plugins", "plugins.dat"))) options.Add("--no-plugins-scan");
         return new LibVLC(options.ToArray());
     }
 
@@ -48,6 +52,13 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         if (MediaLibrary.LocalPath(path) == null)
             throw new InvalidDataException("로컬 동영상 파일만 재생할 수 있습니다.");
         int generation = ++_generation;
+        if (PlaybackComponents.PublicBuild && await Task.Run(() => PlaybackComponents.Windows))
+        {
+            await _stopping;
+            if (_generation == generation) StartWindows(path, preferences, rate, startAt, generation);
+            return;
+        }
+        if (_generation != generation) return;
         var engine = await (_engine ??= Task.Run(Initialize));
         await _stopping;
         if (_generation != generation) return;
@@ -69,7 +80,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         _videoPath = audioOnly ? null : path;
         var player = new MediaPlayer(engine) { EnableHardwareDecoding = hardware };
         _lastAudioTrack = null;
-        Player = player;
+        Session = new PlaybackSession(player);
         if (_view != null) _view.MediaPlayer = player;
         player.EnableMouseInput = false;
         player.EnableKeyInput = false;
@@ -86,6 +97,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         {
             if (started) return;
             started = true;
+            Session!.StartingPlayback = null;
             // Opening may overlap a slideshow start, a mute key or a volume change.
             var (autoPlay, muted, volume) = preferences();
             SetSound(muted, volume);
@@ -98,6 +110,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         if (audioOnly) media.AddOption(":no-video");
         if (!hardware) media.AddOption(":avcodec-hw=none");
         var initial = preferences();
+        Session.StartingPlayback = initial.AutoPlay;
         // Suppress initial track selection, including samples decoded before Playing.
         // Unlike disabling the entire audio subsystem this allows M to resume in place.
         if (initial.Muted) media.AddOption(":audio-language=none");
@@ -106,9 +119,34 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         if (!player.Play(media)) Post(() => Failed?.Invoke());
     }
 
+    private void StartWindows(string path, Func<(bool AutoPlay, bool Muted, int Volume)> preferences, float rate, long startAt, int generation)
+    {
+        var surface = getSurface();
+        HardwareRequested = HasEnded = HasVideoOutput = false;
+        _videoPath = audioOnly ? null : path;
+        if (!audioOnly) surface.Visibility = Visibility.Visible;
+        void Post(Action action) => surface.Dispatcher.BeginInvoke(() =>
+        {
+            if (generation == _generation && Session != null) action();
+        });
+        var session = new PlaybackSession(audioOnly ? null : surface, () => Post(() =>
+        {
+            var (play, muted, volume) = preferences();
+            SetSound(muted, volume);
+            HasVideoOutput = !audioOnly;
+            Session!.StartingPlayback = null;
+            Session.SetPause(!play);
+        }), () => Post(() => Failed?.Invoke()), () => Post(() => { HasEnded = true; Finished?.Invoke(); }));
+        Session = session;
+        session.StartingPlayback = preferences().AutoPlay;
+        session.SetRate(rate);
+        if (startAt > 0) session.Time = startAt;
+        session.Open(path);
+    }
+
     public void SetSound(bool muted, int volume)
     {
-        if (Player is not { } player) return;
+        if (Player is not { } player) { Session?.SetWindowsSound(muted, volume); return; }
         // Some outputs ignore the mute bit (including PCM callbacks and passthrough).
         // Remember the active stream so toggling sound keeps language and position.
         int current = player.AudioTrack;
@@ -137,8 +175,13 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         ++_generation;
         ClearFrame();
         _videoPath = null;
-        if (Player is not { } player) return _stopping;
-        Player = null;
+        if (Session is not { } session) return _stopping;
+        Session = null;
+        if (session.Native is not { } player)
+        {
+            session.CloseWindows();
+            return _stopping;
+        }
         player.Mute = true;
         return _stopping = Shutdown(player);
     }

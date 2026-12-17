@@ -56,7 +56,13 @@ public abstract class PictureDecoder : IDisposable
             case "RAW": return RawDecoder.OpenPinned(data, path);
             case "WebP": return new WebpDecoder(data);
             case "AVIF": return new AvifDecoder(data);
-            case "HEIC": return new HeifDecoder(data);
+            case "HEIC":
+                if (!PlaybackComponents.Windows) return new HeifDecoder(data);
+                try { return new WicDecoder(data, "HEIC"); }
+                catch (Exception ex) when (ex is NotSupportedException or FileFormatException or System.Runtime.InteropServices.COMException)
+                {
+                    throw new InvalidDataException("Windows HEIF·HEVC 확장 또는 F2의 확장 미디어 구성 요소가 필요합니다.", ex);
+                }
             case "GIF": return new GifDecoder(data);
             case "PNG":
                 if (data.Length < 33) throw Invalid();

@@ -6,10 +6,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.7.0</Version>
+    <Version>0.7.1</Version>
     <Product>MoaView</Product>
     <Authors>MoaView</Authors>
-    <DebugType>embedded</DebugType>
+    <!-- Keep build-machine document tables out of portable assemblies. -->
+    <DebugType Condition="'$(Configuration)' != 'Release'">embedded</DebugType>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
     <InvariantGlobalization>false</InvariantGlobalization>
     <Deterministic>true</Deterministic>
   </PropertyGroup>

@@ -24,13 +24,13 @@ internal static partial class Program
             File.WriteAllBytes(finite, [.. gif[..start], .. gif[(start + 19)..]]);
             File.Copy(sample("silent.mp4"), clip);
             await w.OpenAsync(clip);
-            await Until(() => w.Playback.Player is { IsPlaying: true, Time: > 220 }, "Start movie");
+            await Until(() => w.Playback.Session is { IsPlaying: true, Time: > 220 }, "Start movie");
             Check(on(w.RepeatButton), "Fresh video defaults to repeat");
-            var first = w.Playback.Player;
-            await Until(() => w.Playback.Player is { IsPlaying: true, Time: > 100 } p && p != first, "Automatic movie restart", 5200);
+            var first = w.Playback.Session;
+            await Until(() => w.Playback.Session is { IsPlaying: true, Time: > 100 } p && p != first, "Automatic movie restart", 5200);
             Check(on(w.RepeatButton), "Movie loops with no extra click");
             Press(w, Key.L);
-            await Until(() => w.Playback.HasEnded && w.Playback.Player?.IsPlaying == false, "L disables auto repeat", 4600);
+            await Until(() => w.Playback.HasEnded && w.Playback.Session?.IsPlaying == false, "L disables auto repeat", 4600);
             Check(!on(w.RepeatButton), "Current video can stop at its end");
             await w.OpenAsync(finite);
             Check(w.RepeatButton.IsVisible && on(w.RepeatButton), "GIF repeat visible even for a one-play file");
@@ -49,21 +49,22 @@ internal static partial class Program
             Check(!on(w.RepeatButton) && w.SlideButton.Content?.ToString() == "슬라이드쇼 중지", "Slideshow takes priority over video repeat");
             await w.Execute("Slide");
             Check(on(w.RepeatButton), "Ending slideshow restores the current repeat selection");
+            Check(w.Playback.Session?.WantsPlayback == true, "Leaving a slideshow while opening retains play intent");
             await w.Execute("Split2");
             var deck = (SplitView)w.Workspace!;
             var a = deck.Panes[0];
             var b = deck.Panes[1];
             await b.Open(finite);
-            await Until(() => a.Video.Player is { IsPlaying: true, Time: > 150 } && b.Playing, "Movie alongside GIF");
-            var initial = a.Video.Player;
-            await Until(() => a.Video.Player is { IsPlaying: true, Time: > 100 } p && initial != p, "Split movie replay", 4500);
+            await Until(() => a.Video.Session is { IsPlaying: true, Time: > 150 } && b.Playing, "Movie alongside GIF");
+            var initial = a.Video.Session;
+            await Until(() => a.Video.Session is { IsPlaying: true, Time: > 100 } p && initial != p, "Split movie replay", 4500);
             await Task.Delay(1100);
             Check(b.Playing && on(a.Repeat) && on(b.Repeat), "Movie and a one-play GIF keep looping in separate panes");
             deck.Activate(b);
             Press(w, Key.L);
             await Until(() => !b.Playing, "GIF reaches end in pane", 2500);
             Check(on(a.Repeat) && !on(b.Repeat), "L changes only the active pane");
-            await Until(() => a.Video.Player is { IsPlaying: true, Time: > 120 } running &&
+            await Until(() => a.Video.Session is { IsPlaying: true, Time: > 120 } running &&
                 running.Time + 500 < running.Length, "Other video is outside the repeat boundary");
             var final = b.Photo.Source;
             await w.Execute("StepBack");

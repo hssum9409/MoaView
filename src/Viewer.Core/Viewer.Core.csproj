@@ -1,1 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(MoaPublicPortable)' == 'true'">
+    <DefineConstants>$(DefineConstants);MOAVIEW_PUBLIC</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="MoaView.Distribution" Value="public-portable" Condition="'$(MoaPublicPortable)' == 'true'" />
+    <EmbeddedResource Include="PlaybackFiles.txt" LogicalName="PlaybackFiles" />
+    <InternalsVisibleTo Include="Viewer.Tests" />
+  </ItemGroup>
+</Project>

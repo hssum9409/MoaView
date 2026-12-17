@@ -1,25 +1,47 @@
-MoaView | Windows x64 | local preview
+MoaView | Windows x64 | third-party notices and replacement instructions
 Individual component rights and notices are retained in this directory.
 The viewer is independently authored. No third-party viewer code, artwork or executable was used as its foundation.
+
+Permissions for the public portable distribution
+  You may install, copy for your own use, and run MoaView. You may modify the work
+  for your own use, replace or relink its libraries with interface-compatible
+  versions, and reverse engineer it for debugging those modifications. No term of
+  MoaView restricts those activities or the rights granted in a component license.
+  Individual libraries remain under their respective terms, including their rights
+  to copy, modify and redistribute them. The LGPL libraries come without warranty.
+  These permissions do not grant a general redistribution license for MoaView.
+  Obtain the matching MoaView source archive from the same release for the complete
+  application build. The library sources and build inputs listed below accompany
+  the executable. Close MoaView before replacing any files. The checksum manifest
+  describes the original package. It does not block running a modified copy.
+  https://github.com/hssum9409/MoaView/releases
 
 Native picture support
   libavif v1.4.2, BSD-2-Clause, https://github.com/AOMediaCodec/libavif/releases/tag/v1.4.2
   dav1d 1.5.5, BSD-2-Clause, https://github.com/videolan/dav1d/tree/1.5.5
   libwebp 1.6.0, BSD-3-Clause, https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz
   libheif 1.23.7, LGPL-3.0-or-later, https://github.com/strukturag/libheif/releases/tag/v1.23.7
-  libde265 1.1.3, LGPL-3.0-or-later, https://github.com/strukturag/libde265/releases/tag/v1.1.3
   Little CMS 2.20, MIT, https://github.com/mm2/Little-CMS/releases/tag/lcms2.20
-  The HEIC reader dynamically links replaceable heif.dll and libde265.dll.
-  Their original source archives and build scripts are included in heif-source.
-  BuildImageLibraries.cmd contains the exact CMake options. The two source archives can
-  be unpacked under .tools and built with its first two CMake configure/install pairs
-  from an x64 MSVC prompt with Ninja and CMake. WIC, WCS and DirectX are Windows components.
+  WIC, WCS, DirectX and Windows media services are provided by Windows.
+  The public app uses WIC for HEIC until you enable the optional media components.
+  Its extensions/heif.dll is a dynamically linked libheif container reader, built
+  with the FFmpeg decoder interface and without libde265 or encoder plugins.
+  See libheif.txt for the LGPL v3 and GPL v3 texts. See heif-source for original
+  source, bridge code and options. With the matching MoaView source tree, run
+  tools/BuildNative.ps1 and tools/BuildFrameReader.ps1, then
+  tools/BuildFrameReader.ps1 -PublicHeif. The output is .tools/public-heif/bin.
+  Replace heif.dll in extensions and, if already installed, the matching copy in
+  Data/Playback/<version>/ffmpeg. The two copies must match on restart.
+  Only a private development build has an additional libde265 1.1.3 decoder
+  (LGPL-3.0-or-later, https://github.com/strukturag/libde265/releases/tag/v1.1.3).
 
 Camera RAW support
-  MoaRaw.dll is a separate, replaceable library used only by the photo worker.
+  The MoaRaw.dll bridge dynamically links the separate, replaceable LibRaw.dll.
   LibRaw 0.23 Snapshot202611, LGPL-2.1, Copyright 2008-2026 LibRaw LLC.
   https://github.com/LibRaw/LibRaw/tree/81b02b2d1a20fccdf6cc957fe4a689671be37554
-  See LibRaw.txt, LibRaw-CDDL.txt and LibRaw-notices.txt for upstream terms and component notices.
+  MoaView uses the LGPL-2.1 option. See LibRaw.txt, LGPL-2.1.txt and GPL-2.0.txt.
+  LibRaw-CDDL.txt is the alternative offered by LibRaw. See LibRaw-notices.txt
+  and LibRaw-components.txt for component notices.
   libjpeg-turbo 3.2.1, IJG and BSD, https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.1
   This software is based in part on the work of the Independent JPEG Group.
   See IJG.txt and libjpeg-turbo.txt.
@@ -31,10 +53,9 @@ Camera RAW support
   Copy raw-source to a writable location. With Visual Studio x64 C++ Build Tools, the Windows SDK,
   CMake and Ninja under .tools/python/Scripts and NASM under .tools/nasm-2.16.03, run
   tools/BuildRaw.ps1. Alternatively pass -BuildToolsDirectory with the path of a prepared .tools
-  directory. Replace MoaRaw.dll with the resulting .tools/native/MoaRaw.dll while the app is closed.
-  vcomp140.dll is the Microsoft Visual C++ x64 OpenMP runtime from the MSVC redist directory.
-  https://learn.microsoft.com/en-us/visualstudio/releases/2019/redistribution
-  The runtime is separate from the open-source archives. Microsoft license terms apply.
+  directory. For the library alone run tools/BuildRaw.ps1 -LibrariesOnly.
+  Replace LibRaw.dll alongside the EXE with .tools/native/LibRaw.dll. The full
+  build also produces .tools/native/MoaRaw.dll. No OpenMP DLL is required.
 
 Static page parsing (import disabled in this build)
   AngleSharp 1.11.1, MIT, https://www.nuget.org/packages/AngleSharp/1.11.1
@@ -47,26 +68,41 @@ Managed runtime and thumbnail index
   Copyright 2014-2025 SourceGear, LLC. https://github.com/ericsink/SQLitePCL.raw
   The optional thumbnail database uses the Windows system SQLite library.
 
-Manual video frame stepping
-  FFmpeg 8.1.4, LGPL-2.1-or-later, https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
-  Copyright the FFmpeg developers. See ffmpeg.txt and ffmpeg-source/.
-  MoaView.FrameReader.exe dynamically links the replaceable avcodec, avformat,
-  swscale and avutil DLLs in frames/. These FFmpeg DLLs use the original source
-  and dav1d listed above, without GPL, nonfree, network or encoding support.
-  The source archives and the exact build options are included. In the MoaView
-  source tree run tools/BuildNative.ps1, then tools/BuildFrameReader.ps1.
-  The compatibility header is supplied only for older MSVC SDKs. The reader
-  uses a single local input and denies access to external media references.
-  You may replace these DLLs with compatible versions and reverse engineer for
-  debugging modifications to the libraries as permitted by the LGPL.
+Managed video bindings
+  LibVLCSharp and LibVLCSharp.WPF 3.10.2, VideoLAN and contributors, LGPL-2.1-or-later.
+  https://github.com/videolan/libvlcsharp/tree/3082c09ca955131c705fc4767fde03e9c4a14999
+  In public packages, LibVLCSharp-source.zip contains the unmodified desktop sources
+  at the revision recorded by both upstream packages, license text, and matching
+  .NET 10 build projects. Follow BUILD.txt inside the ZIP and replace both DLLs
+  beside the EXE. See LGPL-2.1.txt and GPL-2.0.txt.
 
-Video playback
-  LibVLCSharp and LibVLCSharp.WPF 3.10.2, LGPL-2.1-or-later.
-  https://code.videolan.org/videolan/LibVLCSharp/-/tree/3082c09ca955131c705fc4767fde03e9c4a14999
-  VideoLAN.LibVLC.Windows 3.0.24, LGPL-2.1-or-later per NuGet, separate dynamically loaded DLLs.
-  https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24
-  https://download.videolan.org/pub/videolan/vlc/3.0.24/
-  Copyright VideoLAN and contributors. Individual modules and their dependencies may carry additional terms.
-  License texts are provided alongside this inventory. This local preview has not been cleared
-  for public redistribution. Before publication, verify the exact included module builds, matching sources,
-  license and patent requirements for the intended distribution and territory.
+Windows playback and optional media components
+  Windows provides the default playback engine. frames/MoaView.FrameReader.exe
+  reads local files through Media Foundation in the public distribution.
+  No native VLC, VLC plugins, FFmpeg runtime DLLs or libde265 binaries are
+  distributed in that package. Windows format support varies by installation.
+  Only if requested in Settings, the app obtains two upstream packages:
+  - VideoLAN.LibVLC.Windows 3.0.24 from NuGet.org. Copyright VideoLAN and
+    contributors. Individual modules and their dependencies have their own terms.
+    https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24
+    https://download.videolan.org/pub/videolan/vlc/3.0.24/
+  - FFmpeg n8.1.3-1018-g945159fc5b win64 LGPL shared build from FFmpeg-Builds.
+    Copyright the FFmpeg developers. See the downloaded ffmpeg/LICENSE.txt.
+    https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45
+    https://github.com/FFmpeg-Builds/FFmpeg-Builds
+    https://ffmpeg.org/legal.html
+  The installer checks the upstream archives and selected files before use.
+  The approved file list and hashes are in src/Viewer.Core/PlaybackFiles.txt.
+  To use different compatible builds in a personal build, update the file hashes
+  there and rebuild MoaView, or point the corresponding loader at your own build.
+  Third-party licenses apply to the files you obtain from each publisher.
+
+Frame reader build inputs
+  The optional extensions/MoaView.FrameReader.exe and heif.dll dynamically link
+  compatible external FFmpeg DLLs. ffmpeg-source contains FFmpeg 8.1.4 source,
+  dav1d sources and build inputs used to generate import libraries locally.
+  This is not the source for the separately downloaded FFmpeg-Builds package.
+  https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+  See ffmpeg.txt. The local development build alone bundles locally built
+  FFmpeg 8.1.4 (LGPL-2.1-or-later) under frames/ and native VLC under libvlc/.
+  Keep that development build private.

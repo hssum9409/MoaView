@@ -78,7 +78,7 @@ public partial class MainWindow
         AutoHdr.IsChecked = _settings.AutoHdr;
         UpdateSortButtons();
         UpdateFolderRows();
-        VersionText.Text = "MoaView  ·  " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3) + "  ·  x64\nFFmpeg 8.1.4 · LGPL 2.1+";
+        SetupComponents();
         BuildKeyRows();
         _syncPlayback = false;
     }
@@ -212,13 +212,14 @@ public partial class MainWindow
             if (i.Count > 1) Row(i.Animated ? "프레임" : "페이지", $"{i.Count:N0}");
             Row("카메라", i.Camera); Row("촬영일", i.Date); Row("상세 정보", i.Details);
         }
-        else if (_video && _videoPlayer.Player is { } video)
+        else if (_video && _videoPlayer.Session is { } video)
         {
             Row("형식", _videoFormat);
             Row("해상도", _resolution);
             Row("재생 시간", TimeLabel(video.Length));
-            Row("가속 설정", _videoPlayer.HardwareRequested ? "하드웨어 우선" : "소프트웨어");
-            using var media = video.Media;
+            Row("재생 엔진", video.Native == null ? "Windows" : "LibVLC");
+            if (video.Native != null) Row("가속 설정", _videoPlayer.HardwareRequested ? "하드웨어 우선" : "소프트웨어");
+            using var media = video.Native?.Media;
             if (media != null)
             {
                 var codes = media.Tracks.Select(t => System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(t.Codec)).Trim('\0', ' '));

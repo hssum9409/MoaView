@@ -34,9 +34,9 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
     internal int Version { get; private set; }
     private bool _covered, _resumeVideo, _slides;
     internal bool Sliding => _slides && !_covered;
-    internal bool Playing => Video.Player?.IsPlaying ?? _animating;
-    internal bool WantsPlayback => _covered ? _resumeVideo && !Video.HasEnded : Playing;
-    internal bool CanPlay => Video.Player != null || _photo?.Info.Animated == true;
+    internal bool Playing => Video.Session?.IsPlaying ?? _animating;
+    internal bool WantsPlayback => _covered ? _resumeVideo && !Video.HasEnded : Video.Session?.WantsPlayback ?? _animating;
+    internal bool CanPlay => Video.Session != null || _photo?.Info.Animated == true;
     internal OverlayBar Header { get; }
     internal OverlayBar Footer { get; }
     internal bool Pinned { get; private set; }
@@ -85,16 +85,16 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
             _transport.Stop();
             _detail.Stop();
             _animation.Stop();
-            if (Video.Player is { } player)
+            if (Video.Session is { } player)
             {
-                _resumeVideo = player.IsPlaying || _busy && Settings.AutoPlay;
+                _resumeVideo = player.WantsPlayback;
                 Video.SetSound(true, Volume);
                 player.SetPause(true);
             }
         }
         else
         {
-            if (Video.Player is { } player)
+            if (Video.Session is { } player)
             {
                 Video.SetSound(Muted, Volume);
                 if (_resumeVideo && !Video.HasEnded) Video.Resume();
@@ -162,15 +162,15 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
                         action == "NextFolder" ? 1 : -1, Settings.LoopFolder, token), token);
                     if (next != null && !token.IsCancellationRequested) await Open(next);
                     break;
-                case "Mute" when Video.Player != null:
+                case "Mute" when Video.Session != null:
                     _defaultMuted = Muted = !Muted;
                     Video.SetSound(Muted, Volume);
                     UpdateStatus();
                     break;
-                case "Back5" or "Forward5" when Video.Player != null:
+                case "Back5" or "Forward5" when Video.Session != null:
                     Video.Seek(Video.DisplayTime + (action == "Back5" ? -5000 : 5000));
                     break;
-                case "Step" or "StepBack" when Video.Player != null:
+                case "Step" or "StepBack" when Video.Session != null:
                     if (Sliding) await Slideshow(false);
                     await Video.StepAsync(action == "Step" ? 1 : -1);
                     UpdateStatus();
@@ -180,12 +180,12 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
                     int current = _pendingFrame < 0 ? _frame : _pendingFrame;
                     await ReadAnimation((current + (action == "Step" ? 1 : -1) + animation.Count) % animation.Count, true);
                     break;
-                case "Play" when Video.Player is { } p:
+                case "Play" when Video.Session is { } p:
                     if (Video.HasEnded) await Select(_at, new PlaybackPosition(Video.DisplayedFrame == null ? 0 : Video.DisplayTime, true, Muted));
                     else if (p.IsPlaying) p.SetPause(true);
                     else Video.Resume();
                     break;
-                case "Repeat" when Video.Player != null:
+                case "Repeat" when Video.Session != null:
                     bool repeat = Sliding || !_repeat;
                     if (Sliding) await Slideshow(false);
                     _repeat = repeat;
@@ -230,7 +230,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
     private int Volume => Settings.Volume > 0 ? Settings.Volume : ViewerSettings.DefaultVolume;
     private void SeekChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (!_seeking && !_closed && Video?.Player is { Length: > 0 } player)
+        if (!_seeking && !_closed && Video?.Session is { Length: > 0 } player)
             Video.Seek((long)(e.NewValue * player.Length / 1000));
     }
     private CancellationToken BeginLoad()
@@ -442,7 +442,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         if (!_closed && Sliding) await Move(1);
         else if (!_closed && !_covered && _repeat)
         {
-            if (!Video.HasVideoOutput || Video.Player is not { Length: > 0 }) { Error("이 영상을 재생할 수 없습니다."); return; }
+            if (!Video.HasVideoOutput || Video.Session is not { Length: > 0 }) { Error("이 영상을 재생할 수 없습니다."); return; }
             await Select(_at, new PlaybackPosition(0, true, Muted));
         }
     }
@@ -462,7 +462,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         if (_photo is { Info.Raw: not RawRendering.None })
             detail = _detailBusy ? "RAW 현상 중…" : _photo.Info.DisplayFormat;
         if (_photo?.Info.Animated == true && !_animating) detail = $"{_frame + 1} / {_photo.Info.Count}";
-        if (Video.Player is { } player)
+        if (Video.Session is { } player)
         {
             detail = MainWindow.TimeLabel(Video.DisplayTime);
             if (Video.DisplayedFrame != null) detail += $".{Video.DisplayTime % 1000:000}";
@@ -494,14 +494,14 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         _owner.UpdateControls();
         UpdateRepeat();
         if (!Sliding) return;
-        if (Video.Player != null)
+        if (Video.Session != null)
         {
             if (Settings.PicturesOnly || Video.HasEnded) await Move(1);
             else Video.Resume();
         }
     }
 
-    internal Task Tick() => !Sliding || _busy || _closed || (Settings.WaitForVideoEnd && Video.Player != null && !Video.HasEnded)
+    internal Task Tick() => !Sliding || _busy || _closed || (Settings.WaitForVideoEnd && Video.Session != null && !Video.HasEnded)
         ? Task.CompletedTask : Move(1);
 
     private async Task Move(int step)

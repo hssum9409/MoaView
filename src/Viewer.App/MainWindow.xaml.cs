@@ -318,6 +318,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        _componentDownload?.Cancel();
         StopWeb();
         StopOverlays();
         if (MusicPopup != null) MusicPopup.IsOpen = false;
@@ -347,6 +348,7 @@ public partial class MainWindow : Window
         await _videoPlayer.DisposeAsync();
         if (_music != null) await _music.DisposeAsync();
         await CloseWebAsync();
+        if (_componentTask != null) await _componentTask;
         _closed = true;
         Close();
     }

@@ -89,7 +89,9 @@ public partial class MainWindow
             }
             catch (Exception) { if (_selection.IsCurrent(seq)) ShowError("동영상 엔진을 초기화할 수 없습니다."); }
         }
-        else ShowError("재생할 수 없는 동영상입니다. 파일 형식과 코덱을 확인해 주세요.");
+        else ShowError(PlaybackComponents.Windows
+            ? "Windows에서 재생할 수 없습니다. F2 설정에서 확장 미디어 구성 요소를 설치해 보세요."
+            : "재생할 수 없는 동영상입니다. 파일 형식과 코덱을 확인해 주세요.");
     }
 
     private async void VideoFinished()
@@ -97,7 +99,7 @@ public partial class MainWindow
         if (!_video || _closing || Workspace != null) return;
         // A truncated container can signal EOF without a playback error or a
         // single decoded frame. Treat this as startup failure, not success.
-        if (!_videoStarted && !_videoPlayer.HasVideoOutput && _videoPlayer.Player?.VoutCount is not > 0)
+        if (!_videoStarted && !_videoPlayer.HasVideoOutput && _videoPlayer.Session?.VoutCount is not > 0)
         {
             VideoFailed();
             return;
@@ -116,23 +118,21 @@ public partial class MainWindow
 
     private void UpdatePlayback()
     {
-        if (!_video || _videoPlayer.Player is not { } player) return;
+        if (!_video || _videoPlayer.Session is not { } player) return;
         if (!_videoStarted)
         {
             if (player.VoutCount > 0)
             {
-                uint w = 0, h = 0;
-                player.Size(0, ref w, ref h);
+                var (w, h) = player.Size();
                 if (w > 0 && h > 0)
                 {
                     _videoStarted = true;
-                    if (VideoSnapshot.SwapsAxes(VideoSnapshot.Orientation(player))) (w, h) = (h, w);
                     _resolution = $"{w} × {h}";
                     ImageStats.Text = $"{_resolution}   ·   {_videoFormat}";
                     UpdateInfo();
                 }
             }
-            if (!_videoStarted && _clock.Elapsed.TotalSeconds > 9 && player.State != VLCState.Paused) { VideoFailed(); return; }
+            if (!_videoStarted && _clock.Elapsed.TotalSeconds > 9 && !player.Paused) { VideoFailed(); return; }
         }
         long length = Math.Max(0, player.Length), pos = _videoPlayer.DisplayTime;
         if (_loopA.HasValue && _loopB.HasValue && pos >= _loopB.Value && player.IsPlaying) _videoPlayer.Seek(_loopA.Value);
@@ -147,7 +147,7 @@ public partial class MainWindow
     private async void SeekChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_ready || _syncPlayback || _closing) return;
-        if (_video && _videoPlayer.Player is { } p && p.Length > 0)
+        if (_video && _videoPlayer.Session is { } p && p.Length > 0)
             _videoPlayer.Seek((long)(e.NewValue / 1000 * p.Length));
         else if (_image?.Info is { Animated: true } info)
             await SeekFrame(Math.Clamp((int)Math.Round(e.NewValue) - 1, 0, info.Count - 1));
@@ -157,7 +157,7 @@ public partial class MainWindow
     {
         if (!_ready || _syncPlayback || _closing) return;
         _settings.Volume = (int)Math.Round(e.NewValue);
-        if (_videoPlayer.Player is { } p)
+        if (_videoPlayer.Session is { } p)
         {
             p.Volume = _settings.Volume;
             if (_settings.Volume > 0 && _isMuted) SetMuted(false);
@@ -191,7 +191,7 @@ public partial class MainWindow
 
     private async Task PlaybackCommand(string command)
     {
-        var p = _videoPlayer.Player;
+        var p = _videoPlayer.Session;
         switch (command)
         {
             case "Play" when _video && p != null:
@@ -261,18 +261,19 @@ public partial class MainWindow
                 UpdateRangeButton();
                 break;
             case "Subtitles" when p != null:
+                if (p.Native == null) { Notify("외부 자막은 F2에서 확장 미디어 구성 요소를 설치한 후 사용할 수 있습니다."); break; }
                 var dialog = new OpenFileDialog { Filter = "자막|*.srt;*.ass;*.ssa;*.vtt", Title = "자막 파일 열기" };
-                if (dialog.ShowDialog(this) == true && p == _videoPlayer.Player && MediaLibrary.LocalPath(dialog.FileName) is { } subtitle)
+                if (dialog.ShowDialog(this) == true && p == _videoPlayer.Session && MediaLibrary.LocalPath(dialog.FileName) is { } subtitle)
                 {
                     string uri = new Uri(subtitle).AbsoluteUri;
-                    bool added = p.AddSlave(MediaSlaveType.Subtitle, uri, true);
+                    bool added = p.Native.AddSlave(MediaSlaveType.Subtitle, uri, true);
                     if (added) _subtitleUri = uri;
                     Notify(added ? "자막을 추가했습니다." : "자막을 열지 못했습니다.");
                 }
                 break;
             case "Snapshot" when p != null:
                 var save = new SaveFileDialog { Filter = "PNG 이미지|*.png", FileName = $"MoaView-{DateTime.Now:yyyyMMdd-HHmmss}.png", Title = "현재 화면 저장" };
-                if (save.ShowDialog(this) == true && p == _videoPlayer.Player)
+                if (save.ShowDialog(this) == true && p == _videoPlayer.Session)
                 {
                     if (File.Exists(save.FileName)) { Notify("새 파일 이름을 선택해 주세요."); break; }
                     await _videoPlayer.SaveFrameAsync(save.FileName);
@@ -331,7 +332,7 @@ public partial class MainWindow
     private void SetRate(float rate)
     {
         if (!_video && _image?.Info.Animated != true || !(_video ? MovieRates : AnimationRates).Contains(rate)) return;
-        if (_videoPlayer.Player is { } player && player.SetRate(rate) != 0)
+        if (_videoPlayer.Session is { } player && player.SetRate(rate) != 0)
         {
             Notify("속도를 바꿀 수 없는 파일입니다.");
             return;

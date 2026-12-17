@@ -4,7 +4,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LibVLCSharp.Shared;
 using Viewer.Core;
-using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 
 namespace Viewer.App;
 
@@ -19,14 +18,32 @@ internal sealed partial class VideoPlayback
     internal TimeSpan FrameTimeout { get; set; } = TimeSpan.FromSeconds(12);
     internal bool IsStepping => _steps != null;
     internal BitmapSource? DisplayedFrame => _frameImage?.Source as BitmapSource;
-    internal long DisplayTime => _frameUs / 1000 ?? Math.Max(0, Player?.Time ?? 0);
+    internal long DisplayTime => _frameUs / 1000 ?? Math.Max(0, Session?.Time ?? 0);
 
-    public Task SaveFrameAsync(string path) => Player is { } player
-        ? VideoSnapshot.SaveAsync(player, path, DisplayedFrame) : Task.CompletedTask;
+    public async Task SaveFrameAsync(string path)
+    {
+        if (Session is not { } session || _videoPath == null) return;
+        if (session.Native != null) { await VideoSnapshot.SaveAsync(session.Native, path, DisplayedFrame); return; }
+        var frame = DisplayedFrame;
+        if (frame == null)
+        {
+            var result = await VideoFrameReader.ReadAsync(_videoPath, DisplayTime * 1000, 0, null, FrameTimeout, CancellationToken.None);
+            if (Session != session) return;
+            frame = AsBitmap(result, VideoOrientation.TopLeft);
+        }
+        await VideoSnapshot.SaveAsync(null, path, frame);
+    }
+
+    private static BitmapSource AsBitmap(VideoFrame result, VideoOrientation orientation)
+    {
+        var bitmap = BitmapSource.Create(result.Width, result.Height, 96 / result.Aspect, 96,
+            PixelFormats.Bgra32, null, result.Pixels, result.Width * 4);
+        return VideoSnapshot.Orient(bitmap, orientation);
+    }
 
     public void Seek(long milliseconds)
     {
-        if (Player is not { } player) return;
+        if (Session is not { } player) return;
         ClearFrame();
         var target = Math.Clamp(milliseconds, 0, Math.Max(0, player.Length - 1));
         _seekHint = player.IsPlaying ? null : target;
@@ -35,7 +52,7 @@ internal sealed partial class VideoPlayback
 
     public void Resume()
     {
-        if (Player is not { } player) return;
+        if (Session is not { } player) return;
         if (_frameUs.HasValue) Seek(DisplayTime);
         else ClearFrame();
         _seekHint = null;
@@ -44,7 +61,7 @@ internal sealed partial class VideoPlayback
 
     public Task StepAsync(int delta)
     {
-        if (_videoPath == null || Player is not { } player || _view == null) return Task.CompletedTask;
+        if (_videoPath == null || Session is not { } player) return Task.CompletedTask;
         _pending = Math.Clamp(_pending + delta, -4096, 4096);
         if (_steps != null) return _stepping;
         if (player.IsPlaying) _seekHint = null;
@@ -55,21 +72,22 @@ internal sealed partial class VideoPlayback
 
     // At most one reader per pane. Key repeat accumulates distance even if a
     // long group of pictures is being decoded. A seek or file switch cancels it.
-    private async Task AdvanceAsync(MediaPlayer player, string path, CancellationTokenSource owner)
+    private async Task AdvanceAsync(PlaybackSession player, string path, CancellationTokenSource owner)
     {
         var token = owner.Token;
         try
         {
             await Task.Yield();
             token.ThrowIfCancellationRequested();
-            for (int i = 0; i < 60 && !HasEnded && (player.State != VLCState.Paused || player.VoutCount == 0); i++)
+            for (int i = 0; i < 60 && !HasEnded && (!player.Paused || player.VoutCount == 0); i++)
                 await Task.Delay(20, token);
-            if (!HasEnded && (player.State != VLCState.Paused || player.VoutCount == 0))
+            if (!HasEnded && (!player.Paused || player.VoutCount == 0))
                 throw new InvalidDataException("동영상이 준비되면 다시 시도해 주세요.");
-            var orientation = VideoSnapshot.Orientation(player);
+            var orientation = player.Native == null ? VideoOrientation.TopLeft : VideoSnapshot.Orientation(player.Native);
             while (_pending != 0)
             {
-                var sample = _frameUs == null && !HasEnded ? await VideoSnapshot.SampleAsync(player, token) : null;
+                var sample = _frameUs == null && !HasEnded && player.Native != null
+                    ? await VideoSnapshot.SampleAsync(player.Native, token) : null;
                 token.ThrowIfCancellationRequested();
                 var anchor = _frameUs ?? (HasEnded ? Math.Max(0, player.Length - 1) : _seekHint ?? DisplayTime) * 1000;
                 int delta = _pending;
@@ -77,19 +95,15 @@ internal sealed partial class VideoPlayback
                 if (delta == 0) break;
                 var result = await VideoFrameReader.ReadAsync(path, anchor, delta, sample, FrameTimeout, token);
                 token.ThrowIfCancellationRequested();
-                var frame = await Task.Run(() =>
-                {
-                    var bitmap = BitmapSource.Create(result.Width, result.Height, 96 / result.Aspect, 96,
-                        PixelFormats.Bgra32, null, result.Pixels, result.Width * 4);
-                    return VideoSnapshot.Orient(bitmap, orientation);
-                }, token);
+                var frame = await Task.Run(() => AsBitmap(result, orientation), token);
                 token.ThrowIfCancellationRequested();
                 if (_frameImage == null)
                 {
                     _frameImage = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false };
                     RenderOptions.SetBitmapScalingMode(_frameImage, BitmapScalingMode.HighQuality);
                     getSurface().Children.Add(_frameImage);
-                    _view!.Visibility = Visibility.Hidden; // VideoView owns a child HWND above WPF content.
+                    if (_view != null) _view.Visibility = Visibility.Hidden;
+                    else player.ShowWindowsImage(false);
                 }
                 _frameImage.Source = frame;
                 _frameUs = result.TimeUs;
@@ -114,5 +128,6 @@ internal sealed partial class VideoPlayback
         _frameImage.Source = null;
         _frameImage = null;
         if (_view != null) _view.Visibility = Visibility.Visible;
+        else Session?.ShowWindowsImage(true);
     }
 }

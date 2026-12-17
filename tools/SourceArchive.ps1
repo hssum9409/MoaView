@@ -24,6 +24,7 @@ $inputs=@(
     }
     Get-Item -LiteralPath (Join-Path $root 'tools\msvc-compat\stdalign.h')
     Get-Item -LiteralPath (Join-Path $root 'tools\raw\CMakeLists.txt')
+    Get-Item -LiteralPath (Join-Path $root 'src\Viewer.Core\PlaybackFiles.txt')
     foreach ($dir in 'src','tests') {
         Get-ChildItem -LiteralPath (Join-Path $root $dir) -File -Recurse |
             Where-Object { $_.FullName -notmatch '\\(bin|obj|TestResults)\\' -and

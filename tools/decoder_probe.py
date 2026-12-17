@@ -6,10 +6,12 @@ from pathlib import Path
 import subprocess
 import threading
 import uuid
+import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = ROOT / "artifacts/MoaView-0.7.0-win-x64"
+VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
+RELEASE = ROOT / f"artifacts/MoaView-{VERSION}-win-x64"
 DOTNET_UNIX_EPOCH_TICKS = 621355968000000000
 
 

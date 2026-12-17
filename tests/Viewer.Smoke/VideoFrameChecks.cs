@@ -52,9 +52,9 @@ internal static partial class Program
     private static async Task VerifyNumberedClip(MainWindow w)
     {
         await w.OpenAsync(Path.Combine(Reports, "frames", "counter.mp4"));
-        await Until(() => w.Playback.Player is { IsPlaying: true, Time: > 650, VoutCount: > 0 }, "Numbered clip starts");
+        await Until(() => w.Playback.Session is { IsPlaying: true, Time: > 650, VoutCount: > 0 }, "Numbered clip starts");
         await w.Execute("Play");
-        await Until(() => w.Playback.Player!.State == VLCState.Paused, "Pause counter");
+        await Until(() => w.Playback.Session?.Paused == true, "Pause counter");
         await Task.Delay(265);
         int paused = await CounterNumber(w.Playback);
         await w.Execute("StepBack");
@@ -64,11 +64,11 @@ internal static partial class Program
         Check(previous == paused - 1 && current == paused, $"Numbered clip goes {paused} → {previous} → {current}");
         await w.Playback.StepAsync(49 - current);
         Check(await CounterNumber(w.Playback) == 49 && w.Playback.DisplayTime == 2000, "Numbered clip reaches frame 49 at two seconds");
-        await Capture(w, "0.7.0/frame-numbered");
+        await Capture(w, "0.7.1/frame-numbered");
         var size = new Size(w.Width, w.Height);
         w.Width = w.MinWidth;
         w.Height = w.MinHeight;
-        await Capture(w, "0.7.0/frame-minimum");
+        await Capture(w, "0.7.1/frame-minimum");
         Check(w.SeekBar.ActualWidth > 48 && w.StepBackButton.IsVisible && w.RepeatButton.IsVisible,
             $"Minimum window retains both directions, repeat and a {w.SeekBar.ActualWidth:0} px seek bar");
         w.Width = size.Width;
@@ -76,9 +76,9 @@ internal static partial class Program
         await w.Execute("Play");
         // The player reports the requested seek time before it paints anything.
         // Wait for the playback clock to advance past that request.
-        await Until(() => w.Playback.Player is { IsPlaying: true, VoutCount: > 0, Time: > 2200 }, "Playback resumes from chosen time");
+        await Until(() => w.Playback.Session is { IsPlaying: true, VoutCount: > 0, Time: > 2200 }, "Playback resumes from chosen time");
         await w.Execute("Play");
-        await Until(() => w.Playback.Player!.State == VLCState.Paused, "Re-pause after resuming");
+        await Until(() => w.Playback.Session?.Paused == true, "Re-pause after resuming");
         await Task.Delay(200);
         int resumed = await CounterNumber(w.Playback);
         Check(resumed is > 49 and < 90, $"Video resumes at the selected scene and advances to {resumed}");

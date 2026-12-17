@@ -6,6 +6,9 @@ param(
     [ValidateRange(0,100)][int]$StartupRuns=0,
     [switch]$LaunchOnly,
     [switch]$ReferenceRaw,
+    [switch]$Public,
+    [switch]$InstallPlayback,
+    [switch]$WindowsHeic,
     [switch]$MultipleDisplays
 )
 $ErrorActionPreference='Stop'
@@ -17,6 +20,14 @@ $sample=Join-Path $root 'artifacts\samples\한글 테스트'
 $runner=Join-Path $root 'tests\Viewer.Smoke\bin\Release\net10.0-windows\win-x64'
 if (!(Test-Path -LiteralPath "$sample\03.avif") -or !(Test-Path -LiteralPath "$sample\..\color\pq.heic")) {
     throw 'Run tools/PrepareSamples.ps1 -Large first.'
+}
+
+if ($InstallPlayback -and (!$Public -or $LaunchOnly)) { throw '-InstallPlayback requires -Public and full checks.' }
+if ($Public) {
+    if ($MultipleDisplays -or $StartupRuns) { throw 'The display and benchmark suites target the private build.' }
+    if (![IO.File]::Exists($source)) { throw 'Pass the public ZIP, not a directory.' }
+    & "$root\.tools\python\Scripts\python.exe" -X utf8 "$root\tools\verify_public_binary.py" $source
+    if ($LASTEXITCODE) { throw 'Invalid public ZIP.' }
 }
 
 function New-TestProcess([string]$Exe,[string]$WorkingDirectory,[string[]]$Parameter) {
@@ -50,7 +61,10 @@ function Test-Startup([string]$Folder,[string]$InputName,[string]$Decoder,[strin
             if ($app.HasExited) { throw "Exited on $InputName with $($app.ExitCode)" }
             $paths=$app.Modules.FileName
             if ($paths -notcontains "$Folder\coreclr.dll") { continue }
-            if ($Decoder -eq 'libvlc') {
+            if ($Decoder -eq 'WindowsVideo') {
+                if ($paths -match '\\libvlc.dll$') { throw 'Unexpected native VLC during Windows playback.' }
+                $ok=($paths -match '\\(wmp|mfplat|wmvcore)\.dll$').Count -gt 0
+            } elseif ($Decoder -eq 'libvlc') {
                 $ok=$paths -contains "$Folder\libvlc\win-x64\libvlc.dll" -and
                     ($paths -match 'libavcodec_plugin\.dll$').Count -gt 0
             } else {
@@ -60,7 +74,7 @@ function Test-Startup([string]$Folder,[string]$InputName,[string]$Decoder,[strin
                         if ($worker.HasExited -or $worker.MainModule.FileName -ne "$Folder\MoaView.DecodeHost.exe") { continue }
                         $dlls=$worker.Modules.FileName
                         if ($dlls -contains "$Folder\coreclr.dll" -and $dlls -contains "$Folder\$Decoder") {
-                            if ($Decoder -eq 'MoaRaw.dll' -and $dlls -notcontains "$Folder\vcomp140.dll") { continue }
+                            if ($Decoder -eq 'MoaRaw.dll' -and $dlls -notcontains "$Folder\LibRaw.dll") { continue }
                             if ($Decoder -eq 'MoaHeif.dll' -and
                                     ($dlls -notcontains "$Folder\heif.dll" -or $dlls -notcontains "$Folder\libde265.dll" -or
                                      $dlls -notcontains "$Folder\MoaColor.dll")) { continue }
@@ -112,10 +126,12 @@ try {
     Test-Startup $folder '01.jpg' 'PresentationCore.dll'
     Test-Startup $folder '02.webp' 'MoaWebp.dll'
     Test-Startup $folder '03.avif' 'MoaAvif.dll'
-    Test-Startup $folder '..\color\pq.heic' 'MoaHeif.dll'
+    if (!$Public) { Test-Startup $folder '..\color\pq.heic' 'MoaHeif.dll' }
+    elseif ($WindowsHeic) { Test-Startup $folder '..\color\plain.heic' 'PresentationCore.dll' }
     Test-Startup $folder '..\..\checks\raw\chart.dng' 'MoaRaw.dll'
     Test-Startup $folder '..\..\checks\raw\package.eip' 'MoaRaw.dll'
-    Test-Startup $folder '04.mp4' 'libvlc'
+    if ($Public) { Test-Startup $folder '..\silent.mp4' 'WindowsVideo' }
+    else { Test-Startup $folder '04.mp4' 'libvlc' }
     $one=[IO.Directory]::CreateDirectory("$work\목록\a1").FullName
     $two=[IO.Directory]::CreateDirectory("$work\목록\a2").FullName
     Copy-Item -LiteralPath "$sample\01.jpg" -Destination "$one\first-a1.jpg"
@@ -151,6 +167,34 @@ try {
         }
         foreach ($scenario in '--initial','--initial-broken','--early-close') {
             Write-Host (Invoke-PortableCheck $scenario 45000)
+        }
+        if ($Public) {
+            Write-Host (Invoke-PortableCheck '--public-windows' 90000)
+            Write-Host (Invoke-PortableCheck '--raw' 90000)
+            Write-Host (Invoke-PortableCheck '--repeat-defaults' 90000)
+            if ($ReferenceRaw) { Write-Host (Invoke-PortableCheck '--camera-raw' 600000) }
+            if ($InstallPlayback) {
+                # This explicit developer option installs only into the temporary copy.
+                Write-Host (Invoke-PortableCheck '--install-playback' 960000)
+                Write-Host (Invoke-PortableCheck '--public-extended' 90000)
+                $installed=@(Get-ChildItem -LiteralPath "$folder\Data\Playback" -Directory)
+                if ($installed.Count -ne 1) { throw 'Unexpected installation directory.' }
+                $unexpected=Join-Path $installed[0].FullName 'vlc\plugins\unlisted-test.dll'
+                New-Item -Path $unexpected -ItemType File -ErrorAction Stop | Out-Null
+                Write-Host (Invoke-PortableCheck '--public-windows' 90000)
+                Remove-Item -LiteralPath $unexpected
+                Write-Host (Invoke-PortableCheck '--disable-playback' 40000)
+                Write-Host (Invoke-PortableCheck '--install-playback' 40000)
+                foreach ($scenario in '--repeat-defaults','--video-frames','--media','--music') {
+                    Write-Host (Invoke-PortableCheck $scenario 150000)
+                }
+                foreach ($check in 'verify_samples.py','verify_heic.py') {
+                    & "$root\.tools\python\Scripts\python.exe" -X utf8 "$root\tools\$check" $folder
+                    if ($LASTEXITCODE) { throw "Failed $check" }
+                }
+            }
+            Write-Host 'PASS  Public portable verification'
+            return
         }
         if ($StartupRuns) {
             $rows=for ($i=1; $i -le $StartupRuns; $i++) {

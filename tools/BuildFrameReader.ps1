@@ -1,10 +1,25 @@
-param([switch]$LibrariesOnly)
+param([switch]$LibrariesOnly, [switch]$Windows, [switch]$PublicHeif)
 . "$PSScriptRoot\Environment.ps1"
 $tools = Join-Path $RepoRoot '.tools'
 $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (!$vs) { throw 'Install Visual Studio Build Tools with C++ x64 and Windows SDK.' }
 $env:MOA_VCVARS = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+if ($Windows -or $PublicHeif) {
+    if ($LibrariesOnly -or ($Windows -and $PublicHeif)) { throw 'Choose one reader build target.' }
+    [IO.Directory]::CreateDirectory("$tools\winreader") | Out-Null
+    Push-Location $RepoRoot
+    try {
+        if ($PublicHeif) {
+            if (!(Test-Path -LiteralPath "$tools\ffreader\bin\avcodec.lib")) { throw 'Build the FFmpeg import libraries first.' }
+            & "$PSScriptRoot\CompilePublicHeif.cmd"
+        } else {
+            & "$PSScriptRoot\CompileFrameReader.cmd" windows
+        }
+        if ($LASTEXITCODE) { throw 'Public native reader build failed.' }
+    } finally { Pop-Location }
+    return
+}
 $env:MOA_GIT = Split-Path (Split-Path (Get-Command git.exe).Source)
 if (!(Test-Path -LiteralPath "$env:MOA_GIT\bin\bash.exe")) { throw 'Install Git for Windows (including Bash).' }
 if (!(Test-Path -LiteralPath "$tools\libavif-1.4.2\ext\dav1d\build\src\libdav1d.a")) {

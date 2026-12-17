@@ -117,7 +117,7 @@ public partial class MainWindow
         if (_slides) SetSlideshow(false);
         if (remaining != null)
         {
-            _videoPlayer.Player?.SetPause(true);
+            _videoPlayer.Session?.SetPause(true);
             if (_animationPlaying) PauseAnimation();
         }
         SetFullscreen(false);

@@ -20,12 +20,11 @@ internal static class VideoSnapshot
     public static bool SwapsAxes(VideoOrientation orientation) =>
         orientation is VideoOrientation.LeftTop or VideoOrientation.LeftBottom or VideoOrientation.RightTop or VideoOrientation.RightBottom;
 
-    public static async Task SaveAsync(MediaPlayer player, string path, BitmapSource? preview = null)
+    public static async Task SaveAsync(MediaPlayer? player, string path, BitmapSource? preview = null)
     {
         if (File.Exists(path)) throw new IOException("이미 존재하는 파일입니다.");
         var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var raw = Path.Combine(folder, $".moaview-{Guid.NewGuid():N}.tmp");
-        var orientation = Orientation(player);
         try
         {
             // LibVLC emits the unrotated video pixels. Never hand the user's
@@ -36,6 +35,8 @@ internal static class VideoSnapshot
                 File.Move(raw, path, overwrite: false);
                 return;
             }
+            ArgumentNullException.ThrowIfNull(player);
+            var orientation = Orientation(player);
             if (!player.TakeSnapshot(0, raw, 0, 0)) throw new IOException("캡처를 시작할 수 없습니다.");
             await Task.Run(async () =>
             {
