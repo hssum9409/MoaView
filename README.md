@@ -1,6 +1,6 @@
 # 모아뷰 · MoaView
 
-Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.8.0**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
+Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.8.1**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
 
 ## Windows에서 실행하기
 
@@ -8,10 +8,10 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.8.0**이다.
 
 | 사용 방식 | 받을 파일 | 실행과 데이터 위치 |
 |---|---|---|
-| **설치판** | [MoaView-0.8.0-Setup-x64.exe](https://github.com/hssum9409/MoaView/releases/download/v0.8.0/MoaView-0.8.0-Setup-x64.exe) | 현재 사용자에게 설치한다. 시작 메뉴에서 실행하고 설정과 보관함은 `%LOCALAPPDATA%\MoaView`에 저장한다. |
-| **포터블** | [MoaView-0.8.0-win-x64.zip](https://github.com/hssum9409/MoaView/releases/download/v0.8.0/MoaView-0.8.0-win-x64.zip) | 쓰기 가능한 새 폴더에 전부 풀고 `MoaView.exe`를 실행한다. 데이터는 실행 파일 옆 `Data`에 저장한다. |
+| **설치판** | [MoaView-0.8.1-Setup-x64.exe](https://github.com/hssum9409/MoaView/releases/download/v0.8.1/MoaView-0.8.1-Setup-x64.exe) | 현재 사용자에게 설치한다. 시작 메뉴에서 실행하고 설정과 보관함은 `%LOCALAPPDATA%\MoaView`에 저장한다. |
+| **포터블** | [MoaView-0.8.1-win-x64.zip](https://github.com/hssum9409/MoaView/releases/download/v0.8.1/MoaView-0.8.1-win-x64.zip) | 쓰기 가능한 새 폴더에 전부 풀고 `MoaView.exe`를 실행한다. 데이터는 실행 파일 옆 `Data`에 저장한다. |
 
-사진이나 폴더를 창에 끌어 놓거나 `Ctrl+O`로 연다. 여러 폴더는 `Ctrl+Shift+O`로 선택한다. `MoaView.DecodeHost.exe`는 앱에서 자동으로 실행하는 사진 처리 도우미다. [소스에서 빌드하기](#소스에서-빌드하기)와 [버전별 변경 사항](docs/RELEASE-0.8.0.md)도 참고한다.
+사진이나 폴더를 창에 끌어 놓거나 `Ctrl+O`로 연다. 여러 폴더는 `Ctrl+Shift+O`로 선택한다. `MoaView.DecodeHost.exe`는 앱에서 자동으로 실행하는 사진 처리 도우미다. [소스에서 빌드하기](#소스에서-빌드하기)와 [버전별 변경 사항](docs/RELEASE-0.8.1.md)도 참고한다.
 
 ### 설치, 이전, 업데이트와 제거
 
@@ -28,12 +28,12 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.8.0**이다.
 
 인터넷이 없거나 공급자가 파일을 내리면 새로 설치할 수 없다. 기본 재생과 이미 설치되어 검증을 통과한 파일은 오프라인에서 사용할 수 있다. 설치 전에는 마법사 왼쪽 아래 **라이선스 및 오픈소스**, 설치 후에는 **F2 → 라이선스 및 소스 안내**와 `licenses` 폴더에서 확인한다. [포함 항목과 배포 조건](docs/DISTRIBUTION.md)도 참조한다.
 
-선택 사항인 `MoaView-0.8.0-samples.zip`에는 표본 41개와 [기능 확인 안내](docs/기능확인.txt)가 들어 있다. `02 프레임 이동` 폴더의 번호 영상을 열고 쉼표와 마침표를 누르면 한 장씩 바뀌는지 확인할 수 있다. `09 카메라 RAW`에는 미리보기 포함 DNG, 미리보기 없는 세로 DNG, EIP 예제가 있다.
+선택 사항인 `MoaView-0.8.1-samples.zip`에는 표본 41개와 [기능 확인 안내](docs/기능확인.txt)가 들어 있다. `02 프레임 이동` 폴더의 번호 영상을 열고 쉼표와 마침표를 누르면 한 장씩 바뀌는지 확인할 수 있다. `09 카메라 RAW`에는 미리보기 포함 DNG, 미리보기 없는 세로 DNG, EIP 예제가 있다.
 
 개발 폴더에서는 아래 명령으로 혼합 탐색용 첫 사진을 열 수 있다. 샘플과 개발 도구는 실행용 ZIP에 포함하지 않는다.
 
 ```powershell
-& .\artifacts\public-builds\MoaView-0.8.0-win-x64\MoaView.exe ".\artifacts\samples\한글 테스트\01.jpg"
+& .\artifacts\public-builds\MoaView-0.8.1-win-x64\MoaView.exe ".\artifacts\samples\한글 테스트\01.jpg"
 ```
 
 | 하고 싶은 일 | 기본 조작 |
@@ -122,7 +122,7 @@ Windows 11 x64용 사진·동영상 뷰어다. 현재 버전은 **0.8.0**이다.
 
 - **사진**은 JPEG, PNG, BMP, ICO, TIFF, GIF, WebP, AVIF, HEIC·HEIF를 연다. JPEG의 EXIF 방향과 AVIF의 회전 정보를 적용한다. HEIC의 주 사진은 Windows 코덱이나 선택한 확장 기능으로 읽는다. 움직이는 GIF·WebP·APNG·AVIF와 여러 페이지가 든 TIFF도 지원한다.
 - **카메라 RAW**는 [58개 확장자 목록과 확인 범위](docs/CAMERA-RAW.md)를 제공한다. 내장 사진을 먼저 보여 주고 확대하거나 `1`을 누르면 센서 원본을 현상한다. 내장 사진이 없으면 처음부터 현상한다. 정보 패널 `I`에서 모드와 촬영 정보를 본다. 1억 화소를 넘는 지원 센서는 최대 2억 화소까지 가로와 세로를 각각 절반으로 현상한다. 압축 방식에 따라 미리보기만 열리거나 열리지 않을 수도 있다.
-- **동영상**은 Windows의 지원 범위와 선택한 재생 방식에 따라 달라진다. 같은 확장자라도 내부 코덱·프로필·손상 여부에 따라 결과가 다르다. [버전별 검증 기록](docs/VERIFICATION-0.8.0.md)을 참고한다.
+- **동영상**은 Windows의 지원 범위와 선택한 재생 방식에 따라 달라진다. 같은 확장자라도 내부 코덱·프로필·손상 여부에 따라 결과가 다르다. [버전별 검증 기록](docs/VERIFICATION-0.8.1.md)을 참고한다.
 - **프레임 이동**은 Windows Media Foundation을 사용한다. DVD용 MPEG-2나 구형 MPEG-4 MOV는 확장 기능을 권장한다. 확장 기능에서는 FFmpeg를 사용하며 첫 이동은 현재 보이는 영상을 작은 사진으로 대조하고 다음부터는 표시 시각을 이용한다. 같은 화면이 길게 이어지거나 시간 정보가 부정확한 파일은 처음 위치에 오차가 생길 수 있다. 별도 코덱이 필요한 영상, 손상되거나 비정상적으로 긴 파일, 가로·세로 8,192 또는 35,389,440픽셀을 넘는 영상은 이동이 제한될 수 있다. 프레임 작업은 12초, 1.5GiB로 제한한다. 정지 화면은 SDR로 표시하며 외부 자막을 합성하지 않는다.
 - **색상**은 JPEG·PNG·TIFF의 WIC 색상 컨텍스트와 WebP·AVIF·HEIC(확장 기능)의 내장 RGB ICC를 읽어 sRGB로 변환한다. HEIC·AVIF의 Display P3·BT.2020 색역도 처리한다. 일반 화면에서는 해당 모니터의 사용자 지정 ICC를 적용하며 Windows 고급 색상 모드에서는 시스템이 모니터 변환을 맡는다. `I`로 원본과 출력 정보를 확인하고 `F2 → 사진 색상`에서 변경할 수 있다.
 - **HDR 사진**은 PQ·HLG가 명시된 HEIC(확장 기능)·AVIF와 cICP가 있는 정지 PNG를 지원한다. SDR 화면에는 톤 매핑한 미리보기를 표시한다. Windows가 HDR로 동작하는 화면에서는 Direct3D 11의 16비트 부동소수점 scRGB 경로를 사용한다. 원본 또는 미리보기의 출력 픽셀이 33,554,432개를 넘거나 HDR 출력이 실패하면 SDR로 표시한다.
@@ -157,7 +157,7 @@ PowerShell 7, x64 C++ 빌드 도구와 Windows SDK, Git for Windows, Python 3.12
 
 ### 개발 및 테스트
 
-아래는 전체 검증용 절차다. 이미 위 단계에서 도구와 라이브러리를 준비했다면 필요한 검사만 골라서 실행할 수 있다.
+아래는 전체 검증용 절차다. 이미 위 단계에서 도구와 라이브러리를 준비했다면 필요한 검사만 골라서 실행할 수 있다. 폴더 정렬, 즐겨찾기 저장, GIF 프레임 이동은 [성능 측정 결과와 재현 절차](docs/PERFORMANCE.md)에서 확인할 수 있다.
 
 ```powershell
 .\tools\Bootstrap.ps1
@@ -244,7 +244,7 @@ python tools/verify_samples.py .\artifacts\MoaView-local
 - [Viewer.Web](src/Viewer.Web)의 가져오기는 중지했다. 모의 전송을 쓰는 개발용 시험에서만 호출할 수 있다.
 - [Viewer.Imaging](src/Viewer.Imaging)과 [Native](src/Native)는 WIC, libwebp, libavif, dav1d, libheif, libde265(개발 빌드), LibRaw, GoPro VC-5, Little CMS와 애니메이션 합성을 담당한다. [Viewer.DecodeHost](src/Viewer.DecodeHost)가 사진을 별도 프로세스에서 읽고 매핑된 메모리로 전달한다.
 - [Viewer.App](src/Viewer.App)은 WPF 창과 Windows 연동을 제공한다. [영상 재생](src/Viewer.App/Video)은 Windows 또는 선택 설치한 LibVLC를 사용한다. 프레임 이동은 별도 프로세스에서 [Media Foundation](src/Native/WindowsFrameReader.cpp) 또는 [FFmpeg](src/Native/FrameReader.cpp)를 사용한다.
-- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.8.0.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
+- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.8.1.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
 
 ## 권리와 배포 범위
 

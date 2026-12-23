@@ -1,4 +1,4 @@
-모아뷰 0.8.0  |  Windows 11 x64
+모아뷰 0.8.1  |  Windows 11 x64
 
 설치판은 Setup 파일을 실행한 뒤 시작 메뉴에서 엽니다. 관리자 권한은 필요하지 않습니다.
 포터블판은 ZIP을 전부 풀고 MoaView.exe를 실행하세요. MoaView.DecodeHost.exe는 사진 처리용입니다.
