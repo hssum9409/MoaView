@@ -151,6 +151,13 @@ internal partial class BookView : UserControl, IWorkspace
         {
             case "Single" or "Continuous": await Show(Index, action == "Continuous"); break;
             case "Previous" or "Next": await Show(Index + (action == "Previous" ? -1 : 1), Vertical); break;
+            case "Last" when Vertical && _scroll != null:
+                // An absolute offset becomes stale as virtual pages replace their
+                // placeholder heights. Let the scroll viewer target the end.
+                UpdatePosition(Entries.Length - 1);
+                Pages.SelectedIndex = Index;
+                _scroll.ScrollToBottom();
+                break;
             case "First" or "Last": await Show(action == "First" ? 0 : Entries.Length - 1, Vertical); break;
             case "PreviousFolder" or "NextFolder":
                 int target = Index;
@@ -203,6 +210,18 @@ internal partial class BookView : UserControl, IWorkspace
         if (_closed || e.OriginalSource is not ScrollViewer scroller) return;
         _scroll = scroller;
         if (_scrolling || !Vertical || Jump.IsKeyboardFocusWithin) return;
+        // A recycled page can grow after the jump. Keep the bottom anchored
+        // only when it was already in view and the reader did not scroll up.
+        if (Index == Entries.Length - 1 && Pages.SelectedIndex == Index && e.ViewportHeightChange == 0 &&
+            e.VerticalChange >= 0 && e.ExtentHeightChange > e.VerticalChange)
+        {
+            double previousEnd = e.ExtentHeight - e.ExtentHeightChange - e.ViewportHeight;
+            if (Math.Abs(previousEnd - (e.VerticalOffset - e.VerticalChange)) < 1)
+            {
+                scroller.ScrollToBottom();
+                return;
+            }
+        }
         foreach (var image in _visible)
         {
             if (image.DataContext is not Page page || !Pages.IsAncestorOf(image)) continue;

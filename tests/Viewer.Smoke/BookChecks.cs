@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Viewer.App;
 using Viewer.Core;
 
@@ -45,10 +46,25 @@ internal static partial class Program
             await Until(() => book.LoadedImages > 0, "Vertical reading in archive");
             await Capture(w, "0.6.0/continuous");
             Check(book.Vertical && book.MountedImages < 20 && book.LoadedImages < 20, "Windowed decoding keeps only nearby images");
+            int last = book.Entries.Length - 1;
+            bool LastPageVisible()
+            {
+                if (book.Index != last || book.LoadedImages == 0 || book.LoadedImages != book.MountedImages ||
+                    book.Pages.ItemContainerGenerator.ContainerFromIndex(last) is not FrameworkElement item ||
+                    !book.Pages.IsAncestorOf(item)) return false;
+                double y = item.TranslatePoint(new Point(), book.Pages).Y;
+                return y < book.Pages.ActualHeight && y + item.ActualHeight > 0;
+            }
             await w.Execute("Last");
-            await Until(() => book.LoadedImages > 0 && book.Index > 100, "Seek to final photos in long list");
+            await Until(LastPageVisible, "Final picture is visible after page heights settle");
+            await w.Execute("PageBack");
+            await Until(() => book.Index < last, "Manual scrolling leaves the end of the list");
+            await w.Execute("Last");
+            await Until(LastPageVisible, "Return to the final picture");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Check(LastPageVisible(), "Last page stays in view after layout");
             await w.Execute("Single");
-            Check(book.Photo.Source != null && book.Index > 100, "Long list returns to single image");
+            Check(book.Photo.Source != null && book.Index == last, "Long list returns to the exact final image");
             await w.Execute("Escape");
             Check(root.GetFileSystemInfos().Length == 1, "No extracted image files on disk");
             var copy = Path.ChangeExtension(file, ".zip");
