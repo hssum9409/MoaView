@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 using Viewer.Core;
 
@@ -11,28 +12,103 @@ internal abstract class CompositeDecoder : PictureDecoder
     private byte[]? _canvas;
     private byte[]? _previous;
     private Region _last;
+    private sealed record Patch(Region Area, byte[] Pixels);
+    private const int HistoryBytes = 8 * 1024 * 1024;
+    private readonly ImageCache<int, Patch> _history = new(HistoryBytes);
 
-    public override Frame Read(int index = 0, int maxEdge = 0)
+    private void CopyRegion(Region area, byte[] pixels, bool save)
+    {
+        int stride = area.Width * 4;
+        for (int y = 0; y < area.Height; y++)
+        {
+            var canvas = _canvas.AsSpan(((area.Y + y) * Info.Width + area.X) * 4, stride);
+            var row = pixels.AsSpan(y * stride, stride);
+            if (save) canvas.CopyTo(row);
+            else row.CopyTo(canvas);
+        }
+    }
+
+    private Patch ReadPatch(int index)
+    {
+        var (area, source) = Decode(index);
+        Validate(area);
+        if (source.PixelWidth != area.Width || source.PixelHeight != area.Height) throw Invalid();
+        byte[] pixels = Raster(source, Info, 0).Pixels;
+        // In little-endian BGRA the high byte is alpha. An opaque patch
+        // replaces its entire rectangle, even with the "over" blend mode.
+        if (area.Over && !MemoryMarshal.Cast<byte, uint>(pixels).ContainsAnyExceptInRange(0xff000000u, uint.MaxValue))
+            area.Over = false;
+        return new(area, pixels);
+    }
+
+    private void Rewind(int index)
+    {
+        // Drawing a frame and disposing it both affect only its rectangle.
+        // Undo through the target, then draw it once to recover its delay
+        // and restore-previous state even when the preceding frame cleared.
+        while (_next > index && index != 0 && _history.Get(_next - 1) is { } patch)
+        {
+            CopyRegion(patch.Area, patch.Pixels, save: false);
+            _next--;
+        }
+        if (_next != index)
+        {
+            Array.Clear(_canvas!);
+            _next = 0;
+        }
+        _last = default;
+        _previous = null;
+    }
+
+    public override Frame Read(int index = 0, int maxEdge = 0) => Compose(index, maxEdge, borrow: false);
+    internal override Frame ReadForTransfer(int index, int maxEdge) => Compose(index, maxEdge, borrow: true);
+
+    private Frame Compose(int index, int maxEdge, bool borrow)
     {
         if ((uint)index >= Info.Count) throw Invalid();
-        if (_canvas == null || index < _next)
+        if (_canvas != null && index == _next - 1)
+            return Raster(_canvas, Info, maxEdge, _last.Delay, borrow);
+
+        int length = PixelLimits.Length(Info.Width, Info.Height);
+        bool seeking = index != _next && index > 0;
+        // Don't hold a second large raster while replaying dependent frames.
+        var target = seeking && length <= HistoryBytes ? ReadPatch(index) : null;
+        if (target is { Area: { Over: false, Disposal: not 2 } } full && full.Pixels.Length == length)
         {
-            _next = 0;
-            _last = default;
+            // No earlier pixel can contribute to this frame or its successor.
+            _canvas = full.Pixels;
+            _last = full.Area;
             _previous = null;
-            _canvas = new byte[PixelLimits.Length(Info.Width, Info.Height)];
+            _next = index + 1;
+            return Raster(_canvas, Info, maxEdge, _last.Delay, borrow);
         }
+
+        _canvas ??= new byte[length];
+        if (index < _next) Rewind(index);
         while (_next <= index)
         {
+            // Leave the current frame intact if the next one is damaged.
+            var (area, pixels) = _next == index && target != null ? target : ReadPatch(_next);
             if (_last.Disposal == 1)
                 for (int y = 0; y < _last.Height; y++)
                     Array.Clear(_canvas, ((_last.Y + y) * Info.Width + _last.X) * 4, _last.Width * 4);
-            else if (_last.Disposal == 2 && _previous != null) _canvas = _previous;
-            var (area, source) = Decode(_next);
-            Validate(area);
-            _previous = area.Disposal == 2 ? (byte[])_canvas.Clone() : null;
-            if (source.PixelWidth != area.Width || source.PixelHeight != area.Height) throw Invalid();
-            byte[] pixels = Raster(source, Info, 0).Pixels;
+            else if (_last.Disposal == 2 && _previous != null) CopyRegion(_last, _previous, save: false);
+            // Save a bounded tail of the seek, never an entire playback.
+            // Charge tiny rectangles at least 8 KiB to cap history at 1,024 entries.
+            int cost = Math.Max(pixels.Length, 8192);
+            bool remember = seeking && _next > 0 && cost <= HistoryBytes / (index - _next + 1);
+            _previous = null;
+            if (remember || area.Disposal == 2)
+            {
+                var before = _history.Get(_next)?.Pixels;
+                if (before == null)
+                {
+                    before = GC.AllocateUninitializedArray<byte>(pixels.Length);
+                    CopyRegion(area, before, save: true);
+                    if (remember) _history.Put(_next, new(area, before), cost);
+                }
+                if (area.Disposal == 2) _previous = before;
+            }
             for (int y = 0; y < area.Height; y++)
             {
                 var src = pixels.AsSpan(y * area.Width * 4, area.Width * 4);
@@ -43,7 +119,7 @@ internal abstract class CompositeDecoder : PictureDecoder
             _last = area;
             _next++;
         }
-        return Raster(_canvas, Info, maxEdge, _last.Delay, false);
+        return Raster(_canvas, Info, maxEdge, _last.Delay, borrow);
     }
 
     protected void Validate(Region r)

@@ -15,6 +15,7 @@ public partial class MainWindow
     private long _frameDue;
     private int _animationVersion;
     private int? _pendingFrame;
+    private Task _manualDecode = Task.CompletedTask;
     private readonly ImageCache<int, Shown> _recentFrames = new(48L * 1024 * 1024);
     private static readonly float[] AnimationRates = [0.25f, 0.5f, 0.75f, 1, 1.25f, 1.5f, 2, 3, 4];
     private static readonly float[] MovieRates = [0.5f, 0.75f, 1, 1.25f, 1.5f, 2];
@@ -354,10 +355,27 @@ public partial class MainWindow
         PauseAnimation();
         int version = _animationVersion;
         _pendingFrame = target;
-        // Fold bursts of key repeats into one decode without losing the requested distance.
-        await Dispatcher.Yield(DispatcherPriority.Background);
-        if (version != _animationVersion || _closing) return;
-        try { await ReadAnimation(target, version); }
+        try
+        {
+            // Start an isolated step immediately. During a burst only the most
+            // recent uncached target should run after the current decode.
+            if (!_manualDecode.IsCompleted && _recentFrames.Get(target) == null)
+            {
+                await _manualDecode;
+                if (version != _animationVersion || _closing) return;
+            }
+            int step = target - _frameIndex;
+            var read = ReadAnimation(target, version);
+            if (!read.IsCompleted) _manualDecode = read;
+            await read;
+            // Only anticipate another single step, never a wrap or an arbitrary seek.
+            // Limit the extra raster to 8 MiB within the existing frame cache.
+            int next = target + step;
+            if (step is -1 or 1 && version == _animationVersion && !_closing && _manualDecode.IsCompleted &&
+                _image?.Info is { AnimatedGif: true } info && next > 0 && next < info.Count &&
+                (long)info.Width * info.Height <= 2 * 1024 * 1024 && _recentFrames.Get(next) == null)
+                _manualDecode = WarmFrame(next, _request, _loading.Token);
+        }
         finally { if (version == _animationVersion) _pendingFrame = null; }
     }
 
@@ -414,6 +432,23 @@ public partial class MainWindow
     {
         if (frame.Bitmap.PixelWidth != frame.Info.Width || frame.Bitmap.PixelHeight != frame.Info.Height) return;
         _recentFrames.Put(index, frame, Math.Max(512L * 1024, (long)frame.Info.Width * frame.Info.Height * 4));
+    }
+
+    // Warm one adjacent GIF frame on the same serialized worker. A seek,
+    // navigation or close must never let this speculative result set the image.
+    private async Task WarmFrame(int index, long sequence, CancellationToken token)
+    {
+        try
+        {
+            var frame = await ReadFrame(_reader, _stamp, index, 0, token);
+            if (_selection.IsCurrent(sequence) && !token.IsCancellationRequested) RememberFrame(index, frame);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidDataException or
+            TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or
+            NotSupportedException or System.Runtime.InteropServices.COMException)
+        {
+            // A speculative read must not change playback or display an error.
+        }
     }
 
     private async Task ReadAnimation(int index, int version)

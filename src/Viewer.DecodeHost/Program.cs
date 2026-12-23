@@ -56,7 +56,7 @@ internal static class Program
                     var direct = req.Index == 0 && req.MaxEdge == 0 && active.Info is { Count: 1, Hdr: false }
                         ? active as IOriginalRaster : null;
                     active.IncludeHdr = req.IncludeHdr;
-                    Frame? frame = direct == null ? active.Read(req.Index, req.MaxEdge) : null;
+                    Frame? frame = direct == null ? active.ReadForTransfer(req.Index, req.MaxEdge) : null;
                     var info = frame?.Info ?? active.Info;
                     int width = frame?.Width ?? info.Width, height = frame?.Height ?? info.Height;
                     int length = PixelLimits.Length(width, height);

@@ -64,6 +64,19 @@ internal static partial class Program
         Check(w.RateButton.Content.ToString() == "3×", "Faster hotkey");
         long fast = await advance();
         Check(slow >= 690 && fast < slow / 2, $"Measured GIF speeds {slow} vs {fast} ms");
+        // Switch files as soon as a backwards step can start warming frame 2.
+        await w.OpenAsync(Path.Combine(Samples, "loop.gif"));
+        await w.Execute("StepBack");
+        await w.Execute("StepBack");
+        string webp = Path.Combine(Samples, "loop.webp");
+        await w.OpenAsync(webp);
+        await w.Execute("StepBack");
+        await w.Execute("StepBack");
+        await w.Execute("StepBack");
+        var switched = await reader.ReadAsync(Viewer.Core.FileStamp.Inspect(webp), 2, 0);
+        ((BitmapSource)w.Picture.Source).CopyPixels(data, switched.Width * 4, 0);
+        Check(w.PositionText.Text == "3 / 5" && data.SequenceEqual(switched.Pixels),
+            "An in-flight GIF warmup cannot replace the new file's frame");
         foreach (string name in new[] { "loop.avif", "loop.webp", "blend.apng" })
         {
             await w.OpenAsync(Path.Combine(Samples, name));
@@ -73,7 +86,7 @@ internal static partial class Program
             Check(!ReferenceEquals(firstFrame, w.Picture.Source), "Frame cache reset for " + name);
         }
         await w.OpenAsync(Path.Combine(Samples, "silent.mp4"));
-        await Until(() => w.Playback.Player?.VoutCount > 0, "Video after animation");
+        await Until(() => w.Playback.Session?.VoutCount > 0, "Video after animation");
         Check(button.IsVisible && !w.SlowerButton.IsVisible && !w.FasterButton.IsVisible &&
               w.SeekBar.Minimum == 0 && w.SeekBar.Maximum == 1000 &&
               w.RateButton.Content.ToString() == "1×", "Video has bidirectional frame controls and a time slider");
@@ -173,7 +186,7 @@ internal static partial class Program
                 await w.Execute("Slide");
                 await w.OpenAsync(video);
                 await w.Execute("Slide");
-                await Until(() => w.Playback.Player?.VoutCount > 0, "Video playing during slides");
+                await Until(() => w.Playback.Session?.VoutCount > 0, "Video playing during slides");
                 SetCheckBox(only, true);
                 await Until(() => w.FileTitle.Text == "a.jpg" && w.Picture.Source != null,
                     "Apply photo-only preference while in video", 1500);

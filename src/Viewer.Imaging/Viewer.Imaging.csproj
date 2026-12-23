@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Viewer.Core/Viewer.Core.csproj" />
+    <InternalsVisibleTo Include="MoaView.DecodeHost" />
     <Content Include="../../.tools/native/LibRaw.dll;../../.tools/native/MoaRaw.dll;../../.tools/native/MoaAvif.dll;../../.tools/native/MoaWebp.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../.tools/native/MoaColor.dll" Link="MoaColor.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Condition="'$(MoaPublicPortable)' != 'true'" Include="../../.tools/native/MoaHeif.dll;../../.tools/imaging/bin/heif.dll;../../.tools/imaging/bin/libde265.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

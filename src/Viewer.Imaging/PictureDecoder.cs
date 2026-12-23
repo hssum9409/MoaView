@@ -10,6 +10,11 @@ public abstract class PictureDecoder : IDisposable
     public bool IncludeHdr { get; set; }
     public abstract PictureInfo Info { get; }
     public abstract Frame Read(int index = 0, int maxEdge = 0);
+
+    // Only the single-request decode host may borrow pixels. It copies them
+    // into the mapping before the next read. Public Read always owns its result.
+    internal virtual Frame ReadForTransfer(int index, int maxEdge) => Read(index, maxEdge);
+
     public virtual void Dispose() { }
 
     public static PictureDecoder Open(string path)
