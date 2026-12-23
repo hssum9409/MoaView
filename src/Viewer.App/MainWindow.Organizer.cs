@@ -82,15 +82,14 @@ public partial class MainWindow
         {
             if (_path == null || _index < 0) { Notify("먼저 파일을 열어 주세요."); return; }
             if (IsWebPhoto(_path)) { Notify("웹 사진은 사본으로 저장한 뒤 표시를 남길 수 있습니다."); return; }
-            if (!OrganizePanel.IsVisible) _marks = LibraryData.Marks();
-            var previous = _marks.GetValueOrDefault(_path);
-            var next = command switch
+            bool refilter = _filter?.UsesMarks == true;
+            if (refilter && !OrganizePanel.IsVisible) _marks = LibraryData.Marks();
+            var next = LibraryData.ChangeMark(_path, previous => command switch
             {
                 "Favorite" => previous with { Favorite = !previous.Favorite },
                 "Hold" => previous with { Hold = !previous.Hold },
                 _ => previous with { Stars = Math.Clamp(command[^1] - '0', 0, 5) }
-            };
-            LibraryData.Mark(_path, next);
+            });
             if (next == default) _marks.Remove(_path); else _marks[_path] = next;
             UpdateMark();
             Notify(command switch
@@ -99,7 +98,7 @@ public partial class MainWindow
                 "Hold" => next.Hold ? "보류로 표시했습니다." : "보류를 해제했습니다.",
                 _ => next.Stars == 0 ? "별점을 지웠습니다." : $"별점  {new string('★', next.Stars)}"
             });
-            if (_filter == null) return;
+            if (!refilter) return;
         }
         int prior = _index;
         SetFiles(_unfiltered, _path);

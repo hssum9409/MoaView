@@ -4,7 +4,8 @@ public readonly record struct FileMark(int Stars = 0, bool Favorite = false, boo
 
 public sealed record LibraryFilter(MediaKind Kind, int MinStars, bool Favorites, bool Held, string Extensions)
 {
-    public bool Active => Kind != MediaKind.Unknown || MinStars > 0 || Favorites || Held || !string.IsNullOrWhiteSpace(Extensions);
+    public bool UsesMarks => MinStars > 0 || Favorites || Held;
+    public bool Active => Kind != MediaKind.Unknown || UsesMarks || !string.IsNullOrWhiteSpace(Extensions);
 
     public FolderCatalog Apply(FolderCatalog catalog, IReadOnlyDictionary<string, FileMark> marks)
     {

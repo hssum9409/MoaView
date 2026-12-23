@@ -53,6 +53,16 @@ internal static partial class Program
             await w.Execute("Organize");
             await Until(() => w.OrganizePanel.IsVisible, "Organizer panel mounted");
             Check(!File.Exists(db), "Ordinary browsing creates no library database");
+            // A second viewer edits the same file while our panel is already open.
+            var external = new LibraryStore(db);
+            external.Mark(files[0], new(3, false, true));
+            await w.Execute("Favorite");
+            Check(external.Marks()[files[0]] == new FileMark(3, true, true), "Shortcut preserves external stars and hold");
+            await w.Execute("HidePanel");
+            external.Mark(files[0], new(0, true));
+            await w.Execute("Favorite");
+            Check(!external.Marks().ContainsKey(files[0]), "Last flag cleared deletes the row while the organizer is hidden");
+            await w.Execute("Organize");
             await w.Execute("Stars4");
             await w.Execute("Favorite");
             await w.Execute("NextFolder");
@@ -83,15 +93,23 @@ internal static partial class Program
             w.FilterFavorite.IsChecked = true;
             await w.Execute("ApplyFilter");
             Check(w.ThumbList.Items.Count == 1 && w.FolderTitle.ToolTip as string == folders[0], "Favorites only");
+            await w.Execute("HidePanel");
+            external.Mark(files[2], new(5, true));
+            await w.Execute("Favorite");
+            Check(w.ThumbList.Items.Cast<string>().SequenceEqual([files[2]]) && w.FolderTitle.ToolTip as string == folders[2],
+                "A hidden favorite filter picks up changes in another viewer");
+            await w.Execute("Favorite");
+            Check(w.ThumbList.Items.Count == 4 && !w.Counter.Text.Contains("필터"), "Removing the last favorite restores the list");
+            await w.Execute("Organize");
             await w.Execute("ClearFilter");
             await w.Execute("KindVideo");
             await w.Execute("ApplyFilter");
-            await Until(() => w.Playback.Player?.VoutCount > 0, "Video filter");
+            await Until(() => w.Playback.Session?.VoutCount > 0, "Video filter");
             Check(w.ThumbList.Items.Count == 1 && w.FileTitle.Text == "video.mp4", "Video only");
             await w.Execute("ClearFilter");
             await w.Execute("Bookmarks");
-            await Until(() => w.Playback.Player?.Time > 350, "Movie time");
-            var p = w.Playback.Player!;
+            await Until(() => w.Playback.Session?.Time > 350, "Movie time");
+            var p = w.Playback.Session!;
             await w.Execute("Play");
             await Until(() => !p.IsPlaying, "Pause for markers");
             w.BookmarkName.Text = "장면 전환";
@@ -133,17 +151,17 @@ internal static partial class Program
                 Check(second.FileTitle.Text == "photo.jpg" && second.FolderTitle.ToolTip as string == folders[1] &&
                     second.ThumbList.Items.Cast<string>().SequenceEqual([files[0], movie, files[1], files[2]]), "Fresh window restores selection and sorting");
                 await second.Execute("Previous");
-                await Until(() => second.Playback.Player?.VoutCount > 0 && second.Playback.Player.Time > 850, "Video for checkpoint");
-                second.Playback.Player!.Time = 2220;
-                await Until(() => second.Playback.Player.Time > 1900, "Persist video offset");
+                await Until(() => second.Playback.Session is { VoutCount: > 0, Time: > 850 }, "Video for checkpoint");
+                second.Playback.Session!.Time = 2220;
+                await Until(() => second.Playback.Session?.Time > 1900, "Persist video offset");
             }
             finally { await CloseWindow(second); }
             Check(w.LibraryData.Lists().Single().Position >= 1900, "Close stores current video position");
             await w.Execute("HidePanel");
             await w.Execute("Collections");
             await w.Execute("ResumeList");
-            await Until(() => w.Playback.Player?.VoutCount > 0, "Resumed movie");
-            await Until(() => w.Playback.Player!.Time >= 1850, "Seek to persisted time", 1350);
+            await Until(() => w.Playback.Session?.VoutCount > 0, "Resumed movie");
+            await Until(() => w.Playback.Session!.Time >= 1850, "Seek to persisted time", 1350);
             Check(w.FileTitle.Text == "video.mp4", "Resume at the stored time");
             await w.Execute("RestartList");
             Check(w.FolderTitle.ToolTip as string == folders[0], "Start from first item");

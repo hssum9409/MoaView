@@ -71,17 +71,39 @@ internal sealed class LibraryStore(string file)
         {
             cmd.CommandText = "SELECT path, stars, favorite, held FROM marks";
             using var r = cmd.ExecuteReader();
-            while (r.Read()) result[r.GetString(0)] = new(Math.Clamp(r.GetInt32(1), 0, 5), r.GetBoolean(2), r.GetBoolean(3));
+            while (r.Read()) result[r.GetString(0)] = ReadMark(r);
             return result;
         });
     }
 
-    internal void Mark(string path, FileMark value)
+    private static FileMark ReadMark(SqliteDataReader row) =>
+        new(Math.Clamp(row.GetInt32(1), 0, 5), row.GetBoolean(2), row.GetBoolean(3));
+
+    internal void Mark(string path, FileMark value) => ChangeMark(path, _ => value);
+
+    // A shortcut edits one file. Read the latest row under the same write lock
+    // so that another viewer's stars or hold flag cannot be overwritten.
+    internal FileMark ChangeMark(string path, Func<FileMark, FileMark> change) => Run(cmd =>
     {
-        if (value == default) Write("DELETE FROM marks WHERE path=$path", ("path", Key(path)));
-        else Write("INSERT OR REPLACE INTO marks(path, stars, favorite, held) VALUES($path, $stars, $fav, $hold)",
-            ("path", Key(path)), ("stars", value.Stars), ("fav", value.Favorite), ("hold", value.Hold));
-    }
+        using var transaction = cmd.Connection!.BeginTransaction();
+        cmd.Transaction = transaction;
+        cmd.Parameters.AddWithValue("$path", Key(path));
+        cmd.CommandText = "SELECT path, stars, favorite, held FROM marks WHERE path=$path";
+        FileMark previous;
+        using (var row = cmd.ExecuteReader()) previous = row.Read() ? ReadMark(row) : default;
+        var value = change(previous);
+        if (value == default) cmd.CommandText = "DELETE FROM marks WHERE path=$path";
+        else
+        {
+            cmd.CommandText = "INSERT OR REPLACE INTO marks(path, stars, favorite, held) VALUES($path, $stars, $fav, $hold)";
+            cmd.Parameters.AddWithValue("$stars", value.Stars);
+            cmd.Parameters.AddWithValue("$fav", value.Favorite);
+            cmd.Parameters.AddWithValue("$hold", value.Hold);
+        }
+        cmd.ExecuteNonQuery();
+        transaction.Commit();
+        return value;
+    });
 
     internal List<SavedList> Lists()
     {
