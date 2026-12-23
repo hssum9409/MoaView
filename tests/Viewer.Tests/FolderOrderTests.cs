@@ -84,5 +84,40 @@ public sealed class FolderOrderTests : IDisposable
         Assert.Throws<OperationCanceledException>(() => FolderCatalog.Read(roots, true, MediaSort.Name, new(true)));
     }
 
+    [Fact]
+    public void SharedDigitPrefixesAndDeferredZeroTiesKeepNaturalOrder()
+    {
+        string[] natural = [
+            "여행 0-2.jpg", "여행 00-2.jpg", "여행 00-10.jpg", "여행 001-1.jpg",
+            "여행 1-2.jpg", "여행 1-02.jpg", "여행 01-2.jpg", "여행 1-10.jpg",
+            "여행 1x.jpg", "여행 9-1.jpg", "여행 10-1.jpg", "여행 11-1.jpg", "여행 99-1.jpg",
+            "여행 100-1.jpg", "여행 109-1.jpg", "여행 110-1.jpg", "여행 100000000000000000000000-1.jpg"
+        ];
+        foreach (var name in natural.Reverse()) Photo("album", name, 8, 1);
+        var album = Dir("album");
+        foreach (var sort in Enum.GetValues<MediaSort>())
+        {
+            var ordered = sort == MediaSort.NameDescending ? natural.Reverse() : natural;
+            var catalog = FolderCatalog.Read([album], false, sort, default);
+            Assert.Equal(ordered.Select(name => Path.Combine(album, name)), catalog.Files);
+        }
+        // The final ordinal tie breaker for two roots still uses the whole path.
+        Assert.True(MediaLibrary.Names.Compare(@"C:\z\A", @"C:\a\a") > 0);
+    }
+
+    [Fact]
+    public void EnumeratingSpansRecognizesEveryRegisteredExtensionAndSkipsSidecars()
+    {
+        var expected = (MediaLibrary.AllPictures + ";" + MediaLibrary.Videos).Split(';')
+            .Select((pattern, i) => Photo("all", $"사진 {i}" + pattern[1..].ToUpperInvariant(), 4, 1)).ToArray();
+        Photo("all", "사진.jpg.xmp", 1, 1);
+        Photo("all", "사진", 1, 1);
+        File.SetAttributes(Photo("all", "system.jpg", 1, 1), FileAttributes.System);
+        var catalog = FolderCatalog.Read([Dir("all")], false, MediaSort.Name, default);
+        Assert.Equal(expected, catalog.Files);
+        Dir(Path.Combine("unused", "empty"));
+        Assert.False(FolderCatalog.Read([Dir("unused")], true, MediaSort.Name, default).CanSearchChildren);
+    }
+
     public void Dispose() => root.Delete(true);
 }

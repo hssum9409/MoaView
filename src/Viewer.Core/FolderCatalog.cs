@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace Viewer.Core;
 
 public sealed record FolderSection(string Root, string Directory, int Start, int Count);
@@ -74,6 +76,7 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
         var options = new EnumerationOptions
         {
             IgnoreInaccessible = false,
+            BufferSize = 16 * 1024,
             AttributesToSkip = FileAttributes.Hidden | FileAttributes.System
         };
         foreach (var root in roots)
@@ -83,51 +86,55 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
             {
                 token.ThrowIfCancellationRequested();
                 if (!seen.Add(directory)) continue;
-                var folder = new DirectoryInfo(directory);
                 try
                 {
-                    var items = new List<(string Path, long Key)>();
-                    foreach (var file in folder.EnumerateFiles("*", options))
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (MediaLibrary.Classify(file.Name) == MediaKind.Unknown) continue;
-                        // Enumeration already provides size and write time on Windows.
-                        // Never open a file or read metadata within the comparator.
-                        long key = sort switch
+                    var children = recursive ? new List<string>() : null;
+                    // Read names and sort keys in the same enumeration. Materialize
+                    // full paths only for media and children we will visit.
+                    var entries = new FileSystemEnumerable<(string Path, long Key)>(directory,
+                        (ref FileSystemEntry file) => (file.ToFullPath(), sort switch
                         {
                             MediaSort.Newest or MediaSort.Oldest => file.LastWriteTimeUtc.Ticks,
                             MediaSort.Biggest or MediaSort.Smallest => file.Length,
                             _ => 0
-                        };
-                        items.Add((file.FullName, key));
-                    }
+                        }), options)
+                    {
+                        ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (!entry.IsDirectory) return MediaLibrary.Classify(entry.FileName) != MediaKind.Unknown;
+                            if ((entry.Attributes & FileAttributes.ReparsePoint) == 0)
+                            {
+                                if (children == null) childrenAvailable = true;
+                                else children.Add(entry.ToFullPath());
+                            }
+                            return false;
+                        }
+                    };
+                    var items = entries.ToList();
                     if (items.Count > 0)
                     {
-                        items.Sort((a, b) =>
+                        int nameStart = items[0].Path.LastIndexOf(Path.DirectorySeparatorChar) + 1;
+                        int Compare((string Path, long Key) a, (string Path, long Key) b)
                         {
                             int order = sort is MediaSort.Newest or MediaSort.Biggest ?
                                 b.Key.CompareTo(a.Key) : a.Key.CompareTo(b.Key);
-                            if (order != 0) return order;
-                            return sort == MediaSort.NameDescending ? MediaLibrary.Names.Compare(b.Path, a.Path)
-                                : MediaLibrary.Names.Compare(a.Path, b.Path);
-                        });
+                            return order != 0 ? order : MediaLibrary.CompareNames(a.Path, b.Path, nameStart);
+                        }
+                        // Camera sequences are often already ordered, but the filesystem
+                        // does not guarantee it. Sort as soon as we see an inversion.
+                        for (int i = 1; i < items.Count; i++)
+                        {
+                            if (Compare(items[i - 1], items[i]) <= 0) continue;
+                            items.Sort(Compare);
+                            break;
+                        }
+                        if (sort == MediaSort.NameDescending) items.Reverse();
                         token.ThrowIfCancellationRequested();
                         sections.Add(new(root, directory, files.Count, items.Count));
                         files.AddRange(items.Select(i => i.Path));
                     }
-                    if (!recursive)
-                    {
-                        if (files.Count == 0 && !childrenAvailable)
-                            childrenAvailable = folder.EnumerateDirectories("*", options)
-                                .Any(d => !d.Attributes.HasFlag(FileAttributes.ReparsePoint));
-                        continue;
-                    }
-                    var children = new List<string>();
-                    foreach (var child in folder.EnumerateDirectories("*", options))
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (!child.Attributes.HasFlag(FileAttributes.ReparsePoint)) children.Add(child.FullName);
-                    }
+                    if (children == null) continue;
                     children.Sort(MediaLibrary.Names);
                     for (int i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
                 }

@@ -18,11 +18,13 @@ public static class MediaLibrary
     private static HashSet<string> Extensions(string filter) =>
         new(filter.Split(';').Select(x => x[1..]), StringComparer.OrdinalIgnoreCase);
 
-    public static MediaKind Classify(string file)
+    public static MediaKind Classify(string file) => Classify(file.AsSpan());
+
+    internal static MediaKind Classify(ReadOnlySpan<char> file)
     {
         var ext = Path.GetExtension(file);
-        return ImageFormats.Contains(ext) ? MediaKind.Picture :
-            VideoFormats.Contains(ext) ? MediaKind.Video : MediaKind.Unknown;
+        return ImageFormats.GetAlternateLookup<ReadOnlySpan<char>>().Contains(ext) ? MediaKind.Picture :
+            VideoFormats.GetAlternateLookup<ReadOnlySpan<char>>().Contains(ext) ? MediaKind.Video : MediaKind.Unknown;
     }
 
     public static string[] Sort(IEnumerable<string> paths)
@@ -50,11 +52,31 @@ public static class MediaLibrary
     }
 
     // Compare significant digit runs by length, so arbitrarily long numbers stay sortable.
-    private static int CompareNames(string left, string right)
+    private static int CompareNames(string left, string right) =>
+        CompareNames(left, right, -1);
+
+    internal static int CompareNames(string left, string right, int nameStart)
     {
-        var a = Path.GetFileName(left.AsSpan());
-        var b = Path.GetFileName(right.AsSpan());
-        int i = 0, j = 0, tie = 0;
+        var a = nameStart < 0 ? Path.GetFileName(left.AsSpan()) : left.AsSpan(nameStart);
+        var b = nameStart < 0 ? Path.GetFileName(right.AsSpan()) : right.AsSpan(nameStart);
+        int i = a.CommonPrefixLength(b);
+        // Once the two numbers have the same number of leading zeros, the
+        // longer run wins. For equal lengths we already know the first mismatch.
+        if (i < a.Length && i < b.Length && char.IsAsciiDigit(a[i]) && char.IsAsciiDigit(b[i]) &&
+            ((a[i] != '0' && b[i] != '0') || (i > 0 && a[i - 1] is >= '1' and <= '9')))
+        {
+            int k = i + 1;
+            while (k < a.Length && k < b.Length && char.IsAsciiDigit(a[k]) && char.IsAsciiDigit(b[k])) k++;
+            if (k < a.Length && char.IsAsciiDigit(a[k])) return 1;
+            if (k < b.Length && char.IsAsciiDigit(b[k])) return -1;
+            return a[i] - b[i];
+        }
+
+        // A shared prefix can also end inside a zero-padded number. Compare
+        // the complete run to defer zero-count ties until the rest is equal.
+        if ((i < a.Length && char.IsAsciiDigit(a[i])) || (i < b.Length && char.IsAsciiDigit(b[i])))
+            while (i > 0 && char.IsAsciiDigit(a[i - 1])) i--;
+        int j = i, tie = 0;
         while (i < a.Length && j < b.Length)
         {
             if (char.IsAsciiDigit(a[i]) && char.IsAsciiDigit(b[j]))
