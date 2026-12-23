@@ -130,6 +130,8 @@ internal static partial class Program
                 else if (args is ["--surface"]) await VerifySurface(window);
                 else if (args is ["--color"]) await VerifyColor(window);
                 else if (args is ["--displays"]) await VerifyDisplays(window);
+                else if (args is ["--performance", var inputs, var task, var runs])
+                    await MeasurePerformance(window, inputs, task, int.Parse(runs));
                 else if (args is ["--bench", var count]) await Bench(window, int.Parse(count));
                 else if (args is ["--soak", var duration]) await Soak(window, int.Parse(duration));
                 else if (args is ["--soak-gif", var seconds]) await Soak(window, int.Parse(seconds), gif: true);
