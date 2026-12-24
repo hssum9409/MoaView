@@ -22,9 +22,11 @@ public partial class MainWindow
     private long? _loopA, _loopB;
     private bool _repeatCurrent;
     private string? _subtitleUri;
-    private bool _animationPlaying, _syncPlayback, _retryingVideo, _videoStarted, _isMuted;
+    private bool _animationPlaying, _syncPlayback, _retryingVideo, _outputStarted, _isMuted;
+    private bool _trackMuted;
+    private int PlaybackVolume => IsAudio ? _settings.TrackVolume : _settings.Volume;
     private float _rate = 1;
-    private string? _resolution, _videoFormat;
+    private string? _resolution, _mediaFormat;
     private static readonly Geometry PlayGlyph = Geometry.Parse("M4 1L19 10L4 19Z");
     private static readonly Geometry PauseGlyph = Geometry.Parse("M4 2H8V18H4Z M13 2H17V18H13Z");
     internal static readonly Geometry SoundOn = Geometry.Parse("M1 7H5L11 2V18L5 13H1Z M15 6Q19 10 15 14 M18 3Q25 10 18 17");
@@ -38,27 +40,26 @@ public partial class MainWindow
         VolumeSlider.Value = _settings.Volume;
     }
 
-    private async Task StartVideo(string path, long sequence, bool retry = false, bool forcePlay = false, long startAt = 0)
+    private async Task StartPlayback(string path, long sequence, bool retry = false, bool forcePlay = false, long startAt = 0)
     {
-        _video = true;
-        _videoStarted = false;
+        _outputStarted = false;
         _resolution = null;
         _retryingVideo = retry;
         if (!retry && !forcePlay)
         {
-            _isMuted = _settings.StartMuted;
-            SetRepeat(_settings.RepeatVideos);
+            _isMuted = IsAudio ? _trackMuted || PlaybackVolume == 0 : _settings.StartMuted;
+            SetRepeat(!IsAudio && _settings.RepeatVideos);
             ScheduleSlide();
         }
         AudioTools.Visibility = Transport.Visibility = Visibility.Visible;
-        MovieArea.Visibility = Visibility.Visible;
+        MovieArea.Visibility = ShowIf(!IsAudio);
         UpdateChrome();
         _syncPlayback = true;
-        VolumeSlider.Value = _settings.Volume;
+        VolumeSlider.Value = PlaybackVolume;
         ConfigureTransport(0);
         SeekBar.Value = 0;
         PositionText.Text = "0:00 / 0:00";
-        ImageStats.Text = "동영상 여는 중";
+        ImageStats.Text = IsAudio ? _mediaFormat : "동영상 여는 중";
         SpeakerIcon.Data = _isMuted ? SoundOff : SoundOn;
         PlayIcon.Data = PlayGlyph;
         _syncPlayback = false;
@@ -66,10 +67,10 @@ public partial class MainWindow
         {
             bool play = _settings.AutoPlay || _slides || forcePlay;
             if (Workspace != null) _resumeMovie = play;
-            return (play && Workspace == null, _isMuted || Workspace != null, _settings.Volume);
+            return (play && Workspace == null, _isMuted || Workspace != null, PlaybackVolume);
         },
-            !retry && _settings.Hardware, _rate, _subtitleUri, startAt);
-        if (!_selection.IsCurrent(sequence) || !_video) return;
+            !retry && _settings.Hardware, _rate, _subtitleUri, startAt, audioOnly: IsAudio);
+        if (!_selection.IsCurrent(sequence) || !HasPlayback) return;
         _clock.Restart();
         _playTimer.Start();
         UpdateInfo();
@@ -77,7 +78,7 @@ public partial class MainWindow
 
     private async void VideoFailed()
     {
-        if (!_video || _path == null || _closing) return;
+        if (!HasPlayback || _path == null || _closing) return;
         if (!_retryingVideo && _videoPlayer.HardwareRequested)
         {
             _playTimer.Stop();
@@ -86,21 +87,21 @@ public partial class MainWindow
             try
             {
                 await _videoPlayer.StopAsync();
-                if (_selection.IsCurrent(seq)) await StartVideo(_path, seq, true);
+                if (_selection.IsCurrent(seq)) await StartPlayback(_path, seq, true);
             }
             catch (Exception) { if (_selection.IsCurrent(seq)) ShowError("동영상 엔진을 초기화할 수 없습니다."); }
         }
         else ShowError(PlaybackComponents.Windows
             ? "Windows에서 재생할 수 없습니다. F2 설정에서 확장 미디어 구성 요소를 설치해 보세요."
-            : "재생할 수 없는 동영상입니다. 파일 형식과 코덱을 확인해 주세요.");
+            : "재생할 수 없는 파일입니다. 형식과 코덱을 확인해 주세요.");
     }
 
     private async void VideoFinished()
     {
-        if (!_video || _closing || Workspace != null) return;
+        if (!HasPlayback || _closing || Workspace != null) return;
         // A truncated container can signal EOF without a playback error or a
         // single decoded frame. Treat this as startup failure, not success.
-        if (!_videoStarted && !_videoPlayer.HasVideoOutput && _videoPlayer.Session?.VoutCount is not > 0)
+        if (!_outputStarted && !_videoPlayer.HasAudioOutput && !_videoPlayer.HasVideoOutput && _videoPlayer.Session?.VoutCount is not > 0)
         {
             VideoFailed();
             return;
@@ -109,6 +110,7 @@ public partial class MainWindow
         _playTimer.Stop();
         if (_slides) await AdvanceSlide();
         else if (_repeatCurrent) await PlaybackCommand("Play");
+        else if (IsAudio && CanMove(1)) await Navigate(1);
     }
 
     internal static string TimeLabel(long milliseconds)
@@ -119,21 +121,26 @@ public partial class MainWindow
 
     private void UpdatePlayback()
     {
-        if (!_video || _videoPlayer.Session is not { } player) return;
-        if (!_videoStarted)
+        if (!HasPlayback || _videoPlayer.Session is not { } player) return;
+        if (!_outputStarted)
         {
-            if (player.VoutCount > 0)
+            if (IsAudio && _videoPlayer.HasAudioOutput)
+            {
+                _outputStarted = true;
+                UpdateInfo();
+            }
+            else if (!IsAudio && player.VoutCount > 0)
             {
                 var (w, h) = player.Size();
                 if (w > 0 && h > 0)
                 {
-                    _videoStarted = true;
+                    _outputStarted = true;
                     _resolution = $"{w} × {h}";
-                    ImageStats.Text = $"{_resolution}   ·   {_videoFormat}";
+                    ImageStats.Text = $"{_resolution}   ·   {_mediaFormat}";
                     UpdateInfo();
                 }
             }
-            if (!_videoStarted && _clock.Elapsed.TotalSeconds > 9 && !player.Paused) { VideoFailed(); return; }
+            if (!_outputStarted && _clock.Elapsed.TotalSeconds > 9 && !player.Paused) { VideoFailed(); return; }
         }
         long length = Math.Max(0, player.Length), pos = _videoPlayer.DisplayTime;
         if (_loopA.HasValue && _loopB.HasValue && pos >= _loopB.Value && player.IsPlaying) _videoPlayer.Seek(_loopA.Value);
@@ -148,7 +155,7 @@ public partial class MainWindow
     private async void SeekChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_ready || _syncPlayback || _closing) return;
-        if (_video && _videoPlayer.Session is { } p && p.Length > 0)
+        if (HasPlayback && _videoPlayer.Session is { } p && p.Length > 0)
             _videoPlayer.Seek((long)(e.NewValue / 1000 * p.Length));
         else if (_image?.Info is { Animated: true } info)
             await SeekFrame(Math.Clamp((int)Math.Round(e.NewValue) - 1, 0, info.Count - 1));
@@ -157,11 +164,13 @@ public partial class MainWindow
     private void VolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_ready || _syncPlayback || _closing) return;
-        _settings.Volume = (int)Math.Round(e.NewValue);
+        int volume = (int)Math.Round(e.NewValue);
+        if (IsAudio) _settings.TrackVolume = volume;
+        else _settings.Volume = volume;
         if (_videoPlayer.Session is { } p)
         {
-            p.Volume = _settings.Volume;
-            if (_settings.Volume > 0 && _isMuted) SetMuted(false);
+            p.Volume = volume;
+            if (volume > 0 && _isMuted) SetMuted(false);
         }
         QueueSave();
     }
@@ -169,14 +178,15 @@ public partial class MainWindow
     private void SetMuted(bool state)
     {
         _isMuted = state;
-        if (!state && VolumeSlider.Value == 0) VolumeSlider.Value = ViewerSettings.DefaultVolume;
-        _videoPlayer.SetSound(state, _settings.Volume);
+        if (IsAudio) _trackMuted = state;
+        if (!state && VolumeSlider.Value == 0) VolumeSlider.Value = IsAudio ? 30 : ViewerSettings.DefaultVolume;
+        _videoPlayer.SetSound(state, PlaybackVolume);
         SpeakerIcon.Data = state ? SoundOff : SoundOn;
     }
 
     private void UpdateRepeatButton()
     {
-        bool enabled = _repeatCurrent && !(_video && _slides);
+        bool enabled = _repeatCurrent && !(HasPlayback && _slides);
         RepeatButton.Foreground = BrushOf(enabled ? "Accent" : "Light");
         System.Windows.Automation.AutomationProperties.SetItemStatus(RepeatButton, enabled ? "반복 켜짐" : "반복 꺼짐");
     }
@@ -185,7 +195,7 @@ public partial class MainWindow
     {
         _repeatCurrent = enabled;
         UpdateRepeatButton();
-        if (!enabled || !_video) return;
+        if (!enabled || !HasPlayback) return;
         _loopA = _loopB = null;
         LoopButton.Content = "A-B";
     }
@@ -195,13 +205,13 @@ public partial class MainWindow
         var p = _videoPlayer.Session;
         switch (command)
         {
-            case "Play" when _video && p != null:
+            case "Play" when HasPlayback && p != null:
                 if (_videoPlayer.HasEnded && _path != null)
                 {
                     var seq = _request;
                     long atFrame = _videoPlayer.DisplayedFrame == null ? 0 : _videoPlayer.DisplayTime;
                     await _videoPlayer.StopAsync();
-                    if (_selection.IsCurrent(seq)) await StartVideo(_path, seq, forcePlay: true, startAt: atFrame);
+                    if (_selection.IsCurrent(seq)) await StartPlayback(_path, seq, forcePlay: true, startAt: atFrame);
                 }
                 else if (p.IsPlaying) p.SetPause(true);
                 else _videoPlayer.Resume();
@@ -219,7 +229,7 @@ public partial class MainWindow
             case "Back5" or "Forward5" when p != null:
                 _videoPlayer.Seek(_videoPlayer.DisplayTime + (command == "Back5" ? -5000 : 5000));
                 break;
-            case "StepBack" or "Step" when p != null:
+            case "StepBack" or "Step" when p != null && !IsAudio:
                 if (_slides) SetSlideshow(false);
                 await _videoPlayer.StepAsync(command == "Step" ? 1 : -1);
                 UpdatePlayback();
@@ -230,7 +240,7 @@ public partial class MainWindow
                 await SeekFrame((target + anim.Count) % anim.Count);
                 break;
             case "Rate" or "Slower" or "Faster":
-                var rates = _video ? MovieRates : AnimationRates;
+                var rates = HasPlayback ? MovieRates : AnimationRates;
                 int selected = Array.IndexOf(rates, _rate);
                 int at = command == "Rate" ? (selected + 1) % rates.Length :
                     Math.Clamp(selected + (command == "Faster" ? 1 : -1), 0, rates.Length - 1);
@@ -244,7 +254,8 @@ public partial class MainWindow
                 bool repeat = _slides || !_repeatCurrent;
                 if (_slides) SetSlideshow(false);
                 SetRepeat(repeat);
-                Notify(_repeatCurrent ? "현재 영상 반복 켜짐" : "현재 영상 반복 꺼짐");
+                Notify(IsAudio ? (_repeatCurrent ? "한 곡 반복 켜짐" : "한 곡 반복 꺼짐") :
+                    (_repeatCurrent ? "현재 영상 반복 켜짐" : "현재 영상 반복 꺼짐"));
                 if (_repeatCurrent && _videoPlayer.HasEnded) await PlaybackCommand("Play");
                 break;
             case "Repeat" when _image?.Info.AnimatedGif == true:
@@ -261,7 +272,7 @@ public partial class MainWindow
                 else { _loopA = _loopB = null; LoopButton.Content = "A-B"; }
                 UpdateRangeButton();
                 break;
-            case "Subtitles" when p != null:
+            case "Subtitles" when p != null && !IsAudio:
                 if (p.Native == null) { Notify("외부 자막은 F2에서 확장 미디어 구성 요소를 설치한 후 사용할 수 있습니다."); break; }
                 var dialog = new OpenFileDialog { Filter = "자막|*.srt;*.ass;*.ssa;*.vtt", Title = "자막 파일 열기" };
                 if (dialog.ShowDialog(this) == true && p == _videoPlayer.Session && MediaLibrary.LocalPath(dialog.FileName) is { } subtitle)
@@ -272,7 +283,7 @@ public partial class MainWindow
                     Notify(added ? "자막을 추가했습니다." : "자막을 열지 못했습니다.");
                 }
                 break;
-            case "Snapshot" when p != null:
+            case "Snapshot" when p != null && !IsAudio:
                 var save = new SaveFileDialog { Filter = "PNG 이미지|*.png", FileName = $"MoaView-{DateTime.Now:yyyyMMdd-HHmmss}.png", Title = "현재 화면 저장" };
                 if (save.ShowDialog(this) == true && p == _videoPlayer.Session)
                 {
@@ -305,10 +316,13 @@ public partial class MainWindow
     private void ConfigureTransport(int frames)
     {
         bool animation = frames > 1;
+        StepBackButton.Visibility = StepForwardButton.Visibility = ShowIf(!IsAudio);
+        SubtitlesButton.Visibility = SnapshotButton.Visibility = ShowIf(!IsAudio);
+        SeekBackButton.Visibility = SeekForwardButton.Visibility = ShowIf(IsAudio);
         RepeatButton.Visibility = ShowIf(!animation || _image?.Info.AnimatedGif == true);
         SlowerButton.Visibility = FasterButton.Visibility = ShowIf(animation);
         SeekBar.IsSnapToTickEnabled = animation;
-        SeekBar.IsMoveToPointEnabled = animation;
+        SeekBar.IsMoveToPointEnabled = animation || IsAudio;
         SeekBar.Minimum = animation ? 1 : 0;
         SeekBar.Maximum = animation ? frames : 1000;
         SeekBar.SmallChange = animation ? 1 : 5;
@@ -332,7 +346,7 @@ public partial class MainWindow
 
     private void SetRate(float rate)
     {
-        if (!_video && _image?.Info.Animated != true || !(_video ? MovieRates : AnimationRates).Contains(rate)) return;
+        if (!HasPlayback && _image?.Info.Animated != true || !(HasPlayback ? MovieRates : AnimationRates).Contains(rate)) return;
         if (_videoPlayer.Session is { } player && player.SetRate(rate) != 0)
         {
             Notify("속도를 바꿀 수 없는 파일입니다.");
@@ -495,7 +509,7 @@ public partial class MainWindow
     private void ScheduleSlide()
     {
         _slideTimer.Stop();
-        if (!_slides || _closing || (_video && _settings.WaitForVideoEnd)) return;
+        if (!_slides || _closing || (HasPlayback && _settings.WaitForVideoEnd)) return;
         _slideTimer.Interval = TimeSpan.FromSeconds(_settings.Interval);
         _scheduledUntil = Environment.TickCount64 + _settings.Interval * 1000L;
         _slideTimer.Start();
@@ -504,7 +518,7 @@ public partial class MainWindow
     {
         if (!_slides) return;
         int target = NextTarget(1);
-        if (target < 0 && _video && _settings.PicturesOnly && _pictures.Length > 0)
+        if (target < 0 && HasPlayback && _settings.PicturesOnly && _pictures.Length > 0)
             target = _pictures[0];
         if (target < 0 || target == _index) { SetSlideshow(false); return; }
         await GoTo(target);

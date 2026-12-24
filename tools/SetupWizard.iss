@@ -308,10 +308,11 @@ begin
       '기존 데이터는 설치하거나 제거할 때 덮어쓰지 않습니다.');
   end;
   Box := Area(Basics.Surface, 0, 279, W, 73, TileColor);
-  AutoUpdates := Choice(Box, ScaleX(20), 9, Inside, '하루 한 번 새 버전 자동 확인',
-    FileExists(ExpandConstant('{localappdata}\MoaView\automatic-update-check')));
+  AutoUpdates := Choice(Box, ScaleX(20), 9, Inside, '모아뷰를 시작할 때 새 버전 확인',
+    FileExists(ExpandConstant('{localappdata}\MoaView\automatic-update-check')) or
+    (not WizardSilent and CanImport and not FileExists(AddBackslash(WizardDirValue) + 'MoaView.install')));
   Note(Box, ScaleX(42), 41, Inside - ScaleX(22), 25, 9, SecondaryColor, False,
-    '앱을 열 때 GitHub에서 확인합니다. 업데이트는 승인한 후에만 설치합니다.');
+    'GitHub에서 정식 버전을 확인합니다. 종료 시 자동 설치는 설정(F2)에서 켤 수 있습니다.');
   Note(Basics.Surface, 0, 365, ScaleX(86), 24, 9, SecondaryColor, True, '설치 위치');
   if CompareText(WizardDirValue, ExpandConstant('{localappdata}\Programs\MoaView')) = 0 then
     Note(Basics.Surface, ScaleX(86), 365, W - ScaleX(86), 24, 9, SecondaryColor, False, '%LOCALAPPDATA%\Programs\MoaView')
@@ -502,11 +503,17 @@ begin
   WizardForm.RunList.SetBounds(ScaleX(40), ScaleY(346), Inside, ScaleY(90));
 end;
 
+#include "UpdateWizard.iss"
+
 procedure InitializeWizard;
 var Top: TPanel; W, Left: Integer;
 begin
   WizardForm.StyleElements := WizardForm.StyleElements - [seClient];
   WizardForm.Color := SurfaceColor;
+  if SelectUpdateFlow then begin
+    BuildUpdateWindow;
+    Exit;
+  end;
   WizardForm.InnerPage.StyleElements := [];
   WizardForm.InnerPage.Color := SurfaceColor;
   WizardForm.InstallingPage.StyleElements := [];
@@ -541,8 +548,10 @@ begin
   BuildProgress;
   BuildFinish;
   if WizardSilent then begin
-    StartMenu.Checked := False;
-    Desktop.Checked := False;
+    if ExpandConstant('{param:MOAUPDATE|}') = '' then begin
+      StartMenu.Checked := False;
+      Desktop.Checked := False;
+    end;
     if ExpandConstant('{param:UPDATES|}') = '1' then AutoUpdates.Checked := True
     else if ExpandConstant('{param:UPDATES|}') = '0' then AutoUpdates.Checked := False;
     if ExpandConstant('{param:MEDIA|0}') = '1' then UseExtensions.Checked := True;
@@ -557,6 +566,7 @@ begin
     if WizardForm.NextButton.Visible and WizardForm.NextButton.Enabled and not WizardForm.CancelButton.Visible then
       Log('MoaView Finish invoked, Cancel hidden');
   end;
+  if InPlaceUpdate then Exit;
   if (CurPageID = Basics.ID) and ImportSelected then begin
     Selected := SelectedSource;
     Result := HasData(Selected, False);
@@ -566,6 +576,10 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if InPlaceUpdate then begin
+    ShowUpdatePage(CurPageID);
+    Exit;
+  end;
   LicenseButton.Visible := (CurPageID = Basics.ID) or (CurPageID = Associations.ID) or (CurPageID = Media.ID);
   if CurPageID = Basics.ID then SetStep(0)
   else if CurPageID = Associations.ID then begin
@@ -603,17 +617,17 @@ end;
 
 function SelectedStartMenu: Boolean;
 begin
-  Result := StartMenu.Checked;
+  Result := not InPlaceUpdate and StartMenu.Checked;
 end;
 
 function SelectedDesktop: Boolean;
 begin
-  Result := Desktop.Checked;
+  Result := not InPlaceUpdate and Desktop.Checked;
 end;
 
 function OpenDefaults: Boolean;
 begin
-  Result := Defaults.Checked;
+  Result := not InPlaceUpdate and Defaults.Checked;
 end;
 
 function Flag(Box: TNewCheckBox): String;
@@ -623,6 +637,11 @@ end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
 begin
+  if InPlaceUpdate then begin
+    SetPreviousData(PreviousDataKey, 'StartMenu', GetPreviousData('StartMenu', '1'));
+    SetPreviousData(PreviousDataKey, 'Desktop', GetPreviousData('Desktop', '0'));
+    Exit;
+  end;
   SetPreviousData(PreviousDataKey, 'StartMenu', Flag(StartMenu));
   SetPreviousData(PreviousDataKey, 'Desktop', Flag(Desktop));
 end;

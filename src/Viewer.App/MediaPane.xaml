@@ -20,10 +20,11 @@
                     <Image x:Name="Photo" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Canvas>
                 <Grid x:Name="Movie" Background="Black" Visibility="Collapsed"/>
+                <ContentPresenter x:Name="TrackHost" IsHitTestVisible="False"/>
                 <StackPanel x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8">
                     <TextBlock x:Name="EmptyLabel" FontSize="22" FontWeight="SemiBold" Foreground="#626976" TextAlignment="Center" Height="38"/>
                     <Button x:Name="EmptyPick" Visibility="Collapsed" Tag="Folder" Background="#233832" Foreground="{StaticResource Accent}" Padding="16,0" Height="38" HorizontalAlignment="Center" Content="폴더 선택"/>
-                    <TextBlock Text="사진, 영상 또는 폴더를 놓으세요" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" Style="{StaticResource Quiet}"/>
+                    <TextBlock Text="사진, 영상, 음악 또는 폴더를 놓으세요" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" Style="{StaticResource Quiet}"/>
                 </StackPanel>
                 <TextBlock x:Name="Message" Visibility="Collapsed" Margin="16" Style="{StaticResource Quiet}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
             </Grid>
@@ -31,11 +32,11 @@
                     ButtonBase.Click="OnAction" PreviewMouseDown="ActivatePane">
                 <StackPanel>
                     <DockPanel x:Name="VideoStrip" Visibility="Collapsed">
-                        <Button Tag="Repeat" x:Name="Repeat" ToolTip="이 칸의 영상·GIF 반복 (L)" AutomationProperties.Name="현재 영상·GIF 반복" DockPanel.Dock="Right" Height="26" Padding="4,0">
+                        <Button Tag="Repeat" x:Name="Repeat" ToolTip="이 칸에서 현재 파일 반복 (L)" AutomationProperties.Name="현재 파일 반복" DockPanel.Dock="Right" Height="26" Padding="4,0">
                             <Path Width="15" Height="14" Data="M17 1L21 5L17 9 M21 5H6Q1 5 1 10 M5 19L1 15L5 11 M1 15H16Q21 15 21 10"/>
                         </Button>
                         <Slider x:Name="Seek" Height="26" Margin="10,0,0,0" Minimum="0" Maximum="1000" ValueChanged="SeekChanged"
-                                ToolTip="재생 위치 (Shift+←/→)" AutomationProperties.Name="이 영상 재생 위치"/>
+                                ToolTip="재생 위치 (Shift+←/→)" AutomationProperties.Name="재생 위치"/>
                     </DockPanel>
                     <DockPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
@@ -43,8 +44,8 @@
                                 <Button Tag="Next" ToolTip="다음 파일 (→)" MinWidth="26" Padding="4,0"><Path Width="12" Height="14" Data="M4 1L13 10L4 19"/></Button>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                <Button x:Name="Play" Tag="Play" ToolTip="영상·애니메이션 재생 또는 정지 (Space)" Visibility="Collapsed" Padding="4,0" MinWidth="25" Content="▶"/>
-                                <Button x:Name="Sound" Tag="Mute" ToolTip="이 영상 소리 켜기 / 끄기 (M)" Visibility="Collapsed" Padding="4,0" MinWidth="27"><Path x:Name="SoundGlyph" Data="M1 7H5L11 2V18L5 13H1Z M15 7L20 13M15 13L20 7"/></Button>
+                                <Button x:Name="Play" Tag="Play" ToolTip="재생 또는 일시 정지 (Space)" Visibility="Collapsed" Padding="4,0" MinWidth="25" Content="▶"/>
+                                <Button x:Name="Sound" Tag="Mute" ToolTip="이 칸의 소리 켜기 / 끄기 (M)" Visibility="Collapsed" Padding="4,0" MinWidth="27"><Path x:Name="SoundGlyph" Data="M1 7H5L11 2V18L5 13H1Z M15 7L20 13M15 13L20 7"/></Button>
                                 <Button x:Name="Run" Tag="PaneSlide" ToolTip="이 영역만 슬라이드쇼 시작 / 중지" MinWidth="26" Padding="4,0"><Path Data="M1 2H21V17H1Z M8 6L15 10L8 14Z"/></Button>
                                 <Button x:Name="Pin" Tag="Pin" Content="고정" ToolTip="함께 시작할 때 이 영역 제외" Padding="5,0"/>
                             </StackPanel>

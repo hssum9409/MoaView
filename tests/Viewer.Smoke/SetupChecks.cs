@@ -14,7 +14,8 @@ internal static partial class Program
         await Until(() => w.ChangePlayback.IsEnabled && w.ChangePlayback.Content != null, "Settings ready");
         await w.Execute("Settings");
         await Until(() => w.UpdateOptions.IsVisible && w.AutoUpdateCheck.IsVisible, "Installed settings panel visible");
-        Check(w.AutoUpdateCheck.IsChecked == false, "Installed update checks are opt-in");
+        Check(w.AutoUpdateCheck.IsChecked == false && w.AutoInstallUpdate.IsEnabled == false,
+            "Silent non-interactive setup leaves checks and automatic installation disabled");
         Check(!w.InstallUpdate.IsVisible && w.CheckUpdate.IsEnabled, "No unsolicited download");
         Check(w.OpenData.ToolTip as string == ViewerSettings.DataPath, "Installed settings panel uses the installed profile");
         w.UpdateOptions.BringIntoView();

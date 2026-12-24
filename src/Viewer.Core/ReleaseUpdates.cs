@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -10,6 +11,7 @@ public sealed class ReleaseUpdates : IDisposable
 {
     public const string Releases = "https://github.com/hssum9409/MoaView/releases";
     internal const string Latest = "https://api.github.com/repos/hssum9409/MoaView/releases/latest";
+    public static string Cache => Path.Combine(Path.GetTempPath(), "MoaView");
     internal sealed record Asset(string Name, string Url, long Size, string Digest);
     private readonly HttpClient _client;
 
@@ -59,48 +61,195 @@ public sealed class ReleaseUpdates : IDisposable
     private static InvalidDataException InvalidRelease() =>
         new("공식 릴리스 정보 또는 설치 파일의 무결성을 확인하지 못했습니다.");
 
-    internal static bool ClaimDailyCheck(string data, DateTime utc)
+    public sealed class VerifiedSetup : IDisposable
+    {
+        private readonly FileStream _file;
+        private bool _started;
+
+        internal VerifiedSetup(Release release, string path)
+        {
+            _file = release.OpenVerified(path);
+            try
+            {
+                // Older installers ignore the portable switch. Never let them
+                // silently convert a portable viewer into a registered installation.
+                var info = FileVersionInfo.GetVersionInfo(path);
+                if (info.FileDescription?.TrimEnd(' ') != "MoaView Setup (Update v1)" ||
+                    new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != release.Version ||
+                    info.FilePrivatePart != 0)
+                    throw new InvalidDataException("이 설치 파일은 자동 업데이트를 지원하지 않습니다. 릴리스 페이지에서 확인하세요.");
+            }
+            catch { _file.Dispose(); throw; }
+        }
+
+        internal ProcessStartInfo Command(string directory, bool installed, bool restart)
+        {
+            ObjectDisposedException.ThrowIf(!_file.CanRead, this);
+            return new ProcessStartInfo(_file.Name)
+            {
+                UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(_file.Name)!,
+                ArgumentList =
+                {
+                    restart ? "/SILENT" : "/VERYSILENT", "/SP-", "/NORESTART", "/NOCLOSEAPPLICATIONS",
+                    installed ? "/MOAUPDATE=installed" : "/MOAUPDATE=portable",
+                    restart ? "/MOARESTART=1" : "/MOARESTART=0",
+                    "/DIR=" + Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))
+                }
+            };
+        }
+
+        public void Start(bool restart)
+        {
+            using var process = Process.Start(Command(AppContext.BaseDirectory, AppStorage.Installed, restart));
+            _started = process != null;
+            if (!_started) throw new InvalidOperationException();
+        }
+
+        public void Dispose()
+        {
+            _file.Dispose();
+            if (!_started) Discard(_file.Name);
+        }
+    }
+
+    private static void Discard(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            Directory.Delete(Path.GetDirectoryName(path)!); // only if empty
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static string Zone(string url) => $"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={url}\r\n";
+
+    // The running installer cannot delete itself. On a subsequent launch, remove
+    // only our marked download of this exact version. Never recurse into a stage.
+    public static void CleanCompleted(string cache, Version current)
+    {
+        try
+        {
+            var root = new DirectoryInfo(Path.Combine(cache, "Updates"));
+            if (!root.Exists || root.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                root.Parent!.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+            string version = current.ToString(3);
+            string name = $"MoaView-{version}-Setup-x64.exe";
+            string zone = Zone($"{Releases}/download/v{version}/{name}");
+            foreach (var stage in root.EnumerateDirectories())
+            {
+                if (stage.Attributes.HasFlag(FileAttributes.ReparsePoint) || !Guid.TryParseExact(stage.Name, "N", out _)) continue;
+                var file = new FileInfo(Path.Combine(stage.FullName, name));
+                if (!file.Exists || file.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                try
+                {
+                    using (var source = File.OpenRead(file.FullName + ":Zone.Identifier"))
+                    {
+                        if (source.Length != zone.Length || new StreamReader(source).ReadToEnd() != zone) continue;
+                    }
+                    Discard(file.FullName);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    public async Task<VerifiedSetup> PrepareAsync(Release release, string cache, IProgress<int> progress, CancellationToken token)
+    {
+        string file = await DownloadAsync(release, cache, progress, token).ConfigureAwait(false);
+        try { return await Task.Run(() => new VerifiedSetup(release, file), token).ConfigureAwait(false); }
+        catch { Discard(file); throw; }
+    }
+
+    // Keep one request in flight per profile. Only a successful up-to-date result
+    // is cached. An offline launch or a missed upgrade must not suppress the next check.
+    internal static FileStream? BeginCheck(string data, DateTime utc)
     {
         AppStorage.RequireDirectory(data);
         string path = Path.Combine(data, "last-update-check");
-        if (File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return false;
-        using var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        if (file.Length == sizeof(long))
+        if (File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return null;
+        FileStream file;
+        try { file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException ex) when ((ex.HResult & 0xffff) == 32) { return null; }
+        try
         {
+            if (file.Length != sizeof(long)) return file;
             using var input = new BinaryReader(file, Encoding.UTF8, leaveOpen: true);
-            long elapsed = utc.Ticks - input.ReadInt64();
-            if (elapsed >= 0 && elapsed < TimeSpan.TicksPerDay) return false;
+            long previous = input.ReadInt64();
+            if (previous > utc.Ticks || previous <= utc.AddMinutes(-15).Ticks) return file;
+            file.Dispose();
+            return null;
         }
-        file.SetLength(0);
-        file.Position = 0;
-        using var output = new BinaryWriter(file);
+        catch { file.Dispose(); throw; }
+    }
+
+    internal static void RecordCurrent(FileStream check, DateTime utc)
+    {
+        check.Position = 0;
+        using var output = new BinaryWriter(check, Encoding.UTF8, leaveOpen: true);
         output.Write(utc.Ticks);
-        return true;
+        check.SetLength(sizeof(long));
     }
 
-    // Both the wizard and F2 use this opt-in marker. A portable profile cannot
-    // turn on network requests by supplying a setting of its own.
+    public async Task<(bool Checked, Release? Available)> CheckIfDueAsync(Version current, CancellationToken token)
+    {
+        // A check alone must not create Data beside a portable executable (or
+        // prevent checking on a read-only volume). Different versions can coexist.
+        string data = AppStorage.DataPath;
+        if (!AppStorage.Installed)
+        {
+            AppStorage.RequireDirectory(Cache);
+            data = Path.Combine(Cache, "Check-" + current.ToString(3));
+        }
+        using var check = BeginCheck(data, DateTime.UtcNow);
+        if (check == null) return (false, null);
+        var release = await CheckAsync(current, token).ConfigureAwait(false);
+        if (release == null) RecordCurrent(check, DateTime.UtcNow);
+        return (true, release);
+    }
+
+    // Respect the installer's stored choice. Portable opt-out and permission to
+    // install are separate from settings.json and are not imported by the wizard.
     private const string Automatic = "automatic-update-check";
-    public static bool AutomaticCheck => AppStorage.Installed && File.Exists(Path.Combine(AppStorage.DataPath, Automatic));
-    public static void SetAutomaticCheck(bool enabled)
+    private const string Disabled = "disable-update-check";
+    private const string Install = "install-updates-on-exit";
+    public static bool AutomaticCheck => ChecksEnabled(AppStorage.DataPath, AppStorage.Installed);
+    public static bool InstallOnExit => AutomaticCheck && HasFlag(AppStorage.DataPath, Install);
+    public static void SetAutomaticCheck(bool enabled) => SetAutomaticCheck(AppStorage.DataPath, enabled, AppStorage.Installed);
+    public static void SetInstallOnExit(bool enabled) => SetInstallOnExit(AppStorage.DataPath, enabled, AppStorage.Installed);
+    internal static bool ChecksEnabled(string data, bool installed) =>
+        installed ? HasFlag(data, Automatic) : !File.Exists(Path.Combine(data, Disabled));
+
+    private static bool HasFlag(string data, string name)
     {
-        if (!AppStorage.Installed) throw new InvalidOperationException();
-        SetAutomaticCheck(AppStorage.DataPath, enabled);
+        var file = new FileInfo(Path.Combine(data, name));
+        return file.Exists && file.Length == 0 && !file.Attributes.HasFlag(FileAttributes.ReparsePoint);
     }
 
-    internal static void SetAutomaticCheck(string data, bool enabled)
+    internal static void SetAutomaticCheck(string data, bool enabled, bool installed = true)
     {
-        string path = Path.Combine(data, Automatic);
+        if (!enabled) SetFlag(data, Install, false);
+        SetFlag(data, installed ? Automatic : Disabled, installed == enabled);
+    }
+
+    internal static void SetInstallOnExit(string data, bool enabled, bool installed)
+    {
+        if (enabled && !ChecksEnabled(data, installed)) throw new InvalidOperationException();
+        SetFlag(data, Install, enabled);
+    }
+
+    private static void SetFlag(string data, string name, bool enabled)
+    {
+        string path = Path.Combine(data, name);
         if (!enabled && !File.Exists(path)) return;
         AppStorage.RequireDirectory(data);
         if (enabled)
         {
-            if (!File.Exists(path)) File.Open(path, FileMode.CreateNew, FileAccess.Write).Dispose();
+            if (!HasFlag(data, name)) File.Open(path, FileMode.CreateNew, FileAccess.Write).Dispose();
         }
         else File.Delete(path);
     }
-
-    public static bool DailyCheckDue() => ClaimDailyCheck(AppStorage.DataPath, DateTime.UtcNow);
 
     public async Task<Release?> CheckAsync(Version current, CancellationToken token)
     {
@@ -120,7 +269,8 @@ public sealed class ReleaseUpdates : IDisposable
             string? tag = root.GetProperty("tag_name").GetString();
             if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean() ||
                 tag is not { Length: >= 6 and <= 24 } || !Version.TryParse(tag.AsSpan(1), out var version) ||
-                version.Build < 0 || version.Revision != -1 || tag != "v" + version ||
+                version.Major > ushort.MaxValue || version.Minor > ushort.MaxValue ||
+                version.Build is < 0 or > ushort.MaxValue || version.Revision != -1 || tag != "v" + version ||
                 root.GetProperty("html_url").GetString() != $"{Releases}/tag/{tag}") throw InvalidRelease();
             if (version <= current) return null;
             var assets = root.GetProperty("assets");
@@ -178,7 +328,7 @@ public sealed class ReleaseUpdates : IDisposable
                 await FetchAsync(setup.Url, setup, output, progress, timeout.Token).ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
             // Retain the Internet zone when handing the download to the Windows shell.
-            File.WriteAllText(part + ":Zone.Identifier", $"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl={setup.Url}\r\n");
+            File.WriteAllText(part + ":Zone.Identifier", Zone(setup.Url));
             File.Move(part, target);
             progress.Report(100);
             return target;

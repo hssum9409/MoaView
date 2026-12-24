@@ -31,12 +31,14 @@ public abstract class PictureDecoder : IDisposable
         using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
             if (input.Length < 8) throw Invalid();
-            if (MediaLibrary.IsRaw(path))
+            if (MediaLibrary.IsRaw(path) || MediaLibrary.Classify(path) == MediaKind.Audio)
             {
                 Span<byte> header = stackalloc byte[4096];
                 int n = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
-                if (MediaProbe.Identify(header[..n], path).Format == "RAW") return RawDecoder.Map(input, path);
+                var probe = MediaProbe.Identify(header[..n], path);
+                if (probe.Format == "RAW") return RawDecoder.Map(input, path);
                 input.Position = 0;
+                if (probe.Kind == MediaKind.Audio) return AlbumCover.Open(input);
             }
             if (input.Length > PixelLimits.MaxBytes) throw new InvalidDataException("이미지 파일 크기가 256 MiB를 넘습니다.");
             data = GC.AllocateUninitializedArray<byte>(checked((int)input.Length), pinned: true);

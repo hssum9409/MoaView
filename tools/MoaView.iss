@@ -10,7 +10,10 @@ AppUpdatesURL=https://github.com/hssum9409/MoaView/releases
 VersionInfoVersion={#AppVersion}.0
 VersionInfoTextVersion={#AppVersion}.0
 VersionInfoProductTextVersion={#AppVersion}
-VersionInfoDescription=MoaView Setup
+VersionInfoDescription=MoaView Setup (Update v1)
+Uninstallable=not PortableUpdate
+CreateUninstallRegKey=not PortableUpdate
+UsePreviousAppDir=not PortableUpdate
 DefaultDirName={localappdata}\Programs\MoaView
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -63,7 +66,7 @@ Name: "{userdesktop}\MoaView"; Filename: "{app}\MoaView.exe"; WorkingDir: "{app}
 
 [Run]
 Filename: "{app}\MoaView.exe"; Parameters: "--setup-defaults"; Description: "Windows 기본 앱 설정 열기"; Flags: postinstall skipifsilent runhidden; Check: OpenDefaults
-Filename: "{app}\MoaView.exe"; Description: "모아뷰 실행"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\MoaView.exe"; Description: "모아뷰 실행"; Flags: postinstall nowait skipifsilent; Check: not InPlaceUpdate
 
 [UninstallRun]
 Filename: "{app}\MoaView.exe"; Parameters: "--setup-remove"; RunOnceId: "RemoveMoaViewRegistration"; Flags: runhidden waituntilterminated skipifdoesntexist
@@ -116,23 +119,37 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var App: String; Marker: AnsiString; Existing, Incoming: Int64;
+var App, Root: String; Marker: AnsiString; Existing, Incoming: Int64;
 begin
   Result := '';
   App := ExpandConstant('{app}');
-  Backup := AddBackslash(App) + '.moaview-rollback';
+  Root := AddBackslash(App);
+  Backup := Root + '.moaview-rollback';
   Upgrade := DirExists(App) and not IsEmpty(App);
   if IsLink(App) or DirExists(Backup) or FileExists(Backup) then
     Result := '설치 경로가 연결 폴더이거나 이전 복구 파일이 남아 있습니다. 폴더를 확인하세요.'
+  else if ManualUpgrade and (not Upgrade or (PreviousVersion(App, False) <> UpdateOldVersion)) then
+    Result := '기존 모아뷰 버전이나 폴더가 변경되었습니다. 업데이트를 다시 시작하세요.'
+  else if (ExpandConstant('{param:MOAUPDATE|}') <> '') and (not InPlaceUpdate or not Upgrade or
+    (CompareText(App, ExpandConstant('{param:DIR|}')) <> 0) or
+    not FileExists(Root + 'SHA256SUMS.txt') or not FileExists(Root + 'MoaView.DecodeHost.exe') or
+    not FileExists(Root + 'frames\MoaView.FrameReader.exe')) then
+    Result := '업데이트할 모아뷰 폴더를 확인할 수 없습니다.'
   else if Upgrade then begin
-    if not LoadStringFromFile(AddBackslash(App) + 'MoaView.install', Marker) or
-       (Marker <> 'MoaView.PerUser.v1') or not GetPackedVersion(AddBackslash(App) + 'MoaView.exe', Existing) then
+    if PortableUpdate and ((ReadAttributes(Root + 'MoaView.install') <> $FFFFFFFF) or
+       IsLink(Root + 'Data') or FileExists(Root + 'unins000.exe')) then
+      Result := '모아뷰 포터블 폴더인지 확인하세요.'
+    else if not PortableUpdate and (IsLink(Root + 'MoaView.install') or
+       not LoadStringFromFile(Root + 'MoaView.install', Marker) or (Marker <> 'MoaView.PerUser.v1')) then
       Result := '모아뷰 설치판이 아닌 폴더에 덮어쓸 수 없습니다.'
-    else if not StrToVersion('{#AppVersion}.0', Incoming) or (ComparePackedVersion(Existing, Incoming) > 0) then
-      Result := '더 높은 버전이 설치되어 있습니다. 버전을 확인하세요.';
+    else if IsLink(Root + 'MoaView.exe') or not GetPackedVersion(Root + 'MoaView.exe', Existing) or
+       not StrToVersion('{#AppVersion}.0', Incoming) or (ComparePackedVersion(Existing, Incoming) > 0) or
+       (InPlaceUpdate and (ComparePackedVersion(Existing, Incoming) = 0)) then
+      Result := '업데이트할 모아뷰 버전을 확인하세요.';
   end;
   if CheckForMutexes('Local\MoaView.Installed.Running') then
     Result := '열려 있는 모아뷰 창을 모두 닫은 뒤 다시 시도하세요.';
+  if InPlaceUpdate and (Result <> '') then ShowUpdateProblem(Result);
 end;
 
 procedure PreserveOriginal(const Relative: String);
@@ -172,6 +189,7 @@ end;
 procedure InstallPayload;
 var Manifest, Stage, Line, Relative, Root: String; Lines: TArrayOfString; I, Count: Integer;
 begin
+  UpdateProgress('새 파일을 준비하는 중', 0);
   WizardForm.StatusLabel.Caption := '모아뷰 설치 파일을 준비하는 중…';
   WizardForm.StatusLabel.Update;
   Stage := ExpandConstant('{tmp}\') + '{app}\';
@@ -185,7 +203,7 @@ begin
   { Hide the old entry point until every new dependency is in place. }
   Root := ExpandConstant('{app}\');
   PreserveOriginal('MoaView.exe');
-  Activate(Stage, 'MoaView.install');
+  if not PortableUpdate then Activate(Stage, 'MoaView.install');
   WizardForm.StatusLabel.Caption := '모아뷰를 설치하는 중…';
   WizardForm.StatusLabel.Update;
   WizardForm.ProgressGauge.Max := Count * 2;
@@ -195,7 +213,8 @@ begin
     if (Length(Line) <= 66) or (Copy(Line, 65, 2) <> '  ') then
       RaiseException('설치 파일 목록이 올바르지 않습니다.');
     if CompareText(Relative, 'MoaView.exe') <> 0 then Activate(Stage, Relative);
-    WizardForm.ProgressGauge.Position := I + 1;
+    if InPlaceUpdate then UpdateProgress('프로그램 파일을 교체하는 중', ((I + 1) * 50) div GetArrayLength(Lines))
+    else WizardForm.ProgressGauge.Position := I + 1;
   end;
   Activate(Stage, 'SHA256SUMS.txt');
   Activate(Stage, 'MoaView.exe');
@@ -206,9 +225,14 @@ begin
     Line := Lines[I];
     if CompareText(GetSHA256OfFile(Root + Copy(Line, 67, MaxInt)), Copy(Line, 1, 64)) <> 0 then
       RaiseException('모아뷰 설치 파일 검증에 실패했습니다.');
-    WizardForm.ProgressGauge.Position := Count + I + 1;
+    if InPlaceUpdate then UpdateProgress('파일을 검증하는 중', 50 + ((I + 1) * 45) div GetArrayLength(Lines))
+    else WizardForm.ProgressGauge.Position := Count + I + 1;
   end;
-  if not RunViewer('--setup-check {#AppVersion}') then
+  UpdateProgress('새 버전 실행을 확인하는 중', 95);
+  if PortableUpdate then begin
+    if not RunViewer('--setup-check-portable {#AppVersion}') then
+      RaiseException('업데이트한 모아뷰 포터블의 실행을 확인하지 못했습니다.');
+  end else if not RunViewer('--setup-check {#AppVersion}') then
     RaiseException('설치한 모아뷰의 실행을 확인하지 못했습니다.');
   Log('MoaView payload verified');
 end;
@@ -299,8 +323,51 @@ begin
   SuppressibleMsgBox(Message, mbError, MB_OK, IDOK);
 end;
 
+function FinishPayload: Boolean;
+var I: Integer; Original, Saved, Parent: String; Restored: Boolean;
+begin
+  Result := True;
+  if Replaced = nil then Exit;
+  Restored := True;
+  if not Committed then begin
+    for I := Written.Count - 1 downto 0 do begin
+      Original := ExpandConstant('{app}\') + Written[I];
+      if FileExists(Original) and not DeleteFile(Original) then Restored := False;
+      if not Upgrade then begin
+        Parent := ExtractFileDir(Original);
+        while Length(Parent) > Length(ExpandConstant('{app}')) do begin
+          RemoveDir(Parent);
+          Parent := ExtractFileDir(Parent);
+        end;
+      end;
+    end;
+    if not Upgrade then RemoveDir(ExpandConstant('{app}'));
+  end;
+  Written.Free;
+  Written := nil;
+  for I := Replaced.Count - 1 downto 0 do begin
+    Original := ExpandConstant('{app}\') + Replaced[I];
+    Saved := AddBackslash(Backup) + Replaced[I];
+    if Committed then
+      DeleteFile(Saved)
+    else begin
+      if not RenameFile(Saved, Original) then Restored := False;
+    end;
+    Parent := ExtractFileDir(Saved);
+    while Length(Parent) > Length(Backup) do begin
+      RemoveDir(Parent);
+      Parent := ExtractFileDir(Parent);
+    end;
+  end;
+  Replaced.Free;
+  Replaced := nil;
+  if Backup <> '' then RemoveDir(Backup);
+  Result := Restored;
+  if Restored and not Committed then Log('MoaView previous files restored');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
-var Types, Relocate: String; Imported: Boolean;
+var Types, Relocate, Reason: String; Imported: Boolean; Code: Integer;
 begin
   if CurStep = ssInstall then begin
     Replaced := TStringList.Create;
@@ -308,12 +375,32 @@ begin
     try
       InstallPayload;
     except
-      Warn(GetExceptionMessage);
+      Reason := GetExceptionMessage;
+      if InPlaceUpdate then begin
+        UpdateProgress('이전 버전으로 복구하는 중', 0);
+        if FinishPayload then begin
+          ShowUpdateProblem('업데이트하지 못해 이전 버전을 유지했습니다.');
+          Warn('업데이트하지 못해 이전 버전을 유지했습니다.'#13#10 + Reason);
+        end else
+          Warn('일부 파일을 복구하지 못했습니다. 모아뷰 폴더의 .moaview-rollback을 보존하세요.'#13#10 + Reason);
+      end else Warn(Reason);
       { Abort at ssInstall is fatal. File-entry callback exceptions alone are not. }
       Abort;
     end;
   end else if CurStep = ssPostInstall then begin
     Committed := True;
+    { Preserve this copy's profile, file associations and shortcut choices. }
+    if InPlaceUpdate then begin
+      UpdateProgress('기존 미디어 확장을 확인하는 중', 98);
+      if PortableUpdate then begin
+        if DirExists(ExpandConstant('{app}\Data\Playback')) and not RunViewer('--setup-refresh-portable') then
+          Warn('미디어 확장을 확인하지 못했습니다. Windows 기본 재생으로 시작합니다.');
+      end else if DirExists(ExpandConstant('{localappdata}\MoaView\Playback')) and not RunViewer('--setup-refresh') then
+        Warn('미디어 확장을 확인하지 못했습니다. Windows 기본 재생으로 시작합니다.');
+      UpdateProgress('업데이트 완료', 100);
+      Log('MoaView in-place update verified');
+      Exit;
+    end;
     MediaResult := '설정과 보관함은 프로그램과 별도로 저장됩니다.';
     Imported := True;
     if ImportSelected then begin
@@ -338,49 +425,26 @@ begin
       else Log('MoaView update preference saved');
     end;
     if UseExtensions.Checked then InstallMedia;
-  end else if CurStep = ssDone then Log('MoaView setup completed');
+  end else if CurStep = ssDone then begin
+    Log('MoaView setup completed');
+    { Ordinary [Run] checks may run before ssPostInstall has committed the
+      upgrade. Only launch after all profile and playback work is complete. }
+    if Committed and InPlaceUpdate and (OpenAfterUpdate or
+       (WizardSilent and (ExpandConstant('{param:MOARESTART|0}') = '1'))) then begin
+      if Exec(ExpandConstant('{app}\MoaView.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL,
+         ewNoWait, Code) then Log('MoaView updated viewer relaunched')
+      else Warn('업데이트가 완료됐습니다. 모아뷰를 직접 실행해 주세요.');
+    end;
+  end;
 end;
 
 procedure DeinitializeSetup;
-var I: Integer; Original, Saved, Parent: String; Restored: Boolean;
+var I: Integer;
 begin
   if SourceFolders <> nil then SourceFolders.Free;
   if Registered <> nil then Registered.Free;
   if Additions <> nil then Additions.Free;
   for I := 0 to 2 do if Groups[I] <> nil then Groups[I].Free;
-  if Replaced = nil then Exit;
-  Restored := True;
-  if not Committed then begin
-    for I := Written.Count - 1 downto 0 do begin
-      Original := ExpandConstant('{app}\') + Written[I];
-      if FileExists(Original) and not DeleteFile(Original) then Restored := False;
-      if not Upgrade then begin
-        Parent := ExtractFileDir(Original);
-        while Length(Parent) > Length(ExpandConstant('{app}')) do begin
-          RemoveDir(Parent);
-          Parent := ExtractFileDir(Parent);
-        end;
-      end;
-    end;
-    if not Upgrade then RemoveDir(ExpandConstant('{app}'));
-  end;
-  Written.Free;
-  for I := Replaced.Count - 1 downto 0 do begin
-    Original := ExpandConstant('{app}\') + Replaced[I];
-    Saved := AddBackslash(Backup) + Replaced[I];
-    if Committed then
-      DeleteFile(Saved)
-    else begin
-      if not RenameFile(Saved, Original) then Restored := False;
-    end;
-    Parent := ExtractFileDir(Saved);
-    while Length(Parent) > Length(Backup) do begin
-      RemoveDir(Parent);
-      Parent := ExtractFileDir(Parent);
-    end;
-  end;
-  Replaced.Free;
-  if Backup <> '' then RemoveDir(Backup);
-  if not Restored then Warn('일부 파일을 복구하지 못했습니다. 설치 폴더의 .moaview-rollback을 보존하고 확인하세요.')
-  else if not Committed then Log('MoaView previous files restored');
+  if not FinishPayload then
+    Warn('일부 파일을 복구하지 못했습니다. 모아뷰 폴더의 .moaview-rollback을 보존하고 확인하세요.');
 end;

@@ -20,7 +20,7 @@
     <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
     <InternalsVisibleTo Include="Viewer.Smoke" />
     <Content Include="../../.tools/native/MoaDisplay.dll" Link="MoaDisplay.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Condition="'$(MoaPublicPortable)' == 'true'" Include="../../.tools/winreader/MoaView.FrameReader.exe" Link="frames/MoaView.FrameReader.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Condition="'$(MoaPublicPortable)' != 'true'" Include="../../.tools/ffreader/bin/*.dll;../../.tools/ffreader/bin/MoaView.FrameReader.exe" Link="frames/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Condition="'$(MoaPublicPortable)' == 'true'" Include="../../.tools/winreader/MoaView.FrameReader.exe" Link="frames/MoaView.FrameReader.exe" CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
+    <Content Condition="'$(MoaPublicPortable)' != 'true'" Include="../../.tools/ffreader/bin/*.dll;../../.tools/ffreader/bin/MoaView.FrameReader.exe" Link="frames/%(Filename)%(Extension)" CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
   </ItemGroup>
 </Project>

@@ -166,7 +166,7 @@ public partial class MainWindow
     private async void OnWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        if (_settings.WheelNavigates ^ ReadModifiers().HasFlag(ModifierKeys.Control) || _video)
+        if (_settings.WheelNavigates ^ ReadModifiers().HasFlag(ModifierKeys.Control) || HasPlayback)
             await Navigate(e.Delta > 0 ? -1 : 1);
         else Zoom(Math.Pow(1.20, e.Delta / 120.0), e.GetPosition(Stage));
     }

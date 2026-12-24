@@ -27,7 +27,7 @@ public partial class MainWindow
         PlaybackStatus.Text = "미디어 구성 요소 확인 중…";
         bool windows = await Task.Run(() => PlaybackComponents.Windows);
         if (_closing) return;
-        ChangePlayback.IsEnabled = _setupMedia == null;
+        ChangePlayback.IsEnabled = _setupMedia == null && !_downloading && _prepared == null;
         UseGpu.IsEnabled = !windows;
         UseGpu.ToolTip = "확장 재생 엔진에서 적용됩니다. 기본 재생은 Windows가 가속을 관리합니다.";
         RefreshComponents();
@@ -67,7 +67,7 @@ public partial class MainWindow
             : "기존 재생 설정을 유지합니다. F2에서 다시 시도해 주세요.";
         RefreshComponents(SetupNoticeTitle.Text + "\n" + SetupNoticeDetail.Text);
         SetupNotice.Visibility = Visibility.Visible;
-        if (_video) Notify(SetupNoticeTitle.Text);
+        if (HasPlayback) Notify(SetupNoticeTitle.Text);
         _noticeTimer.Tick += HideSetupNotice;
         Activated += StartNoticeTimer;
         if (IsActive) StartNoticeTimer(this, EventArgs.Empty);
@@ -118,7 +118,7 @@ public partial class MainWindow
     private async void ChangePlaybackClick(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (_closing || _setupMedia != null) return;
+        if (_closing || _setupMedia != null || _downloading || _prepared != null) return;
         if (_componentDownload != null)
         {
             _componentDownload.Cancel();
@@ -132,6 +132,7 @@ public partial class MainWindow
             "검증한 파일은 모아뷰 데이터 폴더에 저장됩니다. 설치 후 앱을 다시 열어 주세요.\n\n계속하시겠습니까?",
             "미디어 확장 기능 설치", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
+        if (_closing || _downloading || _prepared != null) return;
         _componentTask = ChangeComponentsAsync();
         await _componentTask;
     }

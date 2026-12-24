@@ -5,14 +5,13 @@ public enum MusicRepeat { All, One, Off }
 public sealed class MusicQueue
 {
     public const string Formats = "*.mp3;*.wav;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wma;*.aiff;*.aif";
-    private static readonly HashSet<string> Extensions = new(Formats.Split(';').Select(s => s[1..]), StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _tracks = [];
     public IReadOnlyList<string> Tracks => _tracks;
     public int Index { get; set; } = -1;
     public MusicRepeat Mode { get; set; }
     public string? Current => (uint)Index < (uint)_tracks.Count ? _tracks[Index] : null;
 
-    public static bool Accepts(string path) => Extensions.Contains(Path.GetExtension(path)) && MediaLibrary.LocalPath(path) != null;
+    public static bool Accepts(string path) => MediaLibrary.Classify(path) == MediaKind.Audio && MediaLibrary.LocalPath(path) != null;
 
     public void Add(IEnumerable<string> paths)
     {

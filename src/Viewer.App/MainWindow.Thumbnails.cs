@@ -70,9 +70,14 @@ public partial class MainWindow
         if (_closing || image.DataContext is not string path) return;
         var caption = (TextBlock)((Grid)image.Parent).Children[0];
         caption.Visibility = Visibility.Visible;
-        bool video = MediaLibrary.Classify(path) == MediaKind.Video;
-        caption.Text = video ? "▶  " + Path.GetExtension(path).Trim('.').ToUpperInvariant() : Path.GetFileName(path);
-        if (video) return;
+        var kind = MediaLibrary.Classify(path);
+        caption.Text = kind switch
+        {
+            MediaKind.Video => "▶  " + Path.GetExtension(path).Trim('.').ToUpperInvariant(),
+            MediaKind.Audio => "♫  " + Path.GetFileNameWithoutExtension(path),
+            _ => Path.GetFileName(path)
+        };
+        if (kind is MediaKind.Video or MediaKind.Audio) return;
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(_folderCts.Token);
         var token = cancel.Token;
         image.Tag = cancel;

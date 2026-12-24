@@ -8,17 +8,21 @@ internal static class SetupCommands
 {
     internal static int Run(string[] args)
     {
-        if (!AppStorage.Installed || !PlaybackComponents.PublicBuild) return 2;
+        if (!PlaybackComponents.PublicBuild) return 2;
         try
         {
+            if (!AppStorage.Installed)
+                return args switch
+                {
+                    ["--setup-check-portable", var version] => CheckFiles(version, Path.Combine(AppContext.BaseDirectory, "Data")),
+                    ["--setup-refresh-portable"] => PlaybackComponents.RefreshBridges() ? 0 : 3,
+                    _ => 2
+                };
             switch (args)
             {
                 case ["--setup-check", var version]:
-                    return version == typeof(Bootstrap).Assembly.GetName().Version?.ToString(3) &&
-                        string.Equals(ViewerSettings.DataPath, Path.Combine(Environment.GetFolderPath(
-                            Environment.SpecialFolder.LocalApplicationData), "MoaView"), StringComparison.OrdinalIgnoreCase) &&
-                        File.Exists(Path.Combine(AppContext.BaseDirectory, "MoaView.DecodeHost.exe")) &&
-                        File.Exists(Path.Combine(AppContext.BaseDirectory, "frames", "MoaView.FrameReader.exe")) ? 0 : 2;
+                    return CheckFiles(version, Path.Combine(Environment.GetFolderPath(
+                        Environment.SpecialFolder.LocalApplicationData), "MoaView"));
                 case ["--setup-import", var selected]:
                     PortableImport.Copy(selected, AppStorage.DataPath);
                     return 0;
@@ -54,4 +58,10 @@ internal static class SetupCommands
             return 1;
         }
     }
+
+    private static int CheckFiles(string version, string expectedData) =>
+        version == typeof(Bootstrap).Assembly.GetName().Version?.ToString(3) &&
+        string.Equals(ViewerSettings.DataPath, expectedData, StringComparison.OrdinalIgnoreCase) &&
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "MoaView.DecodeHost.exe")) &&
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "frames", "MoaView.FrameReader.exe")) ? 0 : 2;
 }

@@ -30,7 +30,7 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .Order(MediaLibrary.Names).ToArray();
 
-    public static string? FindSibling(string current, int direction, bool wrap, CancellationToken token)
+    public static string? FindSibling(string current, int direction, bool wrap, CancellationToken token, bool audioOnly = false)
     {
         if (direction is not (-1 or 1) || Directory.GetParent(current) is not { } parent) return null;
         var options = new EnumerationOptions
@@ -57,7 +57,7 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
                 foreach (string file in Directory.EnumerateFiles(path, "*", options))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (MediaLibrary.Classify(file) != MediaKind.Unknown) return path;
+                    if (MediaLibrary.IsCandidate(file, audioOnly)) return path;
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -65,7 +65,7 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
         return null;
     }
 
-    public static FolderCatalog Read(string[] roots, bool recursive, MediaSort sort, CancellationToken token)
+    public static FolderCatalog Read(string[] roots, bool recursive, MediaSort sort, CancellationToken token, bool audioOnly = false)
     {
         var files = new List<string>();
         var sections = new List<FolderSection>();
@@ -102,7 +102,7 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
                         ShouldIncludePredicate = (ref FileSystemEntry entry) =>
                         {
                             token.ThrowIfCancellationRequested();
-                            if (!entry.IsDirectory) return MediaLibrary.Classify(entry.FileName) != MediaKind.Unknown;
+                            if (!entry.IsDirectory) return MediaLibrary.IsCandidate(entry.FileName, audioOnly);
                             if ((entry.Attributes & FileAttributes.ReparsePoint) == 0)
                             {
                                 if (children == null) childrenAvailable = true;

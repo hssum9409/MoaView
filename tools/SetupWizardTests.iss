@@ -3,10 +3,12 @@
 AppId=MoaView.WizardTests
 AppName=MoaView Wizard Tests
 AppVersion={#AppVersion}
+VersionInfoVersion=0.0.1.0
 DefaultDirName={tmp}\MoaView-WizardTests
 PrivilegesRequired=lowest
 SetupArchitecture=x64
-CreateAppDir=no
+; Keep the real directory selection logic so WizardDirValue honors /DIR.
+CreateAppDir=yes
 Uninstallable=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -53,7 +55,40 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var Candidate: String; I, Index: Integer;
 begin
   if CurStep <> ssInstall then Exit;
+  if InPlaceUpdate then begin
+    Require((UpdatePage <> nil) and (Basics = nil) and (Associations = nil) and (Media = nil) and
+      (SourceFolders = nil), 'updater skips installation choices and portable discovery');
+    Require((UpdateOldVersion = '0.0.1') and (UpdateFrom.Caption = UpdateOldVersion) and
+      (UpdateTo.Caption = '{#AppVersion}'), 'update shows installed and target versions');
+    Require((WizardForm.Caption = '모아뷰 업데이트') and not WizardForm.OuterNotebook.Visible and
+      not WizardForm.BackButton.Visible and not WizardForm.CancelButton.Visible and UpdateBar.Visible,
+      'update progress uses the dedicated window');
+    Require((WizardForm.ClientWidth <= ScaleX(380)) and (WizardForm.ClientHeight <= ScaleY(160)) and
+      (UpdateFrom.Left + UpdateFrom.Width < UpdateTo.Left) and (UpdateTo.Left < UpdatePercent.Left),
+      'compact updater displays versions side by side');
+    UpdateProgress('파일을 검증하는 중', 73);
+    Require((UpdatePercent.Caption = '73%') and (UpdateFill.Width = UpdateBar.Width * 73 div 100),
+      'update progress reflects completed work');
+    Require(not SelectedDesktop and not SelectedStartMenu and not OpenDefaults,
+      'update does not change shortcuts or open default app settings');
+    ManualUpgrade := True;
+    ShowUpdateProblem('close other viewers');
+    WizardForm.NextButton.Enabled := False;
+    ShowUpdatePage(wpPreparing);
+    Require(UpdateAction.Visible and UpdateAction.Enabled and not WizardForm.NextButton.Visible and
+      (UpdateAction.Caption = '다시 시도(&R)') and (UpdateStatus.Caption = 'close other viewers') and
+      not UpdateBar.Visible and (UpdatePercent.Caption = ''), 'retry remains available after a blocked update');
+    ManualUpgrade := False;
+    ShowUpdatePage(wpFinished);
+    Require(UpdateAction.Visible and (UpdateAction.Caption = '모아뷰 열기(&O)') and
+      WizardForm.NextButton.Visible and WizardForm.NextButton.Enabled and not UpdateBar.Visible and
+      not WizardForm.CancelButton.Visible, 'update finish offers open and close');
+    Log('MoaView update regression passed');
+    Exit;
+  end;
+  Require((UpdatePage = nil) and (Basics <> nil) and (Media <> nil), 'new install still uses the full wizard');
   Candidate := ExpandConstant('{src}\MoaView-portable-wizard-test-long-folder');
+  Require(PreviousVersion(Candidate, False) = '', 'a portable folder never triggers an installed update');
   Index := SourceFolders.IndexOf(Candidate);
   Require((Index > 0) and not ImportSelected and not MovingRegistration, 'automatic discovery is opt-in');
   SourcePath.ItemIndex := Index;

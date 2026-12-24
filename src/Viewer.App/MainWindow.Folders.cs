@@ -160,10 +160,11 @@ public partial class MainWindow
             bool wrap = _settings.LoopFolder;
             try
             {
-                var sibling = await Task.Run(() => FolderCatalog.FindSibling(current, delta, wrap, token), token);
+                bool audio = _audioCatalog;
+                var sibling = await Task.Run(() => FolderCatalog.FindSibling(current, delta, wrap, token, audio), token);
                 if (token.IsCancellationRequested || sequence != _request || _scan != null) return;
                 if (sibling == null) Notify(delta > 0 ? "다음 폴더가 없습니다." : "이전 폴더가 없습니다.");
-                else await OpenRootsAsync([sibling], false, false);
+                else await OpenRootsAsync([sibling], false, false, audioOnly: audio);
             }
             catch (OperationCanceledException) { }
             return;

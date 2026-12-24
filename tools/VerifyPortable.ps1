@@ -192,7 +192,7 @@ try {
                 Remove-Item -LiteralPath $unexpected
                 Write-Host (Invoke-PortableCheck '--disable-playback' 40000)
                 Write-Host (Invoke-PortableCheck '--install-playback' 40000)
-                foreach ($scenario in '--repeat-defaults','--video-frames','--media','--music') {
+                foreach ($scenario in '--repeat-defaults','--video-frames','--media','--music','--track') {
                     Write-Host (Invoke-PortableCheck $scenario 150000)
                 }
                 foreach ($check in 'verify_samples.py','verify_heic.py') {
@@ -219,7 +219,7 @@ try {
             Write-Host "PASS  $StartupRuns fresh processes, p95 JPEG $(@($rows.JpegMs | Sort-Object)[$p95]) ms, controls $(@($rows.InteractiveMs | Sort-Object)[$p95]) ms, video $(@($rows.VideoMs | Sort-Object)[$p95]) ms"
         }
         $cases = @('--library','--folders','--associations','--media','--frames','--order','--timing','--color','--surface',
-            '--split','--organize','--books','--photos','--music','--web','--raw','--repeat-defaults','--video-frames')
+            '--split','--organize','--books','--photos','--music','--track','--web','--raw','--repeat-defaults','--video-frames')
         if ($MultipleDisplays) { $cases += '--displays' }
         foreach ($scenario in $cases) {
             Write-Host (Invoke-PortableCheck $scenario 120000)

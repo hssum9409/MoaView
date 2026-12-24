@@ -23,7 +23,10 @@ public partial class MainWindow : Window
     private string? _path;
     private FileStamp _stamp;
     private long _request;
-    private bool _ready, _closing, _closed, _full, _video, _slides;
+    private bool _ready, _closing, _closed, _full, _slides;
+    private MediaKind _playbackKind;
+    private bool HasPlayback => _playbackKind is MediaKind.Video or MediaKind.Audio;
+    private bool IsAudio => _playbackKind == MediaKind.Audio;
     private WindowState _previousState;
     private WindowChrome? _chrome;
     private readonly VideoPlayback _videoPlayer;
@@ -68,7 +71,7 @@ public partial class MainWindow : Window
         {
             _toastTimer.Stop();
             Toast.Visibility = Visibility.Collapsed;
-            if (_video && _resolution != null) ImageStats.Text = $"{_resolution}   ·   {_videoFormat}";
+            if (HasPlayback && _resolution != null) ImageStats.Text = $"{_resolution}   ·   {_mediaFormat}";
         };
         _refreshTimer.Interval = TimeSpan.FromMilliseconds(260);
         _refreshTimer.Tick += async (_, _) => { _refreshTimer.Stop(); await RefreshFolder(); };
@@ -98,8 +101,7 @@ public partial class MainWindow : Window
         await FollowNewVersion();
         if (_closing) return;
         if (IsActive) Keyboard.Focus(this);
-        if (PlaybackComponents.PublicBuild && ReleaseUpdates.AutomaticCheck && _updateOperation == null)
-            _updateTask = CheckForUpdateAsync(automatic: true);
+        StartUpdateChecks();
     }
 
     private void Notify(string message)
@@ -109,7 +111,7 @@ public partial class MainWindow : Window
         Toast.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();
-        if (_video) ImageStats.Text = message;
+        if (_playbackKind == MediaKind.Video) ImageStats.Text = message;
     }
 
     private async void OnAction(object sender, RoutedEventArgs args)
@@ -128,7 +130,7 @@ public partial class MainWindow : Window
         if (args.OriginalSource is CheckBox { Tag: "Preferences" } option)
         {
             ChangePreferences();
-            if (option == PicturesOnly && _slides && _settings.PicturesOnly && _video)
+            if (option == PicturesOnly && _slides && _settings.PicturesOnly && HasPlayback)
                 await AdvanceSlide();
             return;
         }
@@ -169,11 +171,11 @@ public partial class MainWindow : Window
                 case "Open":
                     var open = new OpenFileDialog
                     {
-                        Filter = "사진, 동영상 및 압축 파일|" + MediaLibrary.AllPictures + ";" + MediaLibrary.Videos +
+                        Filter = "사진, 동영상, 음악 및 압축 파일|" + MediaLibrary.AllMedia +
                         ";*.zip;*.cbz|ZIP 및 CBZ|*.zip;*.cbz|" + MediaLibrary.Filter,
                         CheckFileExists = true,
                         Multiselect = false,
-                        Title = "사진, 동영상 또는 압축 파일 열기"
+                        Title = "사진, 동영상, 음악 또는 압축 파일 열기"
                     };
                     if (open.ShowDialog(this) == true) await OpenAsync(open.FileName);
                     break;
@@ -243,7 +245,7 @@ public partial class MainWindow : Window
                 case "Slide":
                     CommitInterval();
                     SetSlideshow(!_slides);
-                    if (_slides && _video && (_settings.PicturesOnly || _videoPlayer.HasEnded)) await AdvanceSlide();
+                    if (_slides && HasPlayback && (_settings.PicturesOnly || _videoPlayer.HasEnded)) await AdvanceSlide();
                     break;
                 case "ResetKeys": _settings.Keys.Clear(); BuildKeyRows(); ChangePreferences(); break;
                 case "Escape":
@@ -323,7 +325,7 @@ public partial class MainWindow : Window
         _closing = true;
         StopSetupMediaObserver();
         _componentDownload?.Cancel();
-        _updateOperation?.Cancel();
+        StopUpdates();
         StopWeb();
         StopOverlays();
         if (MusicPopup != null) MusicPopup.IsOpen = false;

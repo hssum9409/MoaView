@@ -55,6 +55,9 @@ public sealed class ReleaseUpdateTests : IDisposable
     [InlineData("v01.2.3")]
     [InlineData("1.2.3")]
     [InlineData("v1.2.3/../../x")]
+    [InlineData("v65536.2.3")]
+    [InlineData("v1.65536.3")]
+    [InlineData("v1.2.65536")]
     public void RejectsAmbiguousReleaseTags(string tag) =>
         Assert.Throws<InvalidDataException>(() => ReleaseUpdates.Parse(Metadata(tag: tag), Current));
 
@@ -123,6 +126,29 @@ public sealed class ReleaseUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task CompletedDownloadCleanupSkipsNewerDifferentAndLockedFiles()
+    {
+        using var client = new ReleaseUpdates(new Handler(url => Bytes(url.EndsWith(Setup) ? Payload : Sums)));
+        var release = ReleaseUpdates.Parse(Metadata(), Current)!;
+        var cache = _temp.FullName;
+        string path = await client.DownloadAsync(release, cache, new Progress<int>(), default);
+        string unknown = Path.Combine(Path.GetDirectoryName(path)!, "keep.me");
+        File.WriteAllText(unknown, "keep");
+        ReleaseUpdates.CleanCompleted(cache, Current);
+        Assert.True(File.Exists(path));
+        using (release.OpenVerified(path)) ReleaseUpdates.CleanCompleted(cache, release.Version);
+        Assert.True(File.Exists(path));
+        string zone = File.ReadAllText(path + ":Zone.Identifier");
+        File.WriteAllText(path + ":Zone.Identifier", "other download");
+        ReleaseUpdates.CleanCompleted(cache, release.Version);
+        Assert.True(File.Exists(path));
+        File.WriteAllText(path + ":Zone.Identifier", zone);
+        ReleaseUpdates.CleanCompleted(cache, release.Version);
+        Assert.False(File.Exists(path));
+        Assert.Equal("keep", File.ReadAllText(unknown));
+    }
+
+    [Fact]
     public async Task MismatchedOrDuplicateChecksumsNeverRequestTheInstaller()
     {
         foreach (var manifest in new[] { Sums.Concat(Sums).ToArray(), Encoding.ASCII.GetBytes($"{new string('a', 64)}  {Setup}\n") })
@@ -175,19 +201,68 @@ public sealed class ReleaseUpdateTests : IDisposable
         ReleaseUpdates.SetAutomaticCheck(data, true);
         ReleaseUpdates.SetAutomaticCheck(data, true);
         Assert.True(File.Exists(marker));
+        string onExit = Path.Combine(data, "install-updates-on-exit");
+        File.WriteAllBytes(onExit, []);
         ReleaseUpdates.SetAutomaticCheck(data, false);
         Assert.False(File.Exists(marker));
+        Assert.False(File.Exists(onExit));
         Assert.Equal("""{"Volume":55}""", File.ReadAllText(settings));
     }
 
     [Fact]
-    public void AutomaticChecksAreSpacedByOneDayAndRecoverAfterClockReset()
+    public void AnInterruptedRequestCanBeRetriedImmediately()
     {
         DateTime now = DateTime.UtcNow;
-        Assert.True(ReleaseUpdates.ClaimDailyCheck(_temp.FullName, now));
-        Assert.False(ReleaseUpdates.ClaimDailyCheck(_temp.FullName, now.AddHours(23)));
-        Assert.True(ReleaseUpdates.ClaimDailyCheck(_temp.FullName, now.AddDays(1)));
-        Assert.True(ReleaseUpdates.ClaimDailyCheck(_temp.FullName, now.AddDays(-1)));
+        using (var first = ReleaseUpdates.BeginCheck(_temp.FullName, now))
+        {
+            Assert.NotNull(first);
+            Assert.Null(ReleaseUpdates.BeginCheck(_temp.FullName, now));
+        }
+        using var retry = ReleaseUpdates.BeginCheck(_temp.FullName, now.AddSeconds(5));
+        Assert.NotNull(retry);
+    }
+
+    [Fact]
+    public void OnlyRecentSuccessSuppressesStartupChecksAndAClockResetRecovers()
+    {
+        DateTime now = DateTime.UtcNow;
+        using (var first = ReleaseUpdates.BeginCheck(_temp.FullName, now))
+            ReleaseUpdates.RecordCurrent(first!, now);
+        Assert.Null(ReleaseUpdates.BeginCheck(_temp.FullName, now.AddMinutes(14)));
+        using (var due = ReleaseUpdates.BeginCheck(_temp.FullName, now.AddMinutes(15))) Assert.NotNull(due);
+        using var reset = ReleaseUpdates.BeginCheck(_temp.FullName, now.AddDays(-1));
+        Assert.NotNull(reset);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AutomaticInstallationRequiresExplicitConsentAndCannotSurviveOptOut(bool installed)
+    {
+        string data = _temp.FullName;
+        Assert.Equal(!installed, ReleaseUpdates.ChecksEnabled(data, installed));
+        ReleaseUpdates.SetAutomaticCheck(data, true, installed);
+        string marker = Path.Combine(data, "install-updates-on-exit");
+        Assert.False(File.Exists(marker));
+        ReleaseUpdates.SetInstallOnExit(data, true, installed);
+        Assert.True(File.Exists(marker));
+        ReleaseUpdates.SetAutomaticCheck(data, false, installed);
+        Assert.False(ReleaseUpdates.ChecksEnabled(data, installed));
+        Assert.False(File.Exists(marker));
+        Assert.Throws<InvalidOperationException>(() => ReleaseUpdates.SetInstallOnExit(data, true, installed));
+        ReleaseUpdates.SetAutomaticCheck(data, true, installed);
+        Assert.True(ReleaseUpdates.ChecksEnabled(data, installed));
+        Assert.False(File.Exists(marker));
+    }
+
+    [Fact]
+    public async Task DigestAloneNeverAllowsAnUnrecognizedInstallerToRun()
+    {
+        using var client = new ReleaseUpdates(new Handler(url => Bytes(url.EndsWith(Setup) ? Payload : Sums)));
+        var release = ReleaseUpdates.Parse(Metadata(), Current)!;
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.PrepareAsync(release, _temp.FullName,
+            new Progress<int>(), default));
+        Assert.Empty(_temp.EnumerateFiles("*", SearchOption.AllDirectories));
     }
 
     [Fact]

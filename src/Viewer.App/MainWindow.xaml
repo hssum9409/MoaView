@@ -16,50 +16,69 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border x:Name="TitleBar" Height="51" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="15,1,6,0">
-            <DockPanel>
-                <Image DockPanel.Dock="Left" Source="{StaticResource Mark}" Width="25" Height="25" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock x:Name="BrandName" DockPanel.Dock="Left" Text="MoaView" FontWeight="SemiBold" FontSize="15"/>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <StackPanel x:Name="MainActions" Orientation="Horizontal">
-                        <Button x:Name="OpenTop" Tag="Open" ToolTip="열기 (Ctrl+O)">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M1 16V4 Q1 2 3 2H8L11 5H19Q21 5 21 7V9 M1 17L4 9H23L20 19H2Q0 19 1 17Z"/>
-                                <TextBlock x:Name="OpenLabel" Text="열기" Margin="7,0,0,0"/>
-                            </StackPanel>
+        <StackPanel x:Name="TitleBar">
+            <Border Height="51" Background="{StaticResource Bar}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="15,1,6,0">
+                <DockPanel>
+                    <Image DockPanel.Dock="Left" Source="{StaticResource Mark}" Width="25" Height="25" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock x:Name="BrandName" DockPanel.Dock="Left" Text="MoaView" FontWeight="SemiBold" FontSize="15"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel x:Name="MainActions" Orientation="Horizontal">
+                            <Button x:Name="OpenTop" Tag="Open" ToolTip="열기 (Ctrl+O)">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M1 16V4 Q1 2 3 2H8L11 5H19Q21 5 21 7V9 M1 17L4 9H23L20 19H2Q0 19 1 17Z"/>
+                                    <TextBlock x:Name="OpenLabel" Text="열기" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Tag="Library" x:Name="LibraryButton" ToolTip="폴더 및 정렬 (Ctrl+G)">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M1 4H3 M7 4H21 M1 11H3 M7 11H16 M1 18H3 M7 18H12 M20 9V21 M16 17L20 21L24 17"/>
+                                    <TextBlock x:Name="ListLabel" Text="목록" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ToolsButton" Tag="Tools" Content="도구" ToolTip="분할, 비교 및 파일 도구 (Ctrl+K)"/>
+                            <Button Tag="Info" x:Name="InfoButton" ToolTip="파일 정보 (I)"><Path Data="M10 19A9 9 0 1 1 10 1A9 9 0 1 1 10 19 M10 9 V14 M10 5.7V6"/></Button>
+                            <Button Tag="Settings" x:Name="SettingsButton" ToolTip="설정 및 단축키 (Ctrl+,)">
+                                <Path Data="M1 5H7 M13 5H21 M1 16H12 M18 16H21 M7 5A3 3 0 1 0 13 5A3 3 0 1 0 7 5 M12 16A3 3 0 1 0 18 16A3 3 0 1 0 12 16"/>
+                            </Button>
+                        </StackPanel>
+                        <Button x:Name="ExitWorkspace" Tag="ExitWorkspace" Content="한 화면으로" ToolTip="보기 종료 (Esc)" Visibility="Collapsed"/>
+                        <Button x:Name="MusicButton" Tag="Music" ToolTip="배경음악 (Ctrl+M)">
+                            <Path Data="M7 16V4L20 1V14 M7 7L20 4 M7 16A3.3 2.6 0 1 1 .5 16A3.3 2.6 0 1 1 7 16 M20 14A3.3 2.6 0 1 1 13.5 14A3.3 2.6 0 1 1 20 14"/>
                         </Button>
-                        <Button Tag="Library" x:Name="LibraryButton" ToolTip="폴더 및 정렬 (Ctrl+G)">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M1 4H3 M7 4H21 M1 11H3 M7 11H16 M1 18H3 M7 18H12 M20 9V21 M16 17L20 21L24 17"/>
-                                <TextBlock x:Name="ListLabel" Text="목록" Margin="7,0,0,0"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="ToolsButton" Tag="Tools" Content="도구" ToolTip="분할, 비교 및 파일 도구 (Ctrl+K)"/>
-                        <Button Tag="Info" x:Name="InfoButton" ToolTip="파일 정보 (I)"><Path Data="M10 19A9 9 0 1 1 10 1A9 9 0 1 1 10 19 M10 9 V14 M10 5.7V6"/></Button>
-                        <Button Tag="Settings" x:Name="SettingsButton" ToolTip="설정 및 단축키 (Ctrl+,)">
-                            <Path Data="M1 5H7 M13 5H21 M1 16H12 M18 16H21 M7 5A3 3 0 1 0 13 5A3 3 0 1 0 7 5 M12 16A3 3 0 1 0 18 16A3 3 0 1 0 12 16"/>
-                        </Button>
+                        <Border Style="{StaticResource Divider}"/>
+                        <Button Style="{StaticResource CaptionButton}" Tag="Minimize" ToolTip="최소화"><Path Width="12" Height="12" StrokeThickness="1" Stretch="None" Data="M1 6H11"/></Button>
+                        <Button Style="{StaticResource CaptionButton}" Tag="Maximize" ToolTip="최대화 또는 복원"><Path x:Name="MaxGlyph" Width="12" Height="12" StrokeThickness="1" Data="M1 1H11V11H1Z"/></Button>
+                        <Button Style="{StaticResource CaptionButton}" Tag="Close" ToolTip="닫기 (Alt+F4)"><Path Width="12" Height="12" StrokeThickness="1.2" Data="M1 1L11 11M11 1L1 11"/></Button>
                     </StackPanel>
-                    <Button x:Name="ExitWorkspace" Tag="ExitWorkspace" Content="한 화면으로" ToolTip="보기 종료 (Esc)" Visibility="Collapsed"/>
-                    <Button x:Name="MusicButton" Tag="Music" ToolTip="배경음악 (Ctrl+M)">
-                        <Path Data="M7 16V4L20 1V14 M7 7L20 4 M7 16A3.3 2.6 0 1 1 .5 16A3.3 2.6 0 1 1 7 16 M20 14A3.3 2.6 0 1 1 13.5 14A3.3 2.6 0 1 1 20 14"/>
-                    </Button>
-                    <Border Style="{StaticResource Divider}"/>
-                    <Button Style="{StaticResource CaptionButton}" Tag="Minimize" ToolTip="최소화"><Path Width="12" Height="12" StrokeThickness="1" Stretch="None" Data="M1 6H11"/></Button>
-                    <Button Style="{StaticResource CaptionButton}" Tag="Maximize" ToolTip="최대화 또는 복원"><Path x:Name="MaxGlyph" Width="12" Height="12" StrokeThickness="1" Data="M1 1H11V11H1Z"/></Button>
-                    <Button Style="{StaticResource CaptionButton}" Tag="Close" ToolTip="닫기 (Alt+F4)"><Path Width="12" Height="12" StrokeThickness="1.2" Data="M1 1L11 11M11 1L1 11"/></Button>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,14,0">
-                    <TextBlock x:Name="Counter" Style="{StaticResource Quiet}" FontFamily="Segoe UI Variable Text"/>
-                </StackPanel>
-                <TextBlock x:Name="WorkspaceHeading" DockPanel.Dock="Left" Margin="20,0,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
-                <DockPanel x:Name="FileHeader" Visibility="Collapsed">
-                    <Border Style="{StaticResource Divider}" Margin="16,0"/>
-                    <TextBlock x:Name="FolderTitle" Visibility="Collapsed" Style="{StaticResource Quiet}" MaxWidth="116" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="FileTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="13" Foreground="#E4E6ED"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,14,0">
+                        <TextBlock x:Name="Counter" Style="{StaticResource Quiet}" FontFamily="Segoe UI Variable Text"/>
+                    </StackPanel>
+                    <TextBlock x:Name="WorkspaceHeading" DockPanel.Dock="Left" Margin="20,0,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
+                    <DockPanel x:Name="FileHeader" Visibility="Collapsed">
+                        <Border Style="{StaticResource Divider}" Margin="16,0"/>
+                        <TextBlock x:Name="FolderTitle" Visibility="Collapsed" Style="{StaticResource Quiet}" MaxWidth="116" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="FileTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="13" Foreground="#E4E6ED"/>
+                    </DockPanel>
                 </DockPanel>
-            </DockPanel>
-        </Border>
+            </Border>
+            <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="#192D29" BorderBrush="#315148"
+                    BorderThickness="0,0,0,1" Padding="17,9,12,9" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                        <Button x:Name="UpdateAction" Click="InstallUpdateClick" Background="#2C5046"
+                                Foreground="{StaticResource Accent}" FontWeight="SemiBold" Padding="14,0"/>
+                        <Button x:Name="UpdateLater" Click="DismissUpdate" Content="나중에" Margin="5,0,0,0"/>
+                    </StackPanel>
+                    <Path DockPanel.Dock="Left" Stroke="{StaticResource Accent}" StrokeThickness="1.8"
+                          Data="M2 15V19H20V15 M11 1V14 M5 8L11 14 17 8" Width="22" Height="21"
+                          VerticalAlignment="Center" Margin="0,0,14,0" StrokeLineJoin="Round"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="UpdateHeading" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock x:Name="UpdateDetail" FontSize="12" Foreground="#B9D2C9" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
 
         <Grid Grid.Row="1" x:Name="ContentGrid">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -72,6 +91,7 @@
                     </Border>
                 </Canvas>
                 <Grid x:Name="MovieArea" Background="Black" Visibility="Collapsed"/>
+                <ContentPresenter x:Name="TrackHost" IsHitTestVisible="False"/>
                 <TextBlock x:Name="Opening" Text="파일을 여는 중…" Visibility="Collapsed" Foreground="{StaticResource Dim}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                 <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,15">
@@ -105,7 +125,7 @@
                             <Ellipse Fill="#BADBCC" Canvas.Left="18" Canvas.Top="118" Width="5" Height="5"/>
                         </Canvas>
                     </Viewbox>
-                    <TextBlock HorizontalAlignment="Center" Text="사진과 동영상을 한곳에서" FontSize="24" FontWeight="SemiBold"/>
+                    <TextBlock HorizontalAlignment="Center" Text="사진, 동영상, 음악을 한곳에서" FontSize="24" FontWeight="SemiBold"/>
                     <TextBlock HorizontalAlignment="Center" Foreground="{StaticResource Dim}" FontSize="14" Margin="0,12,0,23" Text="파일이나 폴더를 이 창에 끌어다 놓으세요."/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button Tag="Open" Width="133" Height="42" Background="{StaticResource Accent}" ToolTip="파일 열기 (Ctrl+O)" FontWeight="SemiBold">
@@ -245,7 +265,7 @@
                                 <TextBlock Text="보관함" Style="{StaticResource Heading}"/>
                                 <Button Tag="Collections" Content="목록 저장 · 이어보기" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Organize" Content="별점 · 즐겨찾기 · 필터" Style="{StaticResource PanelAction}"/>
-                                <Button Tag="Bookmarks" Content="영상 북마크 · 구간 반복" Style="{StaticResource PanelAction}"/>
+                                <Button Tag="Bookmarks" Content="영상·음악 북마크 · 구간 반복" Style="{StaticResource PanelAction}"/>
                                 <TextBlock Text="읽기 및 파일 작업" Style="{StaticResource Heading}"/>
                             <Button Tag="Paste" Content="사진 · 파일 붙여넣기   Ctrl+V" Style="{StaticResource PanelAction}" ToolTip="클립보드의 사진이나 로컬 파일을 엽니다."/>
                                 <Button Tag="Vertical" Content="세로 이어보기" Style="{StaticResource PanelAction}"/>
@@ -299,7 +319,7 @@
                                 <TextBlock Text="현재 폴더 목록 저장" Style="{StaticResource Heading}" Margin="0,5,0,8"/>
                                 <TextBox x:Name="ListName" MaxLength="60" Style="{StaticResource Input}" AutomationProperties.Name="저장할 목록 이름"/>
                                 <Button Tag="SaveList" Content="이 이름으로 저장" Background="{StaticResource Pinned}" Foreground="{StaticResource Accent}"/>
-                                <TextBlock Text="저장한 목록에만 폴더 순서와 정렬, 마지막 항목, 영상 위치가 기록됩니다." TextWrapping="Wrap" Style="{StaticResource Quiet}" Margin="1,7,0,3"/>
+                                <TextBlock Text="저장한 목록에만 폴더 순서와 정렬, 마지막 항목, 재생 위치가 기록됩니다." TextWrapping="Wrap" Style="{StaticResource Quiet}" Margin="1,7,0,3"/>
                                 <TextBlock Text="저장한 목록" Style="{StaticResource Heading}"/>
                                 <ListBox x:Name="SavedLists" DisplayMemberPath="Name" Style="{StaticResource Records}" SelectionChanged="ListSelectionChanged" AutomationProperties.Name="저장한 목록"/>
                                 <TextBlock x:Name="ListDetails" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="1,0,0,6"/>
@@ -324,7 +344,7 @@
                                 <TextBlock Text="북마크 이름" Style="{StaticResource Heading}"/>
                                 <TextBox x:Name="BookmarkName" MaxLength="60" Style="{StaticResource Input}" AutomationProperties.Name="북마크 이름"/>
                                 <Button Tag="SaveBookmark" Content="현재 시점 또는 구간 저장" Background="{StaticResource Pinned}" Foreground="{StaticResource Accent}"/>
-                                <TextBlock Text="이 영상의 북마크" Style="{StaticResource Heading}"/>
+                                <TextBlock Text="현재 파일의 북마크" Style="{StaticResource Heading}"/>
                                 <ListBox x:Name="Bookmarks" Style="{StaticResource Records}" DisplayMemberPath="Label" AutomationProperties.Name="북마크" MouseDoubleClick="BookmarkDoubleClick"/>
                                 <UniformGrid Columns="2">
                                     <Button Tag="GoBookmark" Content="이동 / 반복"/>
@@ -417,7 +437,11 @@
                                     <TextBlock x:Name="UpdateStatus" Style="{StaticResource Quiet}" TextWrapping="Wrap"
                                                AutomationProperties.LiveSetting="Polite"/>
                                     <CheckBox x:Name="AutoUpdateCheck" Click="ToggleAutomaticUpdates" Margin="0,7,0,0"
-                                              Content="하루 한 번 새 버전 자동 확인" ToolTip="앱을 열 때 GitHub에 최신 정식 버전을 확인합니다. 설치는 직접 선택합니다."/>
+                                              Content="시작할 때 새 버전 확인" ToolTip="시작할 때와 사용 중 6시간마다 GitHub 정식 릴리스를 확인합니다."/>
+                                    <CheckBox x:Name="AutoInstallUpdate" Click="ToggleAutomaticUpdates" Margin="0,3,0,0"
+                                              Content="종료할 때 자동 업데이트" ToolTip="확인된 새 버전을 미리 받고 마지막 창을 닫을 때 설치합니다."/>
+                                    <TextBlock Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="2,4,0,0"
+                                               Text="설치 파일은 미리 받습니다. Windows에서 게시자 확인을 요청할 수 있습니다."/>
                                     <UniformGrid Columns="2" Margin="0,7,0,0">
                                         <Button x:Name="CheckUpdate" Content="버전 확인" Click="CheckUpdateClick" Background="#2A2D34"
                                                 Margin="0,0,3,0"/>
@@ -453,9 +477,9 @@
                                     <TextBlock Text="전환 간격 (초)"/>
                                 </DockPanel>
                                 <CheckBox x:Name="ShuffleSlides" Content="무작위 순서" Tag="Preferences" ToolTip="모든 항목을 한 번씩 보여 준 뒤 반복 설정을 따릅니다"/>
-                                <CheckBox x:Name="PicturesOnly" Content="동영상 건너뛰기" Tag="Preferences"/>
-                                <CheckBox x:Name="WaitForVideoEnd" Content="동영상은 끝까지 재생" Tag="Preferences"
-                                          ToolTip="끄면 전환 간격이 지나거나 영상이 끝날 때 다음 파일로 넘어갑니다."/>
+                                <CheckBox x:Name="PicturesOnly" Content="사진만 보기" Tag="Preferences"/>
+                                <CheckBox x:Name="WaitForVideoEnd" Content="영상·음악은 끝까지 재생" Tag="Preferences"
+                                          ToolTip="끄면 전환 간격이 지나거나 재생이 끝날 때 다음 파일로 넘어갑니다."/>
                                 <Button Tag="Slide" x:Name="SlideButton" Content="슬라이드쇼 시작" ToolTip="슬라이드쇼 (F5)" Margin="0,4,0,10" Background="#2A2D34"/>
                                 <TextBlock Text="사진 색상" Foreground="{StaticResource Accent}" Margin="0,12,0,6"/>
                                 <CheckBox x:Name="AutoHdr" Content="HDR 화면에서 원본 밝기 사용" Tag="Preferences"
@@ -463,12 +487,12 @@
                                 <CheckBox x:Name="MonitorIcc" Content="모니터 ICC 프로필 적용" Tag="Preferences"
                                           ToolTip="표준 화면의 색상 프로필을 따릅니다. 고급 색상 모드에서는 Windows가 처리합니다."/>
                                 <TextBlock x:Name="MonitorStatus" TextWrapping="Wrap" Style="{StaticResource Quiet}" Margin="0,4,0,5"/>
-                                <TextBlock Text="동영상과 GIF" Foreground="{StaticResource Accent}" Margin="0,12,0,6"/>
+                                <TextBlock Text="동영상, 음악과 GIF" Foreground="{StaticResource Accent}" Margin="0,12,0,6"/>
                                 <CheckBox x:Name="RepeatVideos" Content="동영상 자동 반복" Tag="Preferences"
                                           ToolTip="슬라이드쇼에서는 다음 파일로 넘어갑니다. L로 현재 파일만 변경할 수 있습니다."/>
                                 <CheckBox x:Name="RepeatGifs" Content="GIF 자동 반복" Tag="Preferences"
                                           ToolTip="끄면 마지막 프레임에서 멈춥니다. L로 현재 파일만 변경할 수 있습니다."/>
-                                <CheckBox x:Name="AutoPlay" Content="자동 재생" Tag="Preferences"/>
+                                <CheckBox x:Name="AutoPlay" Content="동영상·음악 자동 재생" Tag="Preferences"/>
                                 <CheckBox x:Name="StartWithSound" Content="동영상 소리 켜고 시작" Tag="Preferences"
                                           ToolTip="다음에 여는 영상부터 적용합니다. 현재 영상은 M으로 소리를 켜고 끌 수 있습니다."/>
                                 <CheckBox x:Name="UseGpu" Content="하드웨어 가속 우선" Tag="Preferences"/>
@@ -531,7 +555,9 @@
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="PlayButton" Tag="Play" ToolTip="재생 또는 일시 정지 (Space)" Foreground="{StaticResource Accent}"><Path x:Name="PlayIcon" Data="M4 1L19 10L4 19Z"/></Button>
                         <Button x:Name="StepBackButton" Tag="StepBack" ToolTip="이전 프레임 (,)" AutomationProperties.Name="이전 프레임"><Path Data="M18 2L6 10L18 18Z M2 2V18" Width="14" Height="14"/></Button>
-                        <Button Tag="Step" ToolTip="다음 프레임 (.)" AutomationProperties.Name="다음 프레임"><Path Data="M2 2L14 10L2 18Z M18 2V18" Width="14" Height="14"/></Button>
+                        <Button x:Name="StepForwardButton" Tag="Step" ToolTip="다음 프레임 (.)" AutomationProperties.Name="다음 프레임"><Path Data="M2 2L14 10L2 18Z M18 2V18" Width="14" Height="14"/></Button>
+                        <Button x:Name="SeekBackButton" Tag="Back5" Content="−5" Visibility="Collapsed" ToolTip="5초 뒤로 (Shift+←)" AutomationProperties.Name="5초 뒤로"/>
+                        <Button x:Name="SeekForwardButton" Tag="Forward5" Content="+5" Visibility="Collapsed" ToolTip="5초 앞으로 (Shift+→)" AutomationProperties.Name="5초 앞으로"/>
                         <TextBlock x:Name="PositionText" Margin="9,0,12,0" FontSize="12"/>
                     </StackPanel>
                     <Slider Grid.Column="1" x:Name="SeekBar" ToolTip="재생 위치" Minimum="0" Maximum="1000" ValueChanged="SeekChanged"/>
@@ -539,15 +565,15 @@
                         <Button Tag="Slower" x:Name="SlowerButton" Content="−" FontSize="17" Visibility="Collapsed" ToolTip="느리게 ([)" AutomationProperties.Name="애니메이션 느리게"/>
                         <Button Tag="Rate" x:Name="RateButton" Content="1×" ToolTip="재생 속도" MinWidth="44"/>
                         <Button Tag="Faster" x:Name="FasterButton" Content="+" FontSize="17" Visibility="Collapsed" ToolTip="빠르게 (])" AutomationProperties.Name="애니메이션 빠르게"/>
-                        <Button x:Name="RepeatButton" Tag="Repeat" ToolTip="현재 영상·GIF 반복 (L)" AutomationProperties.Name="현재 영상·GIF 반복">
+                        <Button x:Name="RepeatButton" Tag="Repeat" ToolTip="현재 파일 반복 (L)" AutomationProperties.Name="현재 파일 반복">
                             <Path Data="M2 10V8Q2 4 6 4H18M15 1L18 4L15 7M20 12V14Q20 18 16 18H4M7 15L4 18L7 21M9 10L11 8V14"/>
                         </Button>
                         <StackPanel x:Name="AudioTools" Orientation="Horizontal">
                             <Button Tag="Mute" ToolTip="음소거 전환 (M)"><Path x:Name="SpeakerIcon" Data="M1 7H5L11 2V18L5 13H1Z M15 7L20 13M15 13L20 7"/></Button>
                             <Slider x:Name="VolumeSlider" Width="74" Margin="5,0,12,0" Minimum="0" Maximum="100" ToolTip="음량" ValueChanged="VolumeChanged"/>
                             <Button x:Name="LoopButton" Tag="Loop" Content="A-B" ToolTip="구간 반복 시작점·끝점·해제"/>
-                            <Button Tag="Subtitles" ToolTip="자막 열기"><Path Data="M0 2H22V18H0Z M4 10H8M12 10H18 M4 14H13 M16 14H18"/></Button>
-                            <Button Tag="Snapshot" ToolTip="현재 화면 저장"><Path Data="M1 6H6L8 3H14L16 6H21V19H1Z M15 12A4 4 0 1 1 7 12A4 4 0 1 1 15 12"/></Button>
+                            <Button x:Name="SubtitlesButton" Tag="Subtitles" ToolTip="자막 열기"><Path Data="M0 2H22V18H0Z M4 10H8M12 10H18 M4 14H13 M16 14H18"/></Button>
+                            <Button x:Name="SnapshotButton" Tag="Snapshot" ToolTip="현재 화면 저장"><Path Data="M1 6H6L8 3H14L16 6H21V19H1Z M15 12A4 4 0 1 1 7 12A4 4 0 1 1 15 12"/></Button>
                         </StackPanel>
                     </StackPanel>
                 </Grid>

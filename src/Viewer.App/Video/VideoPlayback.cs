@@ -8,7 +8,7 @@ namespace Viewer.App;
 
 // All session changes run on the dispatcher. Native events only enqueue work.
 // VideoView owns the HWND. The title and transport controls are separate WPF rows.
-internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnly = false) : IAsyncDisposable
+internal sealed partial class VideoPlayback(Func<Grid> getSurface) : IAsyncDisposable
 {
     private Task<LibVLC>? _engine;
     private VideoView? _view;
@@ -22,6 +22,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
     internal UIElement? InputLayer { get; init; }
     public bool HasEnded { get; private set; }
     public bool HasVideoOutput { get; private set; }
+    public bool HasAudioOutput { get; private set; }
     public event Action? Failed;
     public event Action? Finished;
     public event Action<MediaPlayer>? ConfiguringAudio;
@@ -47,15 +48,17 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
     }
 
     public async Task StartAsync(string path, Func<(bool AutoPlay, bool Muted, int Volume)> preferences, bool hardware,
-        float rate, string? subtitleUri, long startAt = 0)
+        float rate, string? subtitleUri, long startAt = 0, bool audioOnly = false)
     {
         if (MediaLibrary.LocalPath(path) == null)
-            throw new InvalidDataException("로컬 동영상 파일만 재생할 수 있습니다.");
+            throw new InvalidDataException("이 PC에 저장된 파일만 재생할 수 있습니다.");
         int generation = ++_generation;
+        HasAudioOutput = false;
+        if (audioOnly) hardware = false;
         if (PlaybackComponents.PublicBuild && await Task.Run(() => PlaybackComponents.Windows))
         {
             await _stopping;
-            if (_generation == generation) StartWindows(path, preferences, rate, startAt, generation);
+            if (_generation == generation) StartWindows(path, preferences, rate, startAt, generation, audioOnly);
             return;
         }
         if (_generation != generation) return;
@@ -81,7 +84,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         var player = new MediaPlayer(engine) { EnableHardwareDecoding = hardware };
         _lastAudioTrack = null;
         Session = new PlaybackSession(player);
-        if (_view != null) _view.MediaPlayer = player;
+        if (!audioOnly) _view!.MediaPlayer = player;
         player.EnableMouseInput = false;
         player.EnableKeyInput = false;
         ConfiguringAudio?.Invoke(player);
@@ -91,12 +94,16 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         });
         player.EncounteredError += (_, _) => Post(() => Failed?.Invoke());
         player.Vout += (_, e) => { if (e.Count > 0) Post(() => HasVideoOutput = true); };
+        // Large Vorbis comments can delay stream discovery until after Playing.
+        // Latch the event just as we latch the first video output.
+        if (audioOnly) player.ESAdded += (_, e) => { if (e.Type == TrackType.Audio) Post(() => HasAudioOutput = true); };
         player.EndReached += (_, _) => Post(() => { HasEnded = true; Finished?.Invoke(); });
         bool started = false;
         player.Playing += (_, _) => Post(() =>
         {
             if (started) return;
             started = true;
+            if (audioOnly && player.AudioTrackCount > 0) HasAudioOutput = true;
             Session!.StartingPlayback = null;
             // Opening may overlap a slideshow start, a mute key or a volume change.
             var (autoPlay, muted, volume) = preferences();
@@ -119,7 +126,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
         if (!player.Play(media)) Post(() => Failed?.Invoke());
     }
 
-    private void StartWindows(string path, Func<(bool AutoPlay, bool Muted, int Volume)> preferences, float rate, long startAt, int generation)
+    private void StartWindows(string path, Func<(bool AutoPlay, bool Muted, int Volume)> preferences, float rate, long startAt, int generation, bool audioOnly)
     {
         var surface = getSurface();
         HardwareRequested = HasEnded = HasVideoOutput = false;
@@ -134,6 +141,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface, bool audioOnl
             var (play, muted, volume) = preferences();
             SetSound(muted, volume);
             HasVideoOutput = !audioOnly;
+            HasAudioOutput = audioOnly;
             Session!.StartingPlayback = null;
             Session.SetPause(!play);
         }), () => Post(() => Failed?.Invoke()), () => Post(() => { HasEnded = true; Finished?.Invoke(); }));

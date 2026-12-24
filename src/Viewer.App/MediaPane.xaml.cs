@@ -26,7 +26,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
     private bool _detailBusy;
     private bool _closed, _busy, _animating, _retry, _repeat, _seeking;
     private ShuffleOrder? _order;
-    private bool _defaultMuted;
+    private bool _defaultMuted, _trackMuted, _audio;
     internal VideoPlayback Video { get; }
     internal Viewport View { get; private set; } = new();
     internal string? Current => _at >= 0 && _at < _files.Length ? _files[_at] : null;
@@ -51,6 +51,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         Header = new OverlayBar(PaneHeader, true);
         Footer = new OverlayBar(PaneFooter, true);
         _defaultMuted = number > 1 || Settings.StartMuted;
+        _trackMuted = number > 1 || Settings.TrackVolume == 0;
         Number.Content = EmptyLabel.Text = number.ToString();
         // LibVLC draws into a native child window. Forward clicks from its
         // transparent input layer as well as both floating toolbars.
@@ -158,19 +159,22 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
                 case "Last" when _files.Length > 0: await Select(_files.Length - 1); break;
                 case "PreviousFolder" or "NextFolder" when Current is string path:
                     var token = _load.Token;
+                    bool album = _audio;
                     var next = await Task.Run(() => FolderCatalog.FindSibling(Path.GetDirectoryName(path)!,
-                        action == "NextFolder" ? 1 : -1, Settings.LoopFolder, token), token);
-                    if (next != null && !token.IsCancellationRequested) await Open(next);
+                        action == "NextFolder" ? 1 : -1, Settings.LoopFolder, token, album), token);
+                    if (next != null && !token.IsCancellationRequested) await Open(next, audioFolder: album);
                     break;
                 case "Mute" when Video.Session != null:
-                    _defaultMuted = Muted = !Muted;
+                    Muted = !Muted;
+                    if (_audio) _trackMuted = Muted;
+                    else _defaultMuted = Muted;
                     Video.SetSound(Muted, Volume);
                     UpdateStatus();
                     break;
                 case "Back5" or "Forward5" when Video.Session != null:
                     Video.Seek(Video.DisplayTime + (action == "Back5" ? -5000 : 5000));
                     break;
-                case "Step" or "StepBack" when Video.Session != null:
+                case "Step" or "StepBack" when Video.Session != null && !_audio:
                     if (Sliding) await Slideshow(false);
                     await Video.StepAsync(action == "Step" ? 1 : -1);
                     UpdateStatus();
@@ -227,7 +231,8 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         catch (Exception ex) { if (!_closed) Status.Text = MainWindow.ErrorReason(ex); }
     }
 
-    private int Volume => Settings.Volume > 0 ? Settings.Volume : ViewerSettings.DefaultVolume;
+    private int Volume => _audio ? (Settings.TrackVolume > 0 ? Settings.TrackVolume : 30) :
+        (Settings.Volume > 0 ? Settings.Volume : ViewerSettings.DefaultVolume);
     private void SeekChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_seeking && !_closed && Video?.Session is { Length: > 0 } player)
@@ -261,6 +266,8 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         _detail.Stop();
         _transport.Stop();
         _animating = _busy = _repeat = false;
+        TrackHost.Content = null;
+        _audio = false;
         _at = -1;
         _files = [];
         VideoStrip.Visibility = Movie.Visibility = Play.Visibility = Sound.Visibility = Empty.Visibility =
@@ -277,7 +284,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         if (!token.IsCancellationRequested) (Window.GetWindow(this) as MainWindow)?.ReleaseWebPhotos();
     }
 
-    internal async Task Open(string input, PlaybackPosition? start = null)
+    internal async Task Open(string input, PlaybackPosition? start = null, bool audioFolder = false)
     {
         if (_closed) return;
         if (MediaLibrary.LocalPath(input) is not { } path) { Status.Text = "로컬 파일만 지원합니다."; return; }
@@ -289,7 +296,8 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         try
         {
             string root = directory ? path : Path.GetDirectoryName(path)!;
-            var files = await Task.Run(() => FolderCatalog.Read([root], false, Settings.Sort, token).Files, token);
+            bool audio = directory ? audioFolder : MediaLibrary.Classify(path) == MediaKind.Audio;
+            var files = await Task.Run(() => FolderCatalog.Read([root], false, Settings.Sort, token, audio).Files, token);
             if (token.IsCancellationRequested) return;
             if (_owner.Comparing) files = files.Where(p => MediaLibrary.Classify(p) == MediaKind.Picture).ToArray();
             int index = directory ? 0 : Array.FindIndex(files, p => string.Equals(path, p, StringComparison.OrdinalIgnoreCase));
@@ -327,6 +335,8 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         _detail.Stop();
         _transport.Stop();
         _retry = _animating = false;
+        TrackHost.Content = null;
+        _audio = false;
         bool replay = start?.Time == 0 && Current == _stamp.Path;
         if (!replay) _repeat = false;
         UpdateRepeat();
@@ -350,16 +360,19 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
             _stamp = FileStamp.Inspect(path);
             var probe = await MediaProbe.ReadAsync(_stamp, token);
             token.ThrowIfCancellationRequested();
-            if (probe.Kind == MediaKind.Video && !_owner.Comparing)
+            if (probe.Kind is MediaKind.Video or MediaKind.Audio && !_owner.Comparing)
             {
                 await stopping;
                 token.ThrowIfCancellationRequested();
-                Muted = start?.Muted ?? _defaultMuted;
-                if (!replay) _repeat = Settings.RepeatVideos;
+                _audio = probe.Kind == MediaKind.Audio;
+                Muted = start?.Muted ?? (_audio ? _trackMuted : _defaultMuted);
+                if (_audio) TrackHost.Content = new TrackView(_reader, _stamp, probe.Format, token);
+                if (!replay) _repeat = !_audio && Settings.RepeatVideos;
                 UpdateRepeat();
                 Seek.Visibility = Visibility.Visible;
                 Message.Visibility = Visibility.Collapsed;
-                VideoStrip.Visibility = Movie.Visibility = Play.Visibility = Sound.Visibility = Visibility.Visible;
+                Movie.Visibility = Show(!_audio);
+                VideoStrip.Visibility = Play.Visibility = Sound.Visibility = Visibility.Visible;
                 await StartVideo(path, start);
                 token.ThrowIfCancellationRequested();
                 if (!_covered) _transport.Start();
@@ -406,7 +419,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
             if (_covered) _resumeVideo = play;
             return (play && !_covered, Muted || _covered, Volume);
         },
-            Settings.Hardware && !_retry, 1, null, start?.Time ?? 0);
+            Settings.Hardware && !_retry, 1, null, start?.Time ?? 0, audioOnly: _audio);
 
     private async void Failed()
     {
@@ -423,13 +436,14 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
             }
             catch (Exception) { if (token.IsCancellationRequested) return; }
         }
-        Error("이 영상을 재생할 수 없습니다.");
+        Error(_audio ? "이 음악을 재생할 수 없습니다." : "이 영상을 재생할 수 없습니다.");
     }
     private void Error(string reason)
     {
         _transport.Stop();
         _animation.Stop();
         _ = Video.StopAsync();
+        TrackHost.Content = null;
         VideoStrip.Visibility = Movie.Visibility = Play.Visibility = Sound.Visibility = Visibility.Collapsed;
         Message.Text = reason;
         Message.Visibility = Visibility.Visible;
@@ -442,9 +456,11 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         if (!_closed && Sliding) await Move(1);
         else if (!_closed && !_covered && _repeat)
         {
-            if (!Video.HasVideoOutput || Video.Session is not { Length: > 0 }) { Error("이 영상을 재생할 수 없습니다."); return; }
+            if ((!Video.HasVideoOutput && !Video.HasAudioOutput) || Video.Session is not { Length: > 0 })
+            { Error("이 파일을 재생할 수 없습니다."); return; }
             await Select(_at, new PlaybackPosition(0, true, Muted));
         }
+        else if (!_closed && !_covered && _audio && Video.HasAudioOutput) await Move(1);
     }
 
     private void UpdateRepeat()

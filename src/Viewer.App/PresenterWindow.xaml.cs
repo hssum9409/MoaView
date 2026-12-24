@@ -44,6 +44,7 @@ internal partial class PresenterWindow : Window
         NextName.Text = Path.GetFileName(path) ?? "목록 끝";
         NextVideo.Text = "";
         if (path == null) return;
+        if (MediaLibrary.Classify(path) == MediaKind.Audio) { NextVideo.Text = "♫  음악"; return; }
         if (MediaLibrary.Classify(path) == MediaKind.Video) { NextVideo.Text = "▶  동영상"; return; }
         try
         {

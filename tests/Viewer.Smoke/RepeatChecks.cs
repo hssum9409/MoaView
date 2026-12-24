@@ -17,6 +17,13 @@ internal static partial class Program
         string clip = Path.Combine(root.FullName, "movie.mp4");
         try
         {
+            string profile = Path.Combine(root.FullName, "settings.json");
+            Check(ViewerSettings.Load(profile, out _).LoopFolder, "A new profile wraps to the first file");
+            File.WriteAllText(profile, "{}");
+            Check(ViewerSettings.Load(profile, out _).LoopFolder, "Profiles without a wrap preference use the new default");
+            File.WriteAllText(profile, """{"LoopFolder":false}""");
+            Check(!ViewerSettings.Load(profile, out _).LoopFolder, "Explicitly disabled wrapping stays off on upgrade");
+            Check(w.WrapNavigation.IsChecked == ViewerSettings.Load(out _).LoopFolder, "Wrap checkbox reflects the saved or default setting");
             // Remove the NETSCAPE loop extension without touching any picture data.
             byte[] gif = File.ReadAllBytes(sample("loop.gif"));
             int start = gif.AsSpan().IndexOf("NETSCAPE2.0"u8) - 3;

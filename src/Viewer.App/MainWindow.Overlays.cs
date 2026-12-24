@@ -112,7 +112,7 @@ public partial class MainWindow
             {
                 _floating.Hide();
                 var pane = deck?.Active;
-                bool video = pane != null ? pane.Video.Session != null : Workspace == null && _video;
+                bool video = pane != null ? pane.Video.Session != null : Workspace == null && HasPlayback;
                 bool play = pane?.CanPlay ?? (video || Workspace == null && _image?.Info.Animated == true);
                 MiniPlay.Visibility = ShowIf(play);
                 MiniSound.Visibility = ShowIf(video);

@@ -110,7 +110,7 @@ public partial class MainWindow
         ApplyDisplay(CurrentDisplay);
         if (_videoPlayer.Session is { } original)
         {
-            _videoPlayer.SetSound(_isMuted, _settings.Volume);
+            _videoPlayer.SetSound(_isMuted, PlaybackVolume);
             if (resumeAt >= 0 && resumeAt < original.Length) _videoPlayer.Seek(resumeAt);
             if (_resumeMovie) _videoPlayer.Resume();
         }
@@ -132,7 +132,7 @@ public partial class MainWindow
             if (!starts.Any(s => string.Equals(Path.GetDirectoryName(s), section.Directory, StringComparison.OrdinalIgnoreCase)))
                 starts.Add(_files[section.Start]);
         }
-        await Task.WhenAll(starts.Select((path, i) => deck.Panes[i].Open(path, i == 0 && _video
+        await Task.WhenAll(starts.Select((path, i) => deck.Panes[i].Open(path, i == 0 && HasPlayback
             ? new PlaybackPosition(_videoPlayer.DisplayTime, _resumeMovie, _isMuted) : null)));
     }
 

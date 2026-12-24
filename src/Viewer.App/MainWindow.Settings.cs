@@ -15,14 +15,14 @@ public partial class MainWindow
         ("Rotate","시계 방향 회전","R"),("FlipX","좌우 반전","H"),("FlipY","상하 반전","V"),
         ("Thumbs","썸네일","T"),("Info","파일 정보","I"),("Mute","음소거","M"),
         ("Step","다음 프레임","OemPeriod"),("Slide","슬라이드쇼","F5"),("Full","전체 화면","F11"),
-        ("Repeat","현재 영상·GIF 반복","L"),("StepBack","이전 프레임","OemComma"),
+        ("Repeat","현재 파일 반복","L"),("StepBack","이전 프레임","OemComma"),
         ("Slower","느리게","OemOpenBrackets"),("Faster","빠르게","OemCloseBrackets"),
         ("RandomPhoto","무작위 사진","S"), ("Library","폴더 및 정렬","Ctrl+G"),
         ("PreviousFolder","이전 폴더","Ctrl+Left"), ("NextFolder","다음 폴더","Ctrl+Right"),
         ("Tools","도구","Ctrl+K"), ("Split2","2분할","Ctrl+D2"), ("Split3","3분할","Ctrl+D3"), ("Split4","4분할","Ctrl+D4"),
-        ("Music","배경음악 목록","Ctrl+M"), ("PlayMusic","음악 재생 / 일시 정지","Ctrl+Shift+M"),
+        ("Music","배경음악 목록","Ctrl+M"), ("PlayMusic","배경음악 재생 / 일시 정지","Ctrl+Shift+M"),
         ("Compare","사진 비교","Ctrl+B"), ("Organize","별점 및 필터","Ctrl+I"), ("Collections","저장한 목록","Ctrl+J"),
-        ("Bookmarks","영상 북마크","B"), ("Favorite","즐겨찾기","F"), ("Hold","보류","P"),
+        ("Bookmarks","영상·음악 북마크","B"), ("Favorite","즐겨찾기","F"), ("Hold","보류","P"),
         .. Enumerable.Range(0, 6).Select(i => ("Stars" + i, i == 0 ? "별점 지우기" : $"별 {i}개", "Shift+D" + i))
     ];
     private static readonly Dictionary<string, string> FixedKeys = new()
@@ -97,7 +97,7 @@ public partial class MainWindow
         _settings.WheelNavigates = InvertWheel.IsChecked == true;
         _settings.AutoPlay = AutoPlay.IsChecked == true;
         bool repeatVideo = RepeatVideos.IsChecked == true, repeatGif = RepeatGifs.IsChecked == true;
-        if (_video && repeatVideo != _settings.RepeatVideos) SetRepeat(repeatVideo);
+        if (_playbackKind == MediaKind.Video && repeatVideo != _settings.RepeatVideos) SetRepeat(repeatVideo);
         if (_image?.Info.AnimatedGif == true && repeatGif != _settings.RepeatGifs) SetRepeat(repeatGif);
         _settings.RepeatVideos = repeatVideo;
         _settings.RepeatGifs = repeatGif;
@@ -118,7 +118,7 @@ public partial class MainWindow
         if (waitForEnd != _settings.WaitForVideoEnd)
         {
             _settings.WaitForVideoEnd = waitForEnd;
-            if (_video) ScheduleSlide();
+            if (HasPlayback) ScheduleSlide();
         }
         if (_settings.AutoHdr != (AutoHdr.IsChecked == true) || _settings.MonitorIcc != (MonitorIcc.IsChecked == true))
         {
@@ -175,7 +175,7 @@ public partial class MainWindow
         if (!hide && name == "Associations") ShowAssociations();
         if (!hide && name == "Collections") { PanelTitle.Text = "저장한 목록"; RefreshLists(); }
         if (!hide && name == "Organize") { PanelTitle.Text = "별점 및 필터"; ShowOrganizer(); }
-        if (!hide && name == "Bookmarks") { PanelTitle.Text = "영상 북마크"; ShowBookmarks(); }
+        if (!hide && name == "Bookmarks") { PanelTitle.Text = "영상·음악 북마크"; ShowBookmarks(); }
     }
 
     private void UpdateInfo()
@@ -213,13 +213,13 @@ public partial class MainWindow
             if (i.Count > 1) Row(i.Animated ? "프레임" : "페이지", $"{i.Count:N0}");
             Row("카메라", i.Camera); Row("촬영일", i.Date); Row("상세 정보", i.Details);
         }
-        else if (_video && _videoPlayer.Session is { } video)
+        else if (HasPlayback && _videoPlayer.Session is { } video)
         {
-            Row("형식", _videoFormat);
+            Row("형식", _mediaFormat);
             Row("해상도", _resolution);
             Row("재생 시간", TimeLabel(video.Length));
             Row("재생 엔진", video.Native == null ? "Windows" : "LibVLC");
-            if (video.Native != null) Row("가속 설정", _videoPlayer.HardwareRequested ? "하드웨어 우선" : "소프트웨어");
+            if (!IsAudio && video.Native != null) Row("가속 설정", _videoPlayer.HardwareRequested ? "하드웨어 우선" : "소프트웨어");
             using var media = video.Native?.Media;
             if (media != null)
             {

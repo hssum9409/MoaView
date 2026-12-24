@@ -40,7 +40,8 @@ internal static partial class Program
         await w.Execute("Settings");
         await Until(() => w.ChangePlayback.IsEnabled && w.ChangePlayback.Content != null, "Settings ready");
         await Until(() => w.UpdateOptions.IsVisible, "Update controls ready");
-        Check(w.AutoUpdateCheck.IsVisible == AppStorage.Installed &&
+        Check(w.AutoUpdateCheck.IsVisible && w.AutoInstallUpdate.IsVisible &&
+            w.AutoInstallUpdate.IsEnabled == (w.AutoUpdateCheck.IsChecked == true) &&
             !w.InstallUpdate.IsVisible && w.CheckUpdate.IsEnabled &&
             w.OpenData.ToolTip as string == ViewerSettings.DataPath, "Correct update and data controls for this distribution");
         w.PlaybackOptions.BringIntoView();
@@ -63,6 +64,7 @@ internal static partial class Program
         Check(w.Picture.Source != null && w.Playback.Session == null, "Switch a paused movie to a photo");
         w.ShowMusic(true);
         var panel = w.Music;
+        double previousVolume = panel.Volume.Value;
         panel.Volume.Value = 0;
         await panel.AddFiles([Path.Combine(Reports, "music", "01 바람.wav")]);
         await Until(() => panel.Audio.Session is { IsPlaying: true, Time: > 120 }, "Audio-only clock");
@@ -82,6 +84,8 @@ internal static partial class Program
         await split.Panes[0].Command("Next");
         Check(split.Panes[1].Video.Session?.IsPlaying == true && panel.Audio.Session?.IsPlaying == true,
             "Picture navigation preserves music and video");
+        await panel.Command("Clear");
+        panel.Volume.Value = previousVolume;
         await w.Execute("Escape");
         if (!windows)
         {

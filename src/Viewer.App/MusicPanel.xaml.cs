@@ -13,7 +13,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
     private readonly ViewerSettings _settings;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly Action _save;
-    private bool _updating = true, _closed, _muted;
+    private bool _updating = true, _closed, _muted, _pausedForTrack;
     private int _version;
     internal VideoPlayback Audio { get; }
     internal MusicQueue Queue { get; } = new();
@@ -24,7 +24,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
         _host = host;
         _settings = settings;
         _save = save;
-        Audio = new VideoPlayback(() => host.Root, audioOnly: true);
+        Audio = new VideoPlayback(() => host.Root);
         host.Playback.ConfigureSibling(Audio);
         InitializeComponent();
         Volume.Value = settings.MusicVolume;
@@ -32,7 +32,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
         _clock.Tick += (_, _) => UpdatePlayer();
         Audio.Finished += async () =>
         {
-            if (_closed) return;
+            if (_closed || _pausedForTrack) return;
             int next = Queue.Next(1, true);
             if (next < 0) await Stop("목록 재생이 끝났습니다.");
             else await Start(next);
@@ -57,6 +57,15 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
         else Status.Text = $"{Queue.Tracks.Count - before}곡을 추가했습니다.";
     }
 
+    internal void PauseForTrack()
+    {
+        // The initial track may still be opening. Its ready callback must not
+        // start the playlist over the newly opened foreground song.
+        _pausedForTrack = true;
+        if (Audio.Session is { WantsPlayback: true } player) player.SetPause(true);
+        UpdatePlayer();
+    }
+
     private void ListSongs()
     {
         Tracks.ItemsSource = Queue.Tracks.Select(p => Path.GetFileName(p)).ToArray();
@@ -67,6 +76,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
     private async Task Start(int index)
     {
         if (_closed || (uint)index >= (uint)Queue.Tracks.Count) return;
+        _pausedForTrack = false;
         int version = ++_version;
         _clock.Stop();
         Queue.Index = index;
@@ -80,7 +90,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
             await Audio.StopAsync();
             if (version != _version || _closed) return;
             if (!File.Exists(file)) { await Stop("음악 파일을 찾을 수 없습니다."); return; }
-            await Audio.StartAsync(file, () => (true, Muted, _settings.MusicVolume), false, 1, null);
+            await Audio.StartAsync(file, () => (!_pausedForTrack, Muted, _settings.MusicVolume), false, 1, null, audioOnly: true);
             if (version != _version || _closed) return;
             Status.Text = "영상 소리와 따로 재생됩니다.";
             _clock.Start();
@@ -194,6 +204,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
                 break;
             case "Next" or "Previous": await Start(Queue.Next(action == "Next" ? 1 : -1, false)); break;
             case "Play":
+                _pausedForTrack = false;
                 if (Audio.Session is { } player && !Audio.HasEnded) player.SetPause(player.IsPlaying);
                 else if (Queue.Current != null) await Start(Tracks.SelectedIndex >= 0 ? Tracks.SelectedIndex : Queue.Index);
                 else await Command("Add");

@@ -94,6 +94,7 @@ internal static partial class Program
 
     private static async Task VerifyOrder(MainWindow w)
     {
+        bool wrap = ViewerSettings.Load(out _).LoopFolder;
         var input = Path.Combine(Samples, "한글 테스트", "01.jpg");
         await w.OpenAsync(input);
         var seen = new HashSet<string> { w.FileTitle.Text };
@@ -112,6 +113,7 @@ internal static partial class Program
         var interval = Require<TextBox>(w, "SlideSeconds");
         try
         {
+            SetCheckBox(w.WrapNavigation, false);
             SetCheckBox(random, true);
             var back = w.FileTitle.Text;
             await w.Execute("Next");
@@ -147,6 +149,12 @@ internal static partial class Program
             await w.Execute("Slide");
             await Task.Delay(1150);
             Check(w.FileTitle.Text == "05.png" && !w.Playback.Initialized, "Stop removes pending slide");
+            SetCheckBox(w.WrapNavigation, true);
+            await w.Execute("Slide");
+            await Until(() => w.FileTitle.Text == "01.jpg" && w.Picture.Source != null, "Loop back to first slide", 3000);
+            Check(w.SlideButton.Content.ToString() == "슬라이드쇼 중지", "Slideshow keeps running across the last file");
+            await w.Execute("Slide");
+            SetCheckBox(w.WrapNavigation, false);
             string folder = Directory.CreateDirectory(Path.Combine(Reports, "slides-" + Guid.NewGuid().ToString("N"))).FullName;
             try
             {
@@ -205,7 +213,7 @@ internal static partial class Program
             SetCheckBox(random, false);
             SetCheckBox(shuffle, false);
             SetCheckBox(only, false);
-            SetCheckBox(w.WrapNavigation, false);
+            SetCheckBox(w.WrapNavigation, wrap);
             interval.Text = "5";
             await w.Execute("HidePanel");
         }

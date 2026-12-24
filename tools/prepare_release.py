@@ -17,7 +17,7 @@ ARTIFACTS = ROOT / "artifacts"
 SUMS = "SHA256SUMS.txt"
 PUBLIC_KINDS = ("samples", "source")
 PRIVATE_KINDS = ("win-x64", *PUBLIC_KINDS)
-INSTALLER_INPUTS = ("MoaView.iss", "SetupWizard.iss", "SetupAssociations.iss", "SetupWizardTests.iss", "BuildInstaller.ps1", "BootstrapInstaller.ps1", "VerifyInstaller.ps1")
+INSTALLER_INPUTS = ("MoaView.iss", "SetupWizard.iss", "UpdateWizard.iss", "SetupAssociations.iss", "SetupWizardTests.iss", "BuildInstaller.ps1", "BootstrapInstaller.ps1", "VerifyInstaller.ps1")
 
 
 def entries(archive, prefix):

@@ -90,6 +90,20 @@ try {
         throw 'Wizard regression test failed.'
     }
     Select-String -LiteralPath $log -Pattern 'PASS ' | ForEach-Object Line
+    # Give the no-payload test runner its own previous version and installation marker.
+    $prior = Join-Path $stage '이전 버전'
+    [IO.Directory]::CreateDirectory($prior) | Out-Null
+    [IO.File]::Copy("$stage\WizardTests.exe", "$prior\MoaView.exe")
+    [IO.File]::Copy($marker, "$prior\MoaView.install")
+    $log = "$stage\UpdateTests.log"
+    $options = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-', '/MOAUPDATE=installed',
+        "/DIR=`"$prior`"", "/LOG=`"$log`"")
+    $test = Start-Process -FilePath "$stage\WizardTests.exe" -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
+    if ($test.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -Pattern 'MoaView update regression passed' -Quiet)) {
+        Get-Content -LiteralPath $log -Tail 24
+        throw 'Update window regression test failed.'
+    }
+    Select-String -LiteralPath $log -Pattern 'PASS ' | ForEach-Object Line
     $options = @('--no-ide-signtools','--quiet',"--define=Payload=$payload","--define=Marker=$marker",
         "--define=Brand=$brand","--define=Notices=$notices","--define=PayloadSize=$payloadBytes","--define=UninstallList=$uninstallList",
         "--define=ManifestHash=$manifest","--define=AppVersion=$version","--output-dir=$stage",
@@ -98,14 +112,15 @@ try {
     if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
     $output = Join-Path $stage "$outputName.exe"
     $info = (Get-Item -LiteralPath $output).VersionInfo
-    if ($info.FileVersionRaw -ne [Version]"$version.0" -or $info.ProductVersion.Trim() -ne $version) {
+    if ($info.FileVersionRaw -ne [Version]"$version.0" -or $info.ProductVersion.Trim() -ne $version -or
+        $info.FileDescription.TrimEnd(' ') -cne 'MoaView Setup (Update v1)') {
         throw "Bad Setup version $($info.FileVersionRaw) / $($info.ProductVersion)."
     }
     & $python -X utf8 -c 'import sys,pathlib; sys.path.insert(0,sys.argv[1]); from verify_public_binary import no_machine_paths; no_machine_paths("Setup.exe",pathlib.Path(sys.argv[2]).read_bytes())' $PSScriptRoot $output
     if ($LASTEXITCODE) { throw 'Installer path scan failed.' }
     [IO.File]::Move($output, $setup)
     $receipt = [ordered]@{}
-    foreach ($script in 'MoaView.iss','SetupWizard.iss','SetupAssociations.iss','SetupWizardTests.iss','BuildInstaller.ps1','BootstrapInstaller.ps1') {
+    foreach ($script in 'MoaView.iss','SetupWizard.iss','UpdateWizard.iss','SetupAssociations.iss','SetupWizardTests.iss','BuildInstaller.ps1','BootstrapInstaller.ps1') {
         $receipt[$script] = (Get-FileHash -LiteralPath "$PSScriptRoot\$script").Hash.ToLowerInvariant()
     }
     $receipt['installer'] = (Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()

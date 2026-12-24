@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     private int[] _pictures = [], _allMedia = [];
     private ShuffleOrder? _photoOrder, _slideOrder;
-    private bool ShuffleEnabled => _slides ? _settings.ShuffleSlides : _settings.ShufflePhotos;
+    private bool ShuffleEnabled => _slides ? _settings.ShuffleSlides : !_audioCatalog && _settings.ShufflePhotos;
 
     private void ResetOrder(string[] files)
     {

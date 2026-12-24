@@ -28,6 +28,8 @@ public partial class MainWindow
         try
         {
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths || !paths.All(MusicQueue.Accepts)) return;
+            // A single drop belongs to the main viewer or the target split pane.
+            if (paths.Length == 1 && !MusicButton.IsMouseOver && !e.KeyStates.HasFlag(DragDropKeyStates.ControlKey)) return;
             e.Handled = true;
             ShowMusic(true);
             await Music.AddFiles(paths);

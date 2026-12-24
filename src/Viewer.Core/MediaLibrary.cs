@@ -1,6 +1,6 @@
 namespace Viewer.Core;
 
-public enum MediaKind { Unknown, Picture, Video }
+public enum MediaKind { Unknown, Picture, Video, Audio }
 public enum MediaSort { Name, NameDescending, Newest, Oldest, Biggest, Smallest }
 
 public static class MediaLibrary
@@ -9,12 +9,15 @@ public static class MediaLibrary
     public const string RawPictures = "*.3fr;*.3pr;*.ari;*.arq;*.arw;*.bay;*.bmq;*.cam;*.cap;*.cine;*.cr2;*.cr3;*.craw;*.crw;*.cs1;*.dc2;*.dcr;*.dcs;*.dng;*.drf;*.eip;*.erf;*.fff;*.gpr;*.ia;*.iiq;*.k25;*.kc2;*.kdc;*.lfp;*.lfr;*.lri;*.mdc;*.mef;*.mfw;*.mos;*.mrw;*.nef;*.nrw;*.obm;*.orf;*.ori;*.pef;*.ptx;*.pxn;*.qtk;*.raf;*.raw;*.rdc;*.rw1;*.rw2;*.rwl;*.rwz;*.sr2;*.srf;*.srw;*.sti;*.x3f";
     public const string AllPictures = Pictures + ";" + RawPictures;
     public const string Videos = "*.mp4;*.m4v;*.mov;*.mkv;*.webm;*.avi;*.wmv;*.mpg;*.mpeg;*.ts;*.m2ts";
-    public const string Filter = "사진 및 동영상|" + AllPictures + ";" + Videos +
-        "|사진|" + AllPictures + "|카메라 RAW|" + RawPictures + "|동영상|" + Videos + "|모든 파일|*.*";
+    public const string AllMedia = AllPictures + ";" + Videos + ";" + MusicQueue.Formats;
+    public const string Filter = "사진, 동영상 및 음악|" + AllMedia +
+        "|사진|" + AllPictures + "|카메라 RAW|" + RawPictures + "|동영상|" + Videos +
+        "|음악|" + MusicQueue.Formats + "|모든 파일|*.*";
     private static readonly HashSet<string> ImageFormats = Extensions(AllPictures);
     private static readonly HashSet<string> RawFormats = Extensions(RawPictures);
     public static bool IsRaw(string file) => RawFormats.Contains(Path.GetExtension(file));
     private static readonly HashSet<string> VideoFormats = Extensions(Videos);
+    private static readonly HashSet<string> AudioFormats = Extensions(MusicQueue.Formats);
     private static HashSet<string> Extensions(string filter) =>
         new(filter.Split(';').Select(x => x[1..]), StringComparer.OrdinalIgnoreCase);
 
@@ -24,14 +27,24 @@ public static class MediaLibrary
     {
         var ext = Path.GetExtension(file);
         return ImageFormats.GetAlternateLookup<ReadOnlySpan<char>>().Contains(ext) ? MediaKind.Picture :
-            VideoFormats.GetAlternateLookup<ReadOnlySpan<char>>().Contains(ext) ? MediaKind.Video : MediaKind.Unknown;
+            VideoFormats.GetAlternateLookup<ReadOnlySpan<char>>().Contains(ext) ? MediaKind.Video :
+            AudioFormats.GetAlternateLookup<ReadOnlySpan<char>>().Contains(ext) ? MediaKind.Audio : MediaKind.Unknown;
     }
+
+    // Opening a song visits its album. Opening a photo must not start playing
+    // the music files that happen to share a folder with it.
+    public static bool IsCandidate(ReadOnlySpan<char> file, bool audioOnly) => Classify(file) switch
+    {
+        MediaKind.Audio => audioOnly,
+        MediaKind.Picture or MediaKind.Video => !audioOnly,
+        _ => false
+    };
 
     public static string[] Sort(IEnumerable<string> paths)
     {
         // A folder is a navigation unit. Do not merge identical file names
         // from different folders into one globally sorted stream.
-        return paths.Where(p => Classify(p) != MediaKind.Unknown)
+        return paths.Where(p => IsCandidate(p, false))
             .GroupBy(p => Path.GetDirectoryName(p), StringComparer.OrdinalIgnoreCase)
             .SelectMany(group => group.Order(Names)).ToArray();
     }

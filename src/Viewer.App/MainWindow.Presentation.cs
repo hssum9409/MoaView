@@ -42,7 +42,7 @@ public partial class MainWindow
 
     private void BeginPresentation()
     {
-        if (_source == null || _index < 0 || _path == null) { Notify("먼저 사진이나 동영상을 열어 주세요."); return; }
+        if (_source == null || _index < 0 || _path == null) { Notify("먼저 사진이나 동영상이나 음악을 열어 주세요."); return; }
         var current = DesktopDisplay.Query(DesktopDisplay.Nearest(_source.Handle));
         var screen = Displays().FirstOrDefault(d => d.Device != current?.Device);
         if (current == null || screen == null)
@@ -84,17 +84,17 @@ public partial class MainWindow
         if (Presenter is not { } desk || _closing) return;
         desk.NowName.Text = FileTitle.Text;
         desk.Current.Source = _image?.Bitmap;
-        desk.NowVideo.Text = _video ? "▶  동영상   " + PositionText.Text : "";
+        desk.NowVideo.Text = HasPlayback ? (IsAudio ? "♫  음악   " : "▶  동영상   ") + PositionText.Text : "";
         int next = ShuffleEnabled ? CurrentOrder(_slides).Peek(!_slides || _settings.LoopFolder) : OrderedTarget(1);
         desk.PreviewNext(next >= 0 && next < _files.Length ? _files[next] : null);
         desk.Position.Text = $"{Counter.Text}   ·   {(_slides ? "자동 넘김" : "수동 넘김")}{(ShuffleEnabled ? "   ·   무작위" : "")}";
         desk.Remaining.Text = _slideTimer.IsEnabled ? $"{Math.Max(0, _scheduledUntil - Environment.TickCount64) / 1000d:F1}초 남음" :
-            _slides && _video && _settings.WaitForVideoEnd ? "영상 끝에서 이동" : "";
+            _slides && HasPlayback && _settings.WaitForVideoEnd ? "재생이 끝나면 이동" : "";
         desk.Run.Content = _slides ? "슬라이드 중지" : "슬라이드 시작";
         desk.Seconds.Text = $"{_settings.Interval}초";
-        desk.Play.IsEnabled = _video || _image?.Info.Animated == true;
-        desk.Mute.IsEnabled = _video;
-        desk.Mute.Content = _video && _isMuted ? "소리 켜기" : "음소거";
+        desk.Play.IsEnabled = HasPlayback || _image?.Info.Animated == true;
+        desk.Mute.IsEnabled = HasPlayback;
+        desk.Mute.Content = HasPlayback && _isMuted ? "소리 켜기" : "음소거";
     }
 
     internal void ValidatePresentation(DesktopDisplay[] available)

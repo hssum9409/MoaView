@@ -10,6 +10,7 @@ internal static partial class Program
 {
     private static async Task VerifyFolders(MainWindow w)
     {
+        bool wrap = ViewerSettings.Load(out _).LoopFolder;
         await w.OpenAsync(Path.Combine(Samples, "한글 테스트", "02.webp"));
         await w.Execute("Library");
         await Capture(w, "folders-single");
@@ -51,7 +52,7 @@ internal static partial class Program
             await w.Execute("NextFolder");
             Check(showing(end), "Skip empty siblings in natural order");
             await w.Execute("NextFolder");
-            Check(showing(end), "Do not wrap past last folder by default");
+            Check(showing(end), "Stay at last folder when wrapping is disabled");
             SetCheckBox(w.WrapNavigation, true);
             await w.Execute("NextFolder");
             Check(showing(one), "Sibling wrap follows folder loop preference");
@@ -114,7 +115,7 @@ internal static partial class Program
             SetCheckBox(w.IncludeChildren, false);
             await Until(() => !items().Contains(child), "Disable recursion");
             await w.Execute("Last");
-            Check(showing(end) && !w.NextButton.IsEnabled, "No wrap at final root by default");
+            Check(showing(end) && !w.NextButton.IsEnabled, "No wrap at final root when disabled");
             SetCheckBox(w.WrapNavigation, true);
             await w.Execute("Next");
             Check(showing(one), "Wrap after final folder");
@@ -152,7 +153,7 @@ internal static partial class Program
             if (w.SlideButton.Content.ToString() == "슬라이드쇼 중지") await w.Execute("Slide");
             w.SlideSeconds.Text = "5";
             SetCheckBox(w.PicturesOnly, false);
-            SetCheckBox(w.WrapNavigation, false);
+            SetCheckBox(w.WrapNavigation, wrap);
             await w.OpenAsync(Path.Combine(Samples, "한글 테스트", "01.jpg"));
             await w.Execute("Sort:Name");
             root.Delete(true);

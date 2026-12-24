@@ -26,12 +26,14 @@ internal static partial class Program
         if (Console.IsOutputRedirected) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         if (args is ["--setup-data"]) return VerifySetupData();
         if (args is ["--update-feed"]) return VerifyUpdateFeed().GetAwaiter().GetResult();
+        var update = args is ["--update-ui", var setup, "now" or "exit"] ? new UpdateFixture(setup) : null;
         if (args is ["--install-playback"] or ["--disable-playback"]) return SwitchPlayback(args[0]);
         if (args is ["--shell-associations", var exe]) return VerifyShellRegistration(exe);
         bool measure = args.Length == 1 && args[0].StartsWith("--startup=", StringComparison.Ordinal);
         long start = measure ? long.Parse(args[0][10..]) : 0;
         string? initialFile = args switch
         {
+            ["--track"] => Path.Combine(Reports, "music", "02 산책.mp3"),
             ["--initial"] => Path.Combine(Samples, "한글 테스트", "01.jpg"),
             ["--initial-broken"] => Path.Combine(Samples, "broken.avif"),
             ["--early-close"] => Path.Combine(Samples, "4000x3000.avif"),
@@ -64,6 +66,8 @@ internal static partial class Program
             {
                 window = new MainWindow(initialFile, first)
                 {
+                    UpdateClient = update == null ? null : update.CreateClient,
+                    CurrentVersion = update == null ? typeof(MainWindow).Assembly.GetName().Version! : new Version(0, 0, 0),
                     WebImportEnabled = args is ["--web-fixtures"],
                     // Synthesized PreviewKeyDown must not inherit a physical Ctrl/Alt key from the desktop.
                     ReadModifiers = static () => ModifierKeys.None,
@@ -96,6 +100,7 @@ internal static partial class Program
                 }
                 if (measure)
                     await MeasureStartup(window, start, () => firstFrame);
+                else if (update != null) await VerifyUpdateUi(window, update, args[2] == "now");
                 else if (args is ["--installed-ui"]) await VerifyInstalledUi(window);
                 else if (args is ["--installed-background"]) await VerifyBackgroundMedia(window);
                 else if (args is ["--public-windows"] or ["--public-extended"]) await VerifyPublic(window, args[0] == "--public-windows");
@@ -111,6 +116,8 @@ internal static partial class Program
                 else if (args is ["--folders"]) await VerifyFolders(window);
                 else if (args is ["--split"]) await VerifySplit(window);
                 else if (args is ["--music"]) await VerifyMusic(window);
+                else if (args is ["--track"]) await VerifyTrack(window);
+                else if (args is ["--track-art", var folder]) await VerifyEmbeddedArt(window, folder);
                 else if (args is ["--web"]) await VerifyPasteOffline(window);
                 else if (args is ["--raw"]) await VerifyRaw(window);
                 else if (args is ["--camera-raw"]) await VerifyCameraFiles();
@@ -141,7 +148,7 @@ internal static partial class Program
             catch (Exception ex) { Console.Error.WriteLine(ex); }
             finally
             {
-                if (window != null)
+                if (window is { IsVisible: true })
                 {
                     if (priorSound.HasValue) SetCheckBox(window.StartWithSound, priorSound.Value);
                     var done = new TaskCompletionSource();

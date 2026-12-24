@@ -201,12 +201,31 @@ function Test-InstalledView([string]$Scenario = '--installed-ui') {
         foreach ($ext in 'exe','dll','runtimeconfig.json','deps.json') { Remove-Item -LiteralPath "$smoke.$ext" }
     }
 }
+function Test-UpdateView {
+    # Both scenarios run off-screen with a local HttpMessageHandler. Only the
+    # disposable copy can set update preferences. No process is launched on exit.
+    $stage = Join-Path $check 'update-ui'
+    if (Test-Path -LiteralPath $stage) { throw 'Update test already exists.' }
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $stage)
+    $portable = Join-Path $stage ([IO.Path]::GetFileNameWithoutExtension($zipName))
+    foreach ($ext in 'dll','exe') { [IO.File]::Copy("$runner\Viewer.Smoke.$ext","$portable\Viewer.Smoke.$ext") }
+    foreach ($ext in 'runtimeconfig.json','deps.json') { [IO.File]::Copy("$portable\MoaView.$ext","$portable\Viewer.Smoke.$ext") }
+    [IO.File]::WriteAllText("$portable\MoaView.UpdateTests",'')
+    foreach ($mode in 'now','exit') {
+        & "$portable\Viewer.Smoke.exe" --update-ui $setup $mode
+        if ($LASTEXITCODE) { throw "Update UI test failed ($mode)." }
+    }
+    $resolved = (Resolve-Path -LiteralPath $stage).Path
+    if ($resolved -ne "$check\update-ui" -or (Get-Item -LiteralPath $resolved).LinkType -or
+        !(Test-Path -LiteralPath "$portable\MoaView.UpdateTests")) { throw 'Unexpected update test location.' }
+    Remove-Item -LiteralPath $resolved -Recurse -Force
+}
 Assert-CleanMachine
 $before = Get-AssociationSnapshot
 $setupHash = Get-Digest $setup
 $zipHash = Get-Digest $zip
 $built = Get-Content -LiteralPath "$builds\$exeName.built.json" -Raw | ConvertFrom-Json -AsHashtable
-foreach ($script in 'MoaView.iss','SetupWizard.iss','SetupAssociations.iss','SetupWizardTests.iss','BuildInstaller.ps1','BootstrapInstaller.ps1') {
+foreach ($script in 'MoaView.iss','SetupWizard.iss','UpdateWizard.iss','SetupAssociations.iss','SetupWizardTests.iss','BuildInstaller.ps1','BootstrapInstaller.ps1') {
     if ($built[$script] -ne (Get-Digest "$PSScriptRoot\$script")) { throw "Rebuild setup after changing $script." }
 }
 if ($setupHash -ne $built.installer -or $zipHash -ne $built.portable -or
@@ -219,6 +238,7 @@ if ($LASTEXITCODE) { throw 'Invalid public ZIP.' }
 Write-Host "Installer logs in $check"
 Push-Location $RepoRoot
 try {
+    Test-UpdateView
     Invoke-InstallerStep 'clean'
     Assert-InstalledFiles
     Test-InstalledView
@@ -280,7 +300,7 @@ try {
     Write-Host 'PASS HKCU uninstall registration removed, unrelated file preserved, no user data, shortcuts or association changes'
     if (!$Directory -and $InstallPlayback) {
         $inputs = [ordered]@{}
-        foreach ($name in 'MoaView.iss','SetupWizard.iss','SetupAssociations.iss','SetupWizardTests.iss','BuildInstaller.ps1','BootstrapInstaller.ps1','VerifyInstaller.ps1') {
+        foreach ($name in 'MoaView.iss','SetupWizard.iss','UpdateWizard.iss','SetupAssociations.iss','SetupWizardTests.iss','BuildInstaller.ps1','BootstrapInstaller.ps1','VerifyInstaller.ps1') {
             $inputs[$name] = Get-Digest "$PSScriptRoot\$name"
         }
         $proof = [ordered]@{version=$version; installer=$setupHash; portable=$zipHash; media=$true; inputs=$inputs}

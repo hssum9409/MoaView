@@ -11,11 +11,12 @@ internal sealed class ViewerSettings
     public bool CompactControls { get; set; }
     public bool AutoHideFullscreen { get; set; } = true;
     public int MusicVolume { get; set; } = 30;
+    public int TrackVolume { get; set; } = 30;
     public MusicRepeat MusicMode { get; set; }
     public bool Checker { get; set; } = true;
     public bool Thumbnails { get; set; }
     public bool DiskCache { get; set; }
-    public bool LoopFolder { get; set; }
+    public bool LoopFolder { get; set; } = true;
     public bool WheelNavigates { get; set; }
     public bool AutoPlay { get; set; } = true;
     public bool RepeatVideos { get; set; } = true;
@@ -47,6 +48,7 @@ internal sealed class ViewerSettings
             s.Interval = Math.Clamp(s.Interval, 1, 120);
             s.Volume = Math.Clamp(s.Volume, 0, 100);
             s.MusicVolume = Math.Clamp(s.MusicVolume, 0, 100);
+            s.TrackVolume = Math.Clamp(s.TrackVolume, 0, 100);
             if (!Enum.IsDefined(s.MusicMode)) s.MusicMode = MusicRepeat.All;
             if (!Enum.IsDefined(s.Sort)) s.Sort = MediaSort.Name;
             s.Keys ??= [];

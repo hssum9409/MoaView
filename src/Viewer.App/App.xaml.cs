@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Windows;
 using Viewer.Core;
 
@@ -7,7 +6,7 @@ namespace Viewer.App;
 
 public partial class Bootstrap : Application
 {
-    internal FileStream? PendingSetup { private get; set; }
+    private (ReleaseUpdates.VerifiedSetup Setup, bool Restart)? _pending;
     private readonly Mutex? _installed = AppStorage.Installed ? new(false, AppStorage.RunningMutex) : null;
     private MainWindow.StartupPhoto? _first = Environment.GetCommandLineArgs() is [_, var file] &&
         !file.StartsWith("--setup-", StringComparison.Ordinal)
@@ -24,6 +23,7 @@ public partial class Bootstrap : Application
         var shell = new MainWindow(e.Args.Length == 1 ? e.Args[0] : null, _first, e.Args.Length > 1 ? e.Args : null);
         _first = null;
         MainWindow = shell;
+        shell.Closed += (_, _) => _pending = shell.PendingUpdate;
         shell.Show();
     }
 
@@ -32,18 +32,11 @@ public partial class Bootstrap : Application
         _installed?.Dispose();
         // Release the running-app mutex after WPF has finished closing video,
         // decoders and the settings store. Other open viewers still own their handles.
-        if (PendingSetup is { } setup)
+        if (_pending is { } pending)
         {
-            using (setup)
+            using (pending.Setup)
             {
-                try
-                {
-                    using var started = Process.Start(new ProcessStartInfo(setup.Name)
-                    {
-                        UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setup.Name)!
-                    });
-                    if (started == null) throw new InvalidOperationException();
-                }
+                try { pending.Setup.Start(pending.Restart); }
                 catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { /* Windows prompt cancelled */ }
                 catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
                 {

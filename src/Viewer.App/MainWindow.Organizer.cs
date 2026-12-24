@@ -112,7 +112,7 @@ public partial class MainWindow
         int offset = section < 0 ? 0 : i - _unfiltered.Sections[section].Start;
         var playback = Workspace is SplitView { Comparing: false, First: { } first } &&
             first.Current == _path && first.Video.Session != null ? first.Video : _videoPlayer;
-        long position = _video && (!playback.HasEnded || playback.DisplayedFrame != null) ? playback.DisplayTime : 0;
+        long position = HasPlayback && (!playback.HasEnded || playback.DisplayedFrame != null) ? playback.DisplayTime : 0;
         return new(name, roots, _recursive, _settings.Sort, _stamp, offset, position);
     }
 
@@ -215,13 +215,14 @@ public partial class MainWindow
         if (_activeList?.Name == selected.Name) selected = _activeList;
         var roots = selected.Roots.Where(p => Path.IsPathFullyQualified(p) && MediaLibrary.LocalPath(p) != null && Directory.Exists(p)).ToArray();
         if (roots.Length == 0) { ListNotice.Text = "저장한 폴더를 찾을 수 없습니다. 위치를 다시 지정하세요."; return; }
-        var catalog = await ScanAsync(roots, selected.Recursive, selected.Sort);
+        bool audio = MediaLibrary.Classify(selected.Last.Path) == MediaKind.Audio;
+        var catalog = await ScanAsync(roots, selected.Recursive, audio, selected.Sort);
         if (catalog == null) return;
-        if (catalog.Files.Length == 0) { ListNotice.Text = "표시할 사진이나 영상이 없습니다."; return; }
+        if (catalog.Files.Length == 0) { ListNotice.Text = "열 수 있는 파일이 없습니다."; return; }
         int target = resume ? selected.Locate(catalog) : 0;
         string next = catalog.Files[target];
         SetSlideshow(false);
-        ChangeRoots(roots, selected.Recursive);
+        ChangeRoots(roots, selected.Recursive, audio);
         _settings.Sort = selected.Sort;
         UpdateSortButtons();
         QueueSave();
@@ -245,11 +246,11 @@ public partial class MainWindow
 
     private void ShowBookmarks(string? selected = null)
     {
-        BookmarkFile.Text = _video ? Path.GetFileName(_path) : "동영상을 열어 주세요.";
+        BookmarkFile.Text = HasPlayback ? Path.GetFileName(_path) : "동영상이나 음악을 열어 주세요.";
         BookmarkNotice.Text = "";
         UpdateRangeButton();
-        RangeButton.IsEnabled = _video;
-        var list = _path == null || !_video ? [] : LibraryData.Bookmarks(_path);
+        RangeButton.IsEnabled = HasPlayback;
+        var list = _path == null || !HasPlayback ? [] : LibraryData.Bookmarks(_path);
         Bookmarks.ItemsSource = list.Select(b => new BookmarkRow(b, $"{TimeLabel(b.Start)}{(b.End.HasValue ? "–" + TimeLabel(b.End.Value) : "")}    {b.Name}")).ToArray();
         int index = list.FindIndex(b => b.Name == selected);
         Bookmarks.SelectedIndex = list.Count == 0 ? -1 : Math.Max(index, 0);
@@ -263,7 +264,7 @@ public partial class MainWindow
 
     private async Task BookmarkCommand(string action)
     {
-        if (!_video || _path == null || _videoPlayer.Session is not { } player) { BookmarkNotice.Text = "동영상을 열어 주세요."; return; }
+        if (!HasPlayback || _path == null || _videoPlayer.Session is not { } player) { BookmarkNotice.Text = "동영상이나 음악을 열어 주세요."; return; }
         if (action == "SaveBookmark")
         {
             long start = _loopA ?? _videoPlayer.DisplayTime;
@@ -297,7 +298,7 @@ public partial class MainWindow
             {
                 long request = _request;
                 await _videoPlayer.StopAsync();
-                if (_selection.IsCurrent(request)) await StartVideo(_path, request, forcePlay: true, startAt: b.Start);
+                if (_selection.IsCurrent(request)) await StartPlayback(_path, request, forcePlay: true, startAt: b.Start);
             }
             else { _videoPlayer.Seek(b.Start); _videoPlayer.Resume(); }
             BookmarkNotice.Text = b.End.HasValue ? "저장한 구간을 반복합니다." : "저장한 시점에서 재생합니다.";

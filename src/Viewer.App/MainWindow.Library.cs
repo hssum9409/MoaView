@@ -10,7 +10,7 @@ public partial class MainWindow
     private string[] _files = [], _roots = [];
     private FolderCatalog _catalog = FolderCatalog.Empty;
     private int _index = -1;
-    private bool _recursive;
+    private bool _recursive, _audioCatalog;
     private readonly HashSet<FileSystemWatcher> _watchers = [];
     private CancellationTokenSource _folderCts = new();
     private CancellationTokenSource? _scan;
@@ -23,7 +23,7 @@ public partial class MainWindow
     internal async Task OpenItemsAsync(string[] inputs, bool append = false)
     {
         if (inputs.Length == 0 || _closing) return;
-        if (inputs.All(MusicQueue.Accepts))
+        if ((inputs.Length > 1 || append) && inputs.All(MusicQueue.Accepts))
         {
             ShowMusic(true);
             await Music.AddFiles(inputs);
@@ -66,10 +66,10 @@ public partial class MainWindow
             // Start decoding a file from Explorer immediately. Loading the
             // sibling index must not block the first image or cause a reopen.
             SetSlideshow(false);
-            ChangeRoots(roots, false);
+            ChangeRoots(roots, false, MediaLibrary.Classify(selected) == MediaKind.Audio);
             SetFiles(FolderCatalog.Empty, null);
             var first = SelectFile(selected);
-            var catalog = await ScanAsync(roots, false);
+            var catalog = await ScanAsync(roots, false, _audioCatalog);
             if (catalog != null)
             {
                 if (!catalog.Files.Contains(selected, StringComparer.OrdinalIgnoreCase))
@@ -93,9 +93,10 @@ public partial class MainWindow
         await OpenRootsAsync(roots, _recursive, append, selected);
     }
 
-    private async Task OpenRootsAsync(string[] roots, bool recursive, bool keepCurrent, string? selected = null)
+    private async Task OpenRootsAsync(string[] roots, bool recursive, bool keepCurrent, string? selected = null, bool audioOnly = false)
     {
-        var catalog = await ScanAsync(roots, recursive);
+        if (keepCurrent) audioOnly = _audioCatalog;
+        var catalog = await ScanAsync(roots, recursive, audioOnly);
         if (catalog == null) return;
         if (catalog.Files.Length == 0)
         {
@@ -105,7 +106,8 @@ public partial class MainWindow
                 OfferSubfolders(roots);
                 return;
             }
-            Notify(catalog.Unreadable.Length > 0 ? "폴더 목록을 읽을 수 없습니다." : "열 수 있는 사진이나 동영상이 없습니다.");
+            Notify(catalog.Unreadable.Length > 0 ? "폴더 목록을 읽을 수 없습니다." :
+                audioOnly ? "열 수 있는 음악이 없습니다." : "열 수 있는 사진이나 동영상이 없습니다.");
             return;
         }
         // Commit only after the new selection yields media. Reordering, adding
@@ -115,7 +117,7 @@ public partial class MainWindow
             ? preferred : catalog.Files[0];
         bool retain = keepCurrent && string.Equals(next, _path, StringComparison.OrdinalIgnoreCase);
         if (!keepCurrent) SetSlideshow(false);
-        ChangeRoots(roots, recursive);
+        ChangeRoots(roots, recursive, audioOnly);
         SetFiles(catalog, next);
         Observe();
         if (!retain) await SelectFile(next, _index);
@@ -123,7 +125,7 @@ public partial class MainWindow
             Notify($"읽을 수 없는 폴더 {catalog.Unreadable.Length:N0}개를 건너뛰었습니다.");
     }
 
-    private async Task<FolderCatalog?> ScanAsync(string[] roots, bool recursive, MediaSort? fixedOrder = null)
+    private async Task<FolderCatalog?> ScanAsync(string[] roots, bool recursive, bool audioOnly, MediaSort? fixedOrder = null)
     {
         _scan?.Cancel();
         using var source = new CancellationTokenSource();
@@ -134,7 +136,7 @@ public partial class MainWindow
             while (true)
             {
                 var order = fixedOrder ?? _settings.Sort;
-                var result = await Task.Run(() => FolderCatalog.Read(roots, recursive, order, ct), ct);
+                var result = await Task.Run(() => FolderCatalog.Read(roots, recursive, order, ct, audioOnly), ct);
                 if (ct.IsCancellationRequested) return null;
                 if (fixedOrder != null || order == _settings.Sort) return result;
             }
@@ -151,7 +153,7 @@ public partial class MainWindow
         }
     }
 
-    private void ChangeRoots(string[] roots, bool recursive)
+    private void ChangeRoots(string[] roots, bool recursive, bool audioOnly = false)
     {
         SaveCheckpoint();
         _activeList = null;
@@ -164,6 +166,7 @@ public partial class MainWindow
         _folderCts = new();
         StopObserving();
         _roots = roots;
+        _audioCatalog = audioOnly;
         ReleaseWebPhotos();
         IncludeChildren.IsChecked = _recursive = recursive;
         _renamed = null;
@@ -257,7 +260,7 @@ public partial class MainWindow
     private void OnFolderChange(object sender, FileSystemEventArgs e)
     {
         if (sender is not FileSystemWatcher watcher) return;
-        if (e is not RenamedEventArgs && MediaLibrary.Classify(e.FullPath) == MediaKind.Unknown &&
+        if (e is not RenamedEventArgs && !MediaLibrary.IsCandidate(e.FullPath, _audioCatalog) &&
             (!watcher.IncludeSubdirectories || e.ChangeType == WatcherChangeTypes.Changed)) return;
         Dispatcher.BeginInvoke(() =>
         {
@@ -279,7 +282,7 @@ public partial class MainWindow
         if (_scan != null) { _refreshTimer.Start(); return; }
         try
         {
-            var catalog = await ScanAsync(_roots, _recursive);
+            var catalog = await ScanAsync(_roots, _recursive, _audioCatalog);
             if (catalog == null || _path == null || Workspace != null) return;
             int oldIndex = _index;
             var path = _renamed ?? _path;
@@ -290,7 +293,7 @@ public partial class MainWindow
             _cache.RemoveWhere(k => _changedPaths.Contains(k.Stamp.Path));
             _small.RemoveWhere(k => _changedPaths.Contains(k.Path));
             _changedPaths.Clear();
-            if (dirty && !_video && _settings.DiskCache && _stamp.Size > 0)
+            if (dirty && !HasPlayback && _settings.DiskCache && _stamp.Size > 0)
             {
                 var stamp = _stamp;
                 int version = _disk.Generation;
@@ -304,7 +307,7 @@ public partial class MainWindow
                 else { await StopCurrent(); ShowError("폴더에 열 수 있는 파일이 없습니다."); }
             }
             else if (FileStamp.Inspect(path) != _stamp) await SelectFile(path);
-            else if (dirty && !_video)
+            else if (dirty && !HasPlayback)
             {
                 if (_image?.Info.Count > 1) _reader.Reset();
                 await SelectFile(path);
@@ -350,8 +353,9 @@ public partial class MainWindow
         ClearOutput();
         _image = null;
         _stamp = default;
-        _video = false;
-        _videoFormat = null;
+        _playbackKind = MediaKind.Unknown;
+        TrackHost.Content = null;
+        _mediaFormat = null;
         _renamed = null;
         _fullRequested = false;
         _animationPlaying = false;
@@ -412,14 +416,20 @@ public partial class MainWindow
                 if (!_selection.IsCurrent(sequence)) return;
                 if (probe.Kind == MediaKind.Unknown)
                     throw new InvalidDataException("지원하지 않는 형식이거나 파일이 손상되었습니다.");
-                if (probe.Kind == MediaKind.Video)
+                if (probe.Kind is MediaKind.Video or MediaKind.Audio)
                 {
-                    _video = true;
-                    _videoFormat = probe.Format;
+                    _playbackKind = probe.Kind;
+                    _mediaFormat = probe.Format;
                     await stop;
                     if (!_selection.IsCurrent(sequence)) return;
                     EndOpening();
-                    await StartVideo(path, sequence, startAt: resume?.ResumeAt(stamp) ?? 0);
+                    if (IsAudio)
+                    {
+                        if (MusicPopup.IsOpen) ShowMusic(false);
+                        _music?.PauseForTrack();
+                        TrackHost.Content = new TrackView(_reader, stamp, probe.Format, token);
+                    }
+                    await StartPlayback(path, sequence, startAt: resume?.ResumeAt(stamp) ?? 0);
                     if (_selection.IsCurrent(sequence) && BookmarksPanel.Visibility == Visibility.Visible) ShowBookmarks();
                     return;
                 }
@@ -465,7 +475,8 @@ public partial class MainWindow
         EndOpening();
         _playTimer.Stop();
         _animateTimer.Stop();
-        _video = false;
+        _playbackKind = MediaKind.Unknown;
+        TrackHost.Content = null;
         ClearOutput();
         _image = null;
         ImageStats.Text = "";
@@ -483,7 +494,7 @@ public partial class MainWindow
         var data = ReadPasteData();
         if (data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
         {
-            if (target == null || files.All(MusicQueue.Accepts)) await OpenItemsAsync(files);
+            if (target == null || files.Length > 1 && files.All(MusicQueue.Accepts)) await OpenItemsAsync(files);
             else await target.Open(files[0]);
             return;
         }

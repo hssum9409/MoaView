@@ -44,7 +44,8 @@ public sealed record SavedList(string Name, string[] Roots, bool Recursive, Medi
         return directory == null ? 0 : directory.Start + Math.Clamp(Offset, 0, directory.Count - 1);
     }
 
-    public long ResumeAt(FileStamp stamp) => stamp == Last && Position > 0 && MediaLibrary.Classify(stamp.Path) == MediaKind.Video ? Position : 0;
+    public long ResumeAt(FileStamp stamp) => stamp == Last && Position > 0 &&
+        MediaLibrary.Classify(stamp.Path) is MediaKind.Video or MediaKind.Audio ? Position : 0;
 
     public SavedList Relink(int index, string replacement)
     {

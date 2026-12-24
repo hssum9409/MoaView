@@ -1,0 +1,48 @@
+<UserControl x:Class="Viewer.App.TrackView" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Focusable="False" IsHitTestVisible="False">
+    <Grid>
+        <Grid.Background>
+            <RadialGradientBrush Center=".5,.41" GradientOrigin=".5,.41" RadiusX=".56" RadiusY=".72">
+                <GradientStop Color="#1D302F" Offset="0"/>
+                <GradientStop Color="#101115" Offset="1"/>
+            </RadialGradientBrush>
+        </Grid.Background>
+        <Viewbox Margin="18" MaxHeight="560" MaxWidth="760" Stretch="Uniform">
+            <StackPanel Width="480">
+                <Grid Height="288">
+                    <Grid x:Name="Record" Width="288" Height="288">
+                        <Ellipse Stroke="#485558" StrokeThickness="1.2">
+                            <Ellipse.Fill>
+                                <LinearGradientBrush StartPoint=".25,0" EndPoint=".75,1">
+                                    <GradientStop Color="#171A1F" Offset="0"/>
+                                    <GradientStop Color="#3D4547" Offset=".28"/>
+                                    <GradientStop Color="#121416" Offset=".5"/>
+                                    <GradientStop Color="#32373F" Offset=".74"/>
+                                    <GradientStop Color="#111315" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <Ellipse Margin="8" Stroke="#90101115" StrokeThickness="3"/>
+                        <Ellipse Margin="20" Stroke="#40525B5F"/>
+                        <Ellipse Margin="34" Stroke="#70101115" StrokeThickness="2"/>
+                        <Ellipse Margin="49" Stroke="#40525B5F"/>
+                        <Ellipse Margin="67" Stroke="#70101115" StrokeThickness="2"/>
+                        <Ellipse Margin="83" Fill="{StaticResource Accent}" Stroke="#121418" StrokeThickness="5"/>
+                        <Ellipse Margin="95" Stroke="#6029443B"/>
+                        <Ellipse Margin="135" Fill="#121418" Stroke="#407460" StrokeThickness="2"/>
+                        <Path Style="{x:Null}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,56"
+                              Fill="#1B3932" Data="M0,0 L0,19 A6,4 0 1 1 -3,15 L-3,-3 L14,-7 L14,11 A6,4 0 1 1 11,7 L11,-1 Z"/>
+                    </Grid>
+                    <Image x:Name="Cover" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                           AutomationProperties.Name="앨범 표지"/>
+                </Grid>
+                <TextBlock x:Name="TrackTitle" Margin="0,22,0,4" FontSize="23" FontWeight="SemiBold"
+                           TextAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Light}"/>
+                <TextBlock x:Name="Album" FontSize="14" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{StaticResource Dim}"/>
+            </StackPanel>
+        </Viewbox>
+    </Grid>
+</UserControl>

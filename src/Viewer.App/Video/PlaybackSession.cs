@@ -37,6 +37,7 @@ internal sealed class PlaybackSession
         _windows.MediaOpened += (_, _) =>
         {
             if (_closed) return;
+            if (_image == null && !_windows.HasAudio) { failed(); return; }
             if (_image != null)
             {
                 if (!_windows.HasVideo || _windows.NaturalVideoWidth <= 0 || _windows.NaturalVideoHeight <= 0)

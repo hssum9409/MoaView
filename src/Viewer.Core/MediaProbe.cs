@@ -20,12 +20,37 @@ public readonly record struct MediaProbe(MediaKind Kind, string Format)
     public static MediaProbe Identify(ReadOnlySpan<byte> data, string path)
     {
         var probe = Identify(data);
+        if (probe.Kind != MediaKind.Picture && MediaLibrary.Classify(path) == MediaKind.Audio)
+            return IdentifyAudio(data[..Math.Min(data.Length, HeaderLimit)], path, probe);
         // Some camera files start with ordinary TIFF, an embedded JPEG or
         // no signature the player can classify. The RAW reader validates them.
         if (MediaLibrary.IsRaw(path) && (probe.Kind == MediaKind.Unknown ||
             probe.Format == "TIFF" || probe.Format == "JPEG" && Path.GetExtension(path).Equals(".raw", StringComparison.OrdinalIgnoreCase)))
             return new(MediaKind.Picture, "RAW");
         return probe;
+    }
+
+    private static MediaProbe IdentifyAudio(ReadOnlySpan<byte> h, string path, MediaProbe container)
+    {
+        static MediaProbe Track(string format) => new(MediaKind.Audio, format);
+        if (h.Length >= 12)
+        {
+            if ((h.StartsWith("RIFF"u8) || h.StartsWith("RF64"u8)) && h[8..].StartsWith("WAVE"u8)) return Track("WAV");
+            if (h.StartsWith("FORM"u8) && (h[8..].StartsWith("AIFF"u8) || h[8..].StartsWith("AIFC"u8))) return Track("AIFF");
+            if (h.StartsWith("fLaC"u8)) return Track("FLAC");
+            if (h.StartsWith("OggS"u8)) return Track(h.IndexOf("OpusHead"u8) >= 0 ? "Opus" : "OGG");
+            if (container.Format == "ASF") return Track("WMA");
+            if (container.Format is "MP4" or "MOV") return Track("M4A");
+            if (h.StartsWith("ID3"u8) && h[3] is >= 2 and <= 4)
+                return Track(Path.GetExtension(path).Equals(".aac", StringComparison.OrdinalIgnoreCase) ? "AAC" : "MP3");
+            if (h[0] == 0xff && (h[1] & 0xe0) == 0xe0)
+            {
+                if ((h[1] & 0xf6) == 0xf0) return Track("AAC");
+                if ((h[1] & 6) == 2 && (h[1] & 0x18) != 8 && (h[2] & 0xf0) != 0xf0 && (h[2] & 12) != 12)
+                    return Track("MP3");
+            }
+        }
+        return new(MediaKind.Unknown, "");
     }
 
     public static MediaProbe Identify(ReadOnlySpan<byte> data)
