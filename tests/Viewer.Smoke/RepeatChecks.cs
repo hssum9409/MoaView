@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -8,6 +9,71 @@ namespace Viewer.Smoke;
 
 internal static partial class Program
 {
+    private static void VerifyWrapUpgrade(string directory)
+    {
+        string profile = Path.Combine(directory, "settings.json");
+        var fresh = ViewerSettings.Load(profile, out _, persistUpgrade: true);
+        Check(fresh.LoopFolder && !File.Exists(profile), "A new profile wraps without creating a settings file");
+        fresh.LoopFolder = false;
+        Check(fresh.Save(profile) && !ViewerSettings.Load(profile, out _).LoopFolder,
+            "A new user's first opt-out survives the next launch");
+        File.WriteAllText(profile, "{}");
+        Check(ViewerSettings.Load(profile, out _).LoopFolder, "Profiles without a wrap preference use the new default");
+        const string legacy = """{"LoopFolder":false,"Volume":17,"RepeatVideos":false,"Interval":9,"Other":{"custom":"기존 값"}}""";
+        File.WriteAllText(profile, legacy);
+        var previous = ViewerSettings.Load(profile, out var warning, persistUpgrade: true);
+        Check(warning == null && previous is { LoopFolder: true, Volume: 17, RepeatVideos: false, Interval: 9 },
+            "Enable wrapping once for existing users without changing other preferences");
+        using (var saved = JsonDocument.Parse(File.ReadAllText(profile)))
+            Check(saved.RootElement.GetProperty("LoopFolder").GetBoolean() &&
+                saved.RootElement.GetProperty("LoopFolderDefaultApplied").GetBoolean() &&
+                saved.RootElement.GetProperty("Other").GetProperty("custom").GetString() == "기존 값",
+                "The first launch stores the new value and preserves unknown settings");
+        previous = ViewerSettings.Load(profile, out _, persistUpgrade: true);
+        var second = ViewerSettings.Load(profile, out _, persistUpgrade: true);
+        previous.LoopFolder = false;
+        Check(previous.Save(profile), "Save a manual opt-out");
+        string optedOut = File.ReadAllText(profile);
+        Check(!ViewerSettings.Load(profile, out _, persistUpgrade: true).LoopFolder && File.ReadAllText(profile) == optedOut,
+            "Opting out after migration survives subsequent launches without rewriting the file");
+        second.Interval = 12;
+        Check(second.Save(profile) && ViewerSettings.Load(profile, out _) is { LoopFolder: false, Interval: 12 },
+            "An unrelated save in a second window keeps the first window's opt-out");
+        previous.LoopFolder = true;
+        Check(previous.Save(profile) && ViewerSettings.Load(profile, out _).LoopFolder,
+            "An explicit change in the first window can enable wrapping again");
+        const string alreadyOn = """{"LoopFolder":true,"Volume":15}""";
+        File.WriteAllText(profile, alreadyOn);
+        var enabled = ViewerSettings.Load(profile, out warning, persistUpgrade: true);
+        Check(warning == null && enabled is { LoopFolder: true, LoopFolderDefaultApplied: true } &&
+            File.ReadAllText(profile) == alreadyOn, "An existing ON preference needs no disk rewrite");
+        enabled.LoopFolder = false;
+        Check(enabled.Save(profile) && !ViewerSettings.Load(profile, out _, persistUpgrade: true).LoopFolder,
+            "Previously enabled users can still opt out");
+        File.WriteAllText(profile, legacy);
+        using (File.Open(profile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Check(ViewerSettings.Load(profile, out warning, persistUpgrade: true).LoopFolder && warning != null &&
+                File.ReadAllText(profile) == legacy && !Directory.EnumerateFiles(directory, "*.tmp").Any(),
+                "Locked settings stay intact and leave no partial writes");
+        Check(ViewerSettings.Load(profile, out warning, persistUpgrade: true).LoopFolder && warning == null &&
+            File.ReadAllText(profile) != legacy, "Retry an incomplete migration on the next writable launch");
+        File.WriteAllText(profile, "{");
+        Check(ViewerSettings.Load(profile, out warning, persistUpgrade: true).LoopFolder && warning != null &&
+            File.ReadAllText(profile) == "{", "Do not overwrite damaged settings on launch");
+        byte[] invalidUtf8 = [.. "{\"LoopFolder\":false,\"Text\":\""u8, 0xff, .. "\"}"u8];
+        foreach (bool bom in new[] { false, true })
+        {
+            var encoding = new System.Text.UTF8Encoding(bom);
+            byte[] broken = [.. encoding.Preamble, .. invalidUtf8];
+            File.WriteAllBytes(profile, broken);
+            Check(ViewerSettings.Load(profile, out warning, persistUpgrade: true).LoopFolder && warning != null &&
+                File.ReadAllBytes(profile).SequenceEqual(broken), $"Leave invalid UTF-8 intact (BOM={bom})");
+            File.WriteAllText(profile, legacy, encoding);
+            Check(ViewerSettings.Load(profile, out warning, persistUpgrade: true).LoopFolder && warning == null &&
+                File.ReadAllText(profile) != legacy, $"Upgrade valid UTF-8 (BOM={bom})");
+        }
+    }
+
     private static async Task VerifyRepeatDefaults(MainWindow w)
     {
         static bool on(Button button) => AutomationProperties.GetItemStatus(button) == "반복 켜짐";
@@ -17,12 +83,7 @@ internal static partial class Program
         string clip = Path.Combine(root.FullName, "movie.mp4");
         try
         {
-            string profile = Path.Combine(root.FullName, "settings.json");
-            Check(ViewerSettings.Load(profile, out _).LoopFolder, "A new profile wraps to the first file");
-            File.WriteAllText(profile, "{}");
-            Check(ViewerSettings.Load(profile, out _).LoopFolder, "Profiles without a wrap preference use the new default");
-            File.WriteAllText(profile, """{"LoopFolder":false}""");
-            Check(!ViewerSettings.Load(profile, out _).LoopFolder, "Explicitly disabled wrapping stays off on upgrade");
+            VerifyWrapUpgrade(root.FullName);
             Check(w.WrapNavigation.IsChecked == ViewerSettings.Load(out _).LoopFolder, "Wrap checkbox reflects the saved or default setting");
             // Remove the NETSCAPE loop extension without touching any picture data.
             byte[] gif = File.ReadAllBytes(sample("loop.gif"));

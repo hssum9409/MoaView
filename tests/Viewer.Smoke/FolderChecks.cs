@@ -40,6 +40,7 @@ internal static partial class Program
             SetCheckBox(w.ShufflePhotos, false);
             SetCheckBox(w.ShuffleSlides, false);
             SetCheckBox(w.WrapNavigation, false);
+            await Until(() => !ViewerSettings.Load(out _).LoopFolder, "Turning off wrapping in settings survives a reload");
             await w.Execute("Sort:Name");
             await w.OpenAsync(two);
             Check(w.FolderSteps.IsVisible, "Single photo exposes adjacent folder actions");

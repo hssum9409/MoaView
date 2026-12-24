@@ -55,7 +55,7 @@ internal static partial class Program
             string data = Directory.CreateDirectory(Path.Combine(source, "Data")).FullName;
             string settings = Path.Combine(data, "settings.json");
             string library = Path.Combine(data, "library.sqlite");
-            File.WriteAllText(settings, """{"Volume":17,"CheckForUpdates":true,"CompactControls":true,"Interval":13}""");
+            File.WriteAllText(settings, """{"LoopFolder":false,"Volume":17,"CheckForUpdates":true,"CompactControls":true,"Interval":13}""");
             File.WriteAllText(Path.Combine(data, "thumbs.sqlite"), "stale");
             File.WriteAllText(Path.Combine(data, "unexpected.dll"), "unknown");
             var profile = new LibraryStore(library);
@@ -68,7 +68,12 @@ internal static partial class Program
             string destination = Path.Combine(test.FullName, "설치판");
             PortableImport.Copy(source, destination);
             var imported = new LibraryStore(Path.Combine(destination, "library.sqlite"));
-            var prefs = ViewerSettings.Load(Path.Combine(destination, "settings.json"), out var warning);
+            string importedSettings = Path.Combine(destination, "settings.json");
+            var prefs = ViewerSettings.Load(importedSettings, out var warning);
+            using (var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(importedSettings)))
+                Check(prefs.LoopFolder && saved.RootElement.GetProperty("LoopFolder").GetBoolean() &&
+                    saved.RootElement.GetProperty("LoopFolderDefaultApplied").GetBoolean(),
+                    "Enable wrapping when importing an older portable profile");
             Check(warning == null && prefs is { Volume: 17, CompactControls: true, Interval: 13 } &&
                 !File.ReadAllText(Path.Combine(destination, "settings.json")).Contains("CheckForUpdates") &&
                 !File.Exists(Path.Combine(destination, "automatic-update-check")),
@@ -81,6 +86,13 @@ internal static partial class Program
             try { PortableImport.Copy(data, destination); throw new Exception("Overwrote existing profile"); }
             catch (IOException) { }
             Check(imported.Marks().Count == 1, "Refuses to overwrite an installed profile");
+
+            prefs.LoopFolder = false;
+            File.WriteAllText(settings, System.Text.Json.JsonSerializer.Serialize(prefs));
+            string optedOut = Path.Combine(test.FullName, "전환 후 포터블");
+            PortableImport.Copy(data, optedOut);
+            Check(!ViewerSettings.Load(Path.Combine(optedOut, "settings.json"), out _, persistUpgrade: true).LoopFolder,
+                "Import preserves a wrap opt-out made after migration");
 
             string invalid = Path.Combine(test.FullName, "invalid");
             File.WriteAllText(settings, "{");
