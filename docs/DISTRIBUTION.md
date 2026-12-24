@@ -1,6 +1,6 @@
 # MoaView Windows x64 배포 조건
 
-## 0.8.1 공개용 구성
+## 0.9.0 공개용 구성
 
 공개 배포를 위한 기술 검토 기록이다. 공개 ZIP에는 `tools/Package.ps1 -Public`으로 만든 실행 파일을 사용한다. `-Public`을 생략하면 기존 로컬 검증용 패키지가 생성된다. 두 패키지의 파일명은 같을 수 있어 결과 폴더와 승인된 파일 구성을 모두 검사한다. [수동 게시 절차](RELEASING.md)를 참고한다.
 
@@ -8,18 +8,24 @@
 |---|---|
 | 사용자별 설치 파일 | [Inno Setup 7.1.1](https://jrsoftware.org/inno-setup/)의 수정하지 않은 설치 엔진을 사용한다. [사용 조건](https://jrsoftware.org/files/is/license.txt)에 따라 원래 저작권과 웹 주소 표시를 유지한다. 설치본은 공개 포터블과 같은 파일, 설치 표식과 제거 프로그램으로 구성된다. 설치 도구 입력과 사용법은 소스 ZIP에 있다. |
 | 사용자 경로와 기호 | Release 빌드에서 내장 PDB를 끄고, 개발 PC 경로가 남았던 로컬 FFmpeg DLL을 제외한다. 압축을 풀어 앱·문서의 사용자 경로와 내장 디버그 정보, 원본 소스 압축 파일의 SHA-256을 검사한다. |
-| 영상과 배경음악 | 기본 재생은 Windows에 맡긴다. 기존 네이티브 LibVLC 본체와 플러그인 152개는 ZIP에 포함하지 않는다. 모듈별 조건은 [VideoLAN 안내](https://github.com/videolan/vlc/blob/master/doc/standalone/libvlc.md#license)를 따른다. |
+| 영상과 음악 | 기본 재생은 Windows에 맡긴다. 기존 네이티브 LibVLC 본체와 플러그인 152개는 ZIP에 포함하지 않는다. 모듈별 조건은 [VideoLAN 안내](https://github.com/videolan/vlc/blob/master/doc/standalone/libvlc.md#license)를 따른다. |
 | LibVLCSharp 3.10.2 | 관리형 바인딩 두 DLL은 [지정 리비전](https://github.com/videolan/libvlcsharp/tree/3082c09ca955131c705fc4767fde03e9c4a14999)의 데스크톱 소스로 빌드한다. 소스·라이선스·교체용 빌드 프로젝트와 사용법을 `licenses/LibVLCSharp-source.zip`에 넣는다. |
 | HEIC | 기본 모드는 [Windows WIC](https://learn.microsoft.com/en-us/windows/win32/wic/heif-codec)를 사용한다. 선택 설치용 `extensions/heif.dll`은 libde265와 인코더를 제외한 libheif 1.23.7이다. 외부 디코더를 사용하는 인터페이스와 라이브러리 소스, 빌드 방법은 `licenses/heif-source` 및 `COMPONENTS.txt`에 있다. |
 | 프레임 이동 | [Media Foundation](https://learn.microsoft.com/en-us/windows/win32/medfound/supported-media-formats-in-media-foundation)용 도우미와 선택 설치용 도우미를 분리한다. 후자의 빌드에 사용한 FFmpeg 8.1.4 입력은 `licenses/ffmpeg-source`에 있다. 외부에서 받는 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45) 8.1 계열 바이너리와는 리비전이 다르며 해당 바이너리는 첨부하지 않는다. |
 | 카메라 RAW | [LibRaw](https://www.libraw.org/about)의 LGPL 2.1 선택지를 적용하고 `LibRaw.dll`을 `MoaRaw.dll`에서 분리했다. `licenses/raw-source`에 소스와 빌드 스크립트를 넣었다. DCB·X3F·DNG 관련 고지와 libjpeg-turbo, IJG, zlib, GoPro VC-5 고지를 제공한다. OpenMP와 `vcomp140.dll` 의존성은 제거했다. |
 | 나머지 의존성 | .NET 10과 Windows Desktop, AngleSharp, SQLite 계열의 승인된 255개 런타임 파일과 외부 고지문 17개를 경로·SHA-256 목록으로 대조한다. libavif, dav1d, WebP 및 Little CMS의 라이선스와 WebP 추가 특허 고지를 포함한다. |
 
-### 설치판 업데이트
+### 설치판과 포터블 업데이트
 
 설치판은 `%LOCALAPPDATA%\Programs\MoaView`를 기본 실행 위치로 사용한다. 데이터는 `%LOCALAPPDATA%\MoaView`에 별도 저장한다. 포터블판은 기존처럼 실행 파일 옆 `Data`를 사용한다. 제거 시 사용자 데이터는 삭제하지 않는다. 설치 시 가져오기는 새 프로필에만 적용하며 임의 DLL이나 캐시는 복사하지 않는다. 사용자 선택으로 포터블 데이터를 가져오면 현재 Windows 계정의 기존 모아뷰 등록도 함께 이전한다. Windows의 기본 앱 선택은 바꾸지 않는다.
 
-두 버전에서 사용자가 버전 확인을 요청할 수 있다. 마법사 또는 설치판 F2에서 하루 한 번 확인을 켜면 실행 시 같은 요청을 보낸다. [GitHub 정식 릴리스 API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)에서 공개된 버전과 자산 정보를 받는다. 설치는 사용자가 승인한 경우에만 시작한다. 크기와 API의 SHA-256, 같은 릴리스의 체크섬을 확인한다. 이 검사는 파일 손상·교체를 감지하지만 GitHub 게시자 계정 자체의 침해까지 판별하지는 못한다.
+기존 설치판보다 높은 버전의 설치 파일을 직접 열면 전용 업데이트 화면에 두 버전을 표시한다. 0.8.0·0.8.1이 넘겨준 설치 파일도 같은 경로를 사용한다. 처음 설치하거나 같은 버전을 다시 설치할 때는 설치 마법사가 열린다.
+
+두 배포판 모두 F2에서 직접 확인할 수 있다. 새 대화형 설치와 포터블은 시작 시 확인이 기본이다. 기존 설치판의 선택은 유지하고 무인 설치는 지정하지 않으면 새로 켜지 않는다. 실행 중 6시간마다 [GitHub 정식 릴리스 API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)를 조회한다. 최근 15분 내 최신 상태를 확인했으면 자동 요청을 생략한다. 네트워크 오류는 다음 실행 또는 15분 뒤 다시 확인한다. 자동 설치는 별도로 켜야 하며 포터블의 선택을 설치판에 가져오지 않는다.
+
+앱은 정식 버전의 설치 파일과 체크섬 목록을 대상으로 크기, API의 SHA-256, 목록의 단일 체크섬, 설치 파일 버전과 업데이트 지원 표시를 확인한다. 검증된 파일을 읽기 전용으로 열어 교체를 막고 Windows의 다운로드 출처 표시를 유지한 채 실행한다. 이 검사는 파일 손상과 교체를 감지한다. GitHub 게시 계정 자체의 침해를 판별하는 수단은 아니다.
+
+‘지금 업데이트’는 재실행을 요청한다. ‘종료할 때 자동 업데이트’는 준비가 끝난 뒤 마지막 창을 닫을 때 설치하고 종료한다. [Inno Setup 무인 실행](https://jrsoftware.org/ishelp/topic_setupcmdline.htm) 시 기존 폴더, 배포판과 이전 버전을 검사한다. 파일 목록을 대조한 뒤 새 프로그램을 실행 검사하고 실패하면 이전 파일을 복원한다. 포터블은 [제거 프로그램 생성](https://jrsoftware.org/ishelp/topic_setup_uninstallable.htm)과 제거 등록을 건너뛰고 설치판 표시 파일을 만들지 않는다. 두 방식 모두 바로 가기와 연결 설정을 다시 선택하지 않는다.
 
 ### 고지 및 열람
 
