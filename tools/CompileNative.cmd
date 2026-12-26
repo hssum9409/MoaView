@@ -24,6 +24,8 @@ if errorlevel 1 exit /b 1
 cmake --build .tools\wp-build -j 4 --target webpdecoder webpdemux
 if errorlevel 1 exit /b 1
 if "%1"=="libs" exit /b 0
+cl /nologo /LD /MT /EHsc /O2 /W4 /std:c++17 /utf-8 /Fo.tools\native\MoaPdf.obj src\Native\MoaPdf.cpp windowsapp.lib shlwapi.lib shcore.lib /link /OUT:.tools\native\MoaPdf.dll /IMPLIB:.tools\native\MoaPdf.lib
+if errorlevel 1 exit /b 1
 cl /nologo /LD /MT /EHsc /O2 /W4 /std:c++17 /utf-8 /Fo.tools\native\MoaDisplay.obj src\Native\MoaDisplay.cpp d3d11.lib d2d1.lib dxgi.lib shcore.lib user32.lib gdi32.lib /link /OUT:.tools\native\MoaDisplay.dll /IMPLIB:.tools\native\MoaDisplay.lib
 if errorlevel 1 exit /b 1
 cl /nologo /LD /MT /EHsc /O2 /W4 /std:c++17 /utf-8 /I".tools\imaging\include" /Fo.tools\native\MoaHeif.obj src\Native\MoaHeif.cpp .tools\imaging\lib\heif.lib /link /OUT:.tools\native\MoaHeif.dll /IMPLIB:.tools\native\MoaHeif.lib

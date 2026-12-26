@@ -42,7 +42,7 @@ function Get-AssociationSnapshot {
             $state += "$path/$name=$($item.GetValue($name))"
         }
     }
-    foreach ($format in '.jpg','.png','.raw','.cr3','.avif','.mp4','.gif') {
+    foreach ($format in '.jpg','.png','.raw','.cr3','.avif','.mp4','.gif','.epub','.pdf') {
         $path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$format\UserChoice"
         if (Test-Path -LiteralPath $path) { $state += "$format=$((Get-Item -LiteralPath $path).GetValue('ProgId'))" }
     }

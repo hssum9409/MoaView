@@ -19,7 +19,7 @@ public sealed record PictureInfo(string Format, int Width, int Height, int Count
         RawRendering.PreviewOnly => Format + " · 미리보기만",
         _ => Format
     };
-    public bool Animated => Count > 1 && Format != "TIFF";
+    public bool Animated => Count > 1 && Format is not ("TIFF" or "PDF");
     public bool AnimatedGif => Animated && Format == "GIF";
     public int PlaybackLimit(bool repeatGif) => AnimatedGif ? (repeatGif ? 0 : 1) : Plays;
     public bool Hdr => Transfer is 16 or 18;

@@ -1,4 +1,4 @@
-# Repackage only the self-contained public portable ZIP. Never harvest a developer's build directory.
+﻿# Repackage only the self-contained public portable ZIP. Never harvest a developer's build directory.
 param([ValidatePattern('^[\w-][\w.-]*$')][string]$Name)
 . "$PSScriptRoot\Environment.ps1"
 $version = ([xml](Get-Content -LiteralPath "$RepoRoot\Directory.Build.props" -Raw)).Project.PropertyGroup.Version
@@ -67,7 +67,7 @@ try {
     [IO.File]::WriteAllLines($uninstallList, [string[]]$entries, [Text.Encoding]::UTF8)
     # Generate the wizard choices from exactly the extension list in the audited app.
     $library = Get-Content -LiteralPath "$RepoRoot\src\Viewer.Core\MediaLibrary.cs" -Raw
-    $formats = foreach ($group in 'Pictures','RawPictures','Videos') {
+    $formats = foreach ($group in 'Pictures','RawPictures','Videos','Ebooks') {
         $match = [regex]::Match($library, ('public const string ' + $group + ' = "([^"]+)";'))
         if (!$match.Success -or $match.Groups[1].Value -notmatch '^\*\.[a-z0-9]+(;\*\.[a-z0-9]+)*$') {
             throw "Cannot read $group from MediaLibrary.cs."

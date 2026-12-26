@@ -6,7 +6,7 @@ begin
   Registered.Clear;
   if not RegQueryStringValue(HKCU, 'Software\MoaView\Capabilities', 'MoaViewExecutable', Owner) or
      (Trim(Owner) = '') then Exit;
-  for I := 0 to 2 do
+  for I := 0 to 3 do
     for J := 0 to Groups[I].Count - 1 do begin
       Ext := Groups[I][J];
       if RegQueryStringValue(HKCU, 'Software\MoaView\Capabilities\FileAssociations', Ext, Prog) and
@@ -28,7 +28,7 @@ begin
   UpdatingFormats := True;
   try
     Other := HasRegistration;
-    for I := 0 to 2 do begin
+    for I := 0 to 3 do begin
       Saved := 0;
       Extra := 0;
       for J := 0 to Groups[I].Count - 1 do begin
@@ -57,7 +57,7 @@ begin
     end else begin
       if Other then FormatHeading.Caption := '기존 연결 ' + IntToStr(Registered.Count) + '개를 설치판으로 가져옵니다'
       else FormatHeading.Caption := '기존 연결 ' + IntToStr(Registered.Count) + '개를 유지합니다';
-      if Registered.Count = Groups[0].Count + Groups[1].Count + Groups[2].Count then
+      if Registered.Count = Groups[0].Count + Groups[1].Count + Groups[2].Count + Groups[3].Count then
         FormatDetail.Caption := '지원하는 모든 확장자가 이미 등록되어 있습니다. 아래에서 목록을 확인할 수 있습니다.'
       else FormatDetail.Caption := '기존 항목은 그대로 유지됩니다. 추가로 연결할 형식만 선택하세요.';
     end;
@@ -143,19 +143,21 @@ begin
   end;
 end;
 
-procedure FormatTile(I, X, W: Integer; const Kind, Examples, Extensions: String);
-var Tile: TPanel;
+procedure FormatTile(I, X, Y, W: Integer; const Kind, Examples, Extensions: String);
+var Tile: TPanel; Summary: TLabel;
 begin
   Groups[I] := TStringList.Create;
   Groups[I].CommaText := Extensions;
-  Tile := Area(Associations.Surface, X, 181, W, 138, TileColor);
-  GroupChecks[I] := Choice(Tile, ScaleX(18), 10, W - ScaleX(30), Kind, False);
+  Tile := Area(Associations.Surface, X, Y, W, 76, TileColor);
+  GroupChecks[I] := Choice(Tile, ScaleX(14), 11, W - ScaleX(146), Kind, False);
   GroupChecks[I].Tag := I;
   GroupChecks[I].OnClick := @ToggleGroup;
-  Note(Tile, ScaleX(18), 40, W - ScaleX(28), 22, 9, SecondaryColor, False, Examples);
-  GroupSummary[I] := Note(Tile, ScaleX(18), 65, W - ScaleX(28), 22, 9, Mint, True, '');
-  GroupDetails[I] := ActionButton(Tile, ScaleX(16), 94, W - ScaleX(32), '', @EditFormats);
+  GroupDetails[I] := ActionButton(Tile, W - ScaleX(126), 9, ScaleX(112), '', @EditFormats);
   GroupDetails[I].Tag := I;
+  Note(Tile, ScaleX(14), 45, ScaleX(124), 22, 9, SecondaryColor, False, Examples);
+  Summary := Note(Tile, ScaleX(138), 45, W - ScaleX(152), 22, 9, Mint, True, '');
+  Summary.Alignment := taRightJustify;
+  GroupSummary[I] := Summary;
 end;
 
 procedure BuildAssociations;
@@ -166,16 +168,17 @@ begin
   Associations := CreateCustomPage(Basics.ID, '파일 연결', '');
   W := Associations.SurfaceWidth;
   Title(Associations, '어떤 파일을 연결할까요?', '탐색기에서 ‘연결 프로그램’ 후보로 등록합니다. 기본 앱은 Windows에서 직접 선택합니다.');
-  Box := Area(Associations.Surface, 0, 85, W, 83, TileColor);
-  FormatHeading := Note(Box, ScaleX(20), 13, W - ScaleX(178), 26, 11, Mint, True, '');
-  FormatDetail := Note(Box, ScaleX(20), 45, W - ScaleX(40), 32, 9, SecondaryColor, False, '');
+  Box := Area(Associations.Surface, 0, 85, W, 78, TileColor);
+  FormatHeading := Note(Box, ScaleX(20), 12, W - ScaleX(178), 26, 11, Mint, True, '');
+  FormatDetail := Note(Box, ScaleX(20), 44, W - ScaleX(40), 30, 9, SecondaryColor, False, '');
   MoveOnlyButton := ActionButton(Box, W - ScaleX(155), 10, ScaleX(135), '연결만 가져오기', @ToggleMoveOnly);
-  Step := (W + ScaleX(12)) div 3;
-  FormatTile(0, 0, Step - ScaleX(12), '일반 사진', 'JPG · WebP · AVIF', '{#Pictures}');
-  FormatTile(1, Step, Step - ScaleX(12), '카메라 RAW', 'CR3 · NEF · ARW', '{#RawPictures}');
-  FormatTile(2, Step * 2, W - Step * 2, '동영상', 'MP4 · MKV · MOV', '{#Videos}');
-  Box := Area(Associations.Surface, 0, 331, W, 45, SurfaceColor);
-  Defaults := Choice(Box, ScaleX(2), 5, W - ScaleX(8), '설치 완료 후 Windows 기본 앱 설정 열기', False);
+  Step := (W + ScaleX(12)) div 2;
+  FormatTile(0, 0, 172, Step - ScaleX(12), '일반 사진', 'JPG · WebP · AVIF', '{#Pictures}');
+  FormatTile(1, Step, 172, W - Step, '카메라 RAW', 'CR3 · NEF · ARW', '{#RawPictures}');
+  FormatTile(2, 0, 256, Step - ScaleX(12), '동영상', 'MP4 · MKV · MOV', '{#Videos}');
+  FormatTile(3, Step, 256, W - Step, '전자책', 'EPUB · PDF', '{#Ebooks}');
+  Box := Area(Associations.Surface, 0, 338, W, 40, SurfaceColor);
+  Defaults := Choice(Box, ScaleX(2), 7, W - ScaleX(8), '설치 완료 후 Windows 기본 앱 설정 열기', False);
 end;
 
 procedure ShowRegisteredFormats;

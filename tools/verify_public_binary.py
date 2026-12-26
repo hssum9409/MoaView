@@ -27,7 +27,7 @@ ARCHIVES = {
 }
 NATIVE = {
     **{name: "native/" + name for name in ("MoaRaw.dll", "LibRaw.dll", "MoaWebp.dll", "MoaColor.dll",
-                                          "MoaAvif.dll", "MoaDisplay.dll")},
+                                          "MoaAvif.dll", "MoaDisplay.dll", "MoaPdf.dll")},
     "frames/MoaView.FrameReader.exe": "winreader/MoaView.FrameReader.exe",
     "extensions/MoaView.FrameReader.exe": "ffreader/bin/MoaView.FrameReader.exe",
     "extensions/MoaHeif.dll": "public-heif/bin/MoaHeif.dll",

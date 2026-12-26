@@ -5,6 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../BookSamples.cs" Link="BookSamples.cs" />
     <ProjectReference Include="../../src/Viewer.Core/Viewer.Core.csproj" />
     <ProjectReference Include="../../src/Viewer.Web/Viewer.Web.csproj" />
     <ProjectReference Include="../../src/Viewer.Imaging/Viewer.Imaging.csproj" />

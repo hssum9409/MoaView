@@ -35,6 +35,7 @@ internal partial class BookView : UserControl, IWorkspace
         InitializeComponent();
         Footer = new OverlayBar(BookToolbar);
         _archive = archive;
+        Shelf.Visibility = archive == null ? Visibility.Collapsed : Visibility.Visible;
         _repeatGif = repeatGif;
         string? last = null;
         Entries = pictures.Select((picture, i) =>
@@ -144,11 +145,24 @@ internal partial class BookView : UserControl, IWorkspace
         catch (Exception) { if (!token.IsCancellationRequested) Notice.Text = "애니메이션을 표시할 수 없습니다."; }
     }
 
+    internal void Suspend()
+    {
+        _clock.Stop();
+        _load.Cancel();
+        Footer.Hide();
+    }
+
     public async Task Command(string action)
     {
         if (_closed) return;
         switch (action)
         {
+            case "Spread" when Window.GetWindow(this) is MainWindow main:
+                await main.OpenComic(Entries.Select(p => new ArchivePicture(p.Name, p.Ordinal)).ToArray(), _archive, Index);
+                break;
+            case "Shelf" when _archive is { } stamp && Window.GetWindow(this) is MainWindow owner:
+                await owner.BrowseArchive(stamp);
+                break;
             case "Single" or "Continuous": await Show(Index, action == "Continuous"); break;
             case "Previous" or "Next": await Show(Index + (action == "Previous" ? -1 : 1), Vertical); break;
             case "Last" when Vertical && _scroll != null:

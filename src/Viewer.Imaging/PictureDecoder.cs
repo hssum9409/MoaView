@@ -54,7 +54,7 @@ public abstract class PictureDecoder : IDisposable
         return FromPinnedData(data, name);
     }
 
-    private static PictureDecoder FromPinnedData(byte[] data, string path)
+    internal static PictureDecoder FromPinnedData(byte[] data, string path)
     {
         var probe = MediaProbe.Identify(data, path);
         if (probe.Kind != MediaKind.Picture) throw Invalid();

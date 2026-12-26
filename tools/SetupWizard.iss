@@ -12,10 +12,10 @@ var
   Steps: array[0..2] of TLabel;
   StepMark: TPanel;
   StartMenu, Desktop, AutoUpdates, Defaults: TNewCheckBox;
-  GroupChecks: array[0..2] of TNewCheckBox;
-  GroupSummary: array[0..2] of TLabel;
-  GroupDetails: array[0..2] of TNewButton;
-  Groups: array[0..2] of TStringList;
+  GroupChecks: array[0..3] of TNewCheckBox;
+  GroupSummary: array[0..3] of TLabel;
+  GroupDetails: array[0..3] of TNewButton;
+  Groups: array[0..3] of TStringList;
   Registered, Additions: TStringList;
   FormatHeading, FormatDetail: TLabel;
   MoveOnlyButton: TNewButton;

@@ -154,11 +154,13 @@ public partial class MainWindow : Window
                 if (command is not ("Close" or "Previous" or "Next" or "Slide" or "Mute" or "Play" or "First" or "Last" or
                     "Back5" or "Forward5" or "Step" or "StepBack" or "Repeat" or "Longer" or "Shorter" or "RandomPhoto" or "PreviousFolder" or "NextFolder")) return;
             }
-            if (command == "Paste" && Workspace is null or SplitView) { await PasteImage(); return; }
+            if (command == "Paste" && (Workspace is null or SplitView || IsReading)) { await PasteImage(); return; }
             if (Workspace != null && command is not ("Full" or "Minimize" or "Maximize" or "Close") &&
-                !(Workspace is BookView && command is "Open" or "Folder"))
+                !(IsReading && command is "Open" or "Folder" or "Archive"))
             {
+                if (command == "Escape" && Workspace is ReadingView reading && reading.Dismiss()) return;
                 if (command == "Escape" && _full) SetFullscreen(false);
+                else if (command is "Escape" or "ExitWorkspace" && _readers.Count != 0) await ReaderBack();
                 else if (command is "Escape" or "ExitWorkspace") await CloseWorkspace();
                 else await Workspace.Command(command);
                 return;
@@ -171,11 +173,12 @@ public partial class MainWindow : Window
                 case "Open":
                     var open = new OpenFileDialog
                     {
-                        Filter = "사진, 동영상, 음악 및 압축 파일|" + MediaLibrary.AllMedia +
-                        ";*.zip;*.cbz|ZIP 및 CBZ|*.zip;*.cbz|" + MediaLibrary.Filter,
+                        Filter = "사진, 동영상, 음악, 전자책 및 압축 파일|" + MediaLibrary.AllMedia +
+                        ";" + MediaLibrary.Ebooks + ";*.zip;*.cbz|전자책 (EPUB, PDF)|" + MediaLibrary.Ebooks +
+                        "|ZIP 및 CBZ|*.zip;*.cbz|" + MediaLibrary.Filter,
                         CheckFileExists = true,
                         Multiselect = false,
-                        Title = "사진, 동영상, 음악 또는 압축 파일 열기"
+                        Title = "사진, 동영상, 음악, 전자책 또는 압축 파일 열기"
                     };
                     if (open.ShowDialog(this) == true) await OpenAsync(open.FileName);
                     break;
@@ -209,9 +212,19 @@ public partial class MainWindow : Window
                 case "Compare": await CompareSelection(); break;
                 case "Present": BeginPresentation(); break;
                 case "Archive":
-                    var archive = new OpenFileDialog { Filter = "ZIP 및 CBZ|*.zip;*.cbz", Title = "사진 압축 파일 열기" };
-                    if (archive.ShowDialog(this) == true) await OpenArchive(archive.FileName);
+                    var archive = new OpenFileDialog { Filter = "ZIP 및 CBZ|*.zip;*.cbz", Title = "압축 파일 안에서 찾기" };
+                    if (archive.ShowDialog(this) == true)
+                    {
+                        await CloseWorkspace();
+                        if (!_closing) await OpenArchive(archive.FileName, true);
+                    }
                     break;
+                case "Ebook":
+                    var books = new OpenFileDialog { Filter = "전자책 (EPUB, PDF)|" + MediaLibrary.Ebooks,
+                        Title = "전자책 열기", Multiselect = true };
+                    if (books.ShowDialog(this) == true) await OpenItemsAsync(books.FileNames);
+                    break;
+                case "Comics": await ReadVertically(true); break;
                 case "Vertical": await ReadVertically(); break;
                 case "Duplicates":
                     var photos = _files.Where(p => MediaLibrary.Classify(p) == MediaKind.Picture).ToArray();
@@ -232,7 +245,7 @@ public partial class MainWindow : Window
                 case "SaveList" or "UpdateList" or "ResumeList" or "RestartList" or "ForgetList" or "RelinkList":
                     await CollectionCommand(command); break;
                 case "SaveBookmark" or "GoBookmark" or "ForgetBookmark": await BookmarkCommand(command); break;
-                case "SelectAllTypes" or "ClearTypes" or "MovieTypes" or "PictureTypes" or "RawTypes" or "RegisterTypes" or "DefaultApps" or "RefreshTypes":
+                case "SelectAllTypes" or "ClearTypes" or "MovieTypes" or "PictureTypes" or "RawTypes" or "EbookTypes" or "RegisterTypes" or "DefaultApps" or "RefreshTypes":
                     AssociationCommand(command);
                     break;
                 case "CopyPath": if (_path != null) { Clipboard.SetText(_path); Notify("경로를 복사했습니다."); } break;

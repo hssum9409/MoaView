@@ -20,8 +20,10 @@ internal static class Program
         Console.InputEncoding = new UTF8Encoding(false);
         Console.OutputEncoding = new UTF8Encoding(false);
         PictureDecoder? active = null;
-        FileStamp last = default;
-        int lastEntry = -1;
+        BookSource last = default;
+        EpubArchive? epub = null;
+        int lastImage = -1;
+        bool lastPdf = false;
         try
         {
             while (Console.ReadLine() is { } line)
@@ -31,6 +33,8 @@ internal static class Program
                 {
                     active?.Dispose();
                     active = null;
+                    epub?.Dispose();
+                    epub = null;
                     continue;
                 }
                 try
@@ -42,14 +46,28 @@ internal static class Program
                     var stamp = FileStamp.Inspect(path);
                     if (stamp.Size != req.Size || stamp.WriteTime != req.WriteTime)
                         throw new IOException("파일이 변경되었습니다.");
-                    if (active == null || stamp != last || req.ArchiveIndex != lastEntry)
+                    var source = new BookSource(stamp, req.ArchiveIndex);
+                    if (source != last || req.EpubImage < 0)
+                    {
+                        epub?.Dispose();
+                        epub = null;
+                    }
+                    if (active == null || source != last || req.EpubImage != lastImage || req.Pdf != lastPdf)
                     {
                         active?.Dispose();
                         active = null;
-                        active = req.ArchiveIndex < 0 ? PictureDecoder.Open(path)
+                        if (req.Pdf) active = new PdfDecoder(source);
+                        else if (req.EpubImage >= 0)
+                        {
+                            epub ??= new EpubArchive(source);
+                            var data = epub.ReadImage(req.EpubImage, out var name);
+                            active = PictureDecoder.FromPinnedData(data, name);
+                        }
+                        else active = req.ArchiveIndex < 0 ? PictureDecoder.Open(path)
                             : PictureDecoder.OpenArchivePicture(stamp, req.ArchiveIndex);
-                        lastEntry = req.ArchiveIndex;
-                        last = stamp;
+                        last = source;
+                        lastPdf = req.Pdf;
+                        lastImage = req.EpubImage;
                     }
                     // Let WIC write full-resolution images straight to the IPC
                     // buffer. Keep frame buffers for transforms and animations.
@@ -72,7 +90,7 @@ internal static class Program
                         else view.WriteArray(0, frame!.Pixels, 0, length);
                         if (frame?.ScRgb is { } hdr) view.WriteArray(length, hdr, 0, hdr.Length);
                     }
-                    if (info.Count == 1)
+                    if (info.Count == 1 && !req.Pdf)
                     {
                         active.Dispose();
                         active = null;
@@ -84,6 +102,8 @@ internal static class Program
                 {
                     active?.Dispose();
                     active = null;
+                    epub?.Dispose();
+                    epub = null;
                     Reply(new(Error: ex switch
                     {
                         FileNotFoundException or DirectoryNotFoundException => "파일을 찾을 수 없습니다.",
@@ -97,7 +117,7 @@ internal static class Program
                 }
             }
         }
-        finally { active?.Dispose(); }
+        finally { active?.Dispose(); epub?.Dispose(); }
         return 0;
     }
 

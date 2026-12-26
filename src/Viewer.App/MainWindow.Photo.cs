@@ -23,7 +23,8 @@ public partial class MainWindow
     private bool _fullRequested;
     private int _frameIndex, _playedLoops;
 
-    internal static Task<Shown> ReadFrame(DecoderClient client, FileStamp stamp, int index, int maxEdge, CancellationToken token, bool hdr = true, int archiveIndex = -1) =>
+    internal static Task<Shown> ReadFrame(DecoderClient client, FileStamp stamp, int index, int maxEdge, CancellationToken token,
+        bool hdr = true, int archiveIndex = -1, bool pdf = false, int epubImage = -1) =>
         client.ReadMappedAsync(stamp, index, maxEdge, static (reply, view) =>
         {
             // WPF takes a synchronous copy from the mapped section. Avoid an
@@ -33,7 +34,7 @@ public partial class MainWindow
                 address, PixelLimits.Length(reply.Width, reply.Height), reply.Width * 4);
             bitmap.Freeze();
             return new Shown(reply.Info!, bitmap, reply.Delay, reply.CopyScRgb(view));
-        }, token, includeHdr: hdr, archiveIndex: archiveIndex);
+        }, token, includeHdr: hdr, archiveIndex: archiveIndex, pdf: pdf, epubImage: epubImage);
 
     private int PreviewEdge()
     {

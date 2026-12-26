@@ -6,8 +6,10 @@
         <Border x:Name="BookToolbar" ButtonBase.Click="OnAction" DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="{StaticResource Bar}" Padding="12,10">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Button x:Name="Shelf" Tag="Shelf" Content="목록" ToolTip="압축 안의 사진, 영상과 전자책"/>
                     <Button Tag="Single" x:Name="One" Content="한 장씩"/>
-                    <Button Tag="Continuous" x:Name="Many" Content="세로 이어보기"/>
+                    <Button Tag="Spread" Content="두 쪽" ToolTip="만화책으로 펼쳐 보기"/>
+                    <Button Tag="Continuous" x:Name="Many" Content="세로" ToolTip="세로 이어보기"/>
                     <Border Style="{StaticResource Divider}"/>
                     <Button Tag="Previous" ToolTip="이전 사진 (←)"><Path Data="M13 1L4 10L13 19" Height="14"/></Button>
                     <TextBox x:Name="Jump" Style="{StaticResource Input}" Margin="3,0,5,0" Width="56" TextAlignment="Center" MaxLength="7"

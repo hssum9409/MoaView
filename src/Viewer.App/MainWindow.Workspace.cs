@@ -20,7 +20,7 @@ public partial class MainWindow
     private string? _singleTitle;
     private CancellationTokenSource? _archiveLoad;
 
-    private async Task OpenArchive(string input)
+    private async Task OpenArchive(string input, bool browse = false)
     {
         if (MediaLibrary.LocalPath(input) is not { } path) { Notify("로컬 ZIP·CBZ 파일을 선택해 주세요."); return; }
         _archiveLoad?.Cancel();
@@ -29,11 +29,20 @@ public partial class MainWindow
         try
         {
             var stamp = FileStamp.Inspect(path);
-            var pages = await Task.Run(() => PhotoArchive.List(stamp, cancel.Token), cancel.Token);
+            var entries = await Task.Run(() => PhotoArchive.Inspect(stamp, cancel.Token), cancel.Token);
             if (cancel.IsCancellationRequested || _closing || Workspace != null) return;
-            var reader = new BookView(pages, stamp, _settings.RepeatGifs);
-            MountWorkspace(reader, Path.GetFileName(path));
-            await reader.Show(0, false);
+            if (!browse && entries.Books.Length == 0 && entries.Pictures.Length > 0)
+            {
+                var reader = new BookView(entries.Pictures, stamp, _settings.RepeatGifs);
+                MountWorkspace(reader, Path.GetFileName(path));
+                await reader.Show(0, false);
+            }
+            else if (!browse && entries.Books.Length == 1 && entries.Tracks.Length == 0 && entries.Pictures.Length == 0)
+            {
+                var book = entries.Books[0];
+                await OpenBook(new BookSource(stamp, book.Ordinal), book.Name);
+            }
+            else MountWorkspace(new ArchiveBrowser(stamp, entries), Path.GetFileName(path));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -41,11 +50,12 @@ public partial class MainWindow
         finally { if (_archiveLoad == cancel) _archiveLoad = null; }
     }
 
-    private async Task ReadVertically()
+    private async Task ReadVertically(bool comic = false)
     {
         var photos = _files.Where(p => MediaLibrary.Classify(p) == MediaKind.Picture).Select(p => new ArchivePicture(p, -1)).ToArray();
         if (photos.Length == 0) { Notify("먼저 사진이 있는 폴더를 열어 주세요."); return; }
         int initial = Array.FindIndex(photos, p => p.Name == _path);
+        if (comic) { await OpenComic(photos, null, Math.Max(0, initial)); return; }
         var reader = new BookView(photos, null, _settings.RepeatGifs);
         MountWorkspace(reader, "세로 이어보기");
         await reader.Show(Math.Max(0, initial), true);
@@ -63,8 +73,16 @@ public partial class MainWindow
         ClearOutput();
         ContentGrid.Visibility = MainActions.Visibility = ThumbPanel.Visibility = Toolbar.Visibility =
             FileHeader.Visibility = Counter.Visibility = Visibility.Collapsed;
-        WorkspaceHost.Content = view;
         _singleTitle = Title;
+        AttachWorkspace(view, heading);
+    }
+
+    private void AttachWorkspace(IWorkspace view, string heading)
+    {
+        WorkspaceHost.Content = view;
+        ExitWorkspace.Content = _readers.TryPeek(out var parent) ?
+            parent.View is ArchiveBrowser ? "목록으로" : "사진첩으로" :
+            view switch { ReadingView => "읽기 종료", ArchiveBrowser => "목록 닫기", BookView => "사진첩 닫기", _ => "한 화면으로" };
         Title = heading + "  ·  모아뷰";
         WorkspaceHeading.Text = heading;
         WorkspaceHeading.ToolTip = heading;
@@ -77,8 +95,13 @@ public partial class MainWindow
     private Task CloseWorkspace()
     {
         if (_endingWorkspace is { IsCompleted: false }) return _endingWorkspace;
-        if (Workspace is not { } workspace) return Task.CompletedTask;
-        return _endingWorkspace = LeaveWorkspace(workspace);
+        return _endingWorkspace = CloseAll();
+    }
+
+    private async Task CloseAll()
+    {
+        if (_returning is { IsCompleted: false }) await _returning;
+        if (Workspace is { } workspace) await LeaveWorkspace(workspace);
     }
 
     private async Task LeaveWorkspace(IWorkspace workspace)
@@ -96,6 +119,7 @@ public partial class MainWindow
         _floating?.Float(false);
         _floating = null;
         await workspace.DisposeAsync();
+        while (_readers.TryPop(out var previous)) await previous.View.DisposeAsync();
         WorkspaceHost.Content = null;
         if (_closing) return;
         ReleaseWebPhotos();

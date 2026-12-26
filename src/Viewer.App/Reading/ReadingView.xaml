@@ -1,0 +1,168 @@
+<UserControl x:Class="Viewer.App.ReadingView" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Viewer.App"
+    Foreground="{DynamicResource Ink}" Background="{DynamicResource Paper}"
+    ButtonBase.Click="Clicked" PreviewMouseMove="Motion" PreviewMouseWheel="Wheel"
+    PreviewMouseDown="Press" PreviewMouseUp="Release" SizeChanged="Resized" Focusable="True">
+    <UserControl.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="7,0"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="400"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.58"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.36"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource Input}">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentInk}"/>
+            <Setter Property="Background" Value="{DynamicResource Paper}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/>
+        </Style>
+        <Style x:Key="Float" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource Card}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/>
+            <Setter Property="BorderThickness" Value="0.7"/>
+            <Setter Property="Padding" Value="5"/>
+            <Setter Property="Effect">
+                <Setter.Value><DropShadowEffect BlurRadius="18" Direction="270" ShadowDepth="3" Opacity="0.17"/></Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Split" TargetType="Border">
+            <Setter Property="Width" Value="1"/><Setter Property="Height" Value="17"/>
+            <Setter Property="Background" Value="{DynamicResource Rule}"/><Setter Property="Margin" Value="6,0"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid ClipToBounds="True">
+        <local:ReaderSurface x:Name="Surface"/>
+        <StackPanel x:Name="Status" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="430">
+            <Border Style="{StaticResource Float}" Padding="24,16">
+                <TextBlock x:Name="StatusText" Text="책을 여는 중…" TextWrapping="Wrap" TextAlignment="Center"/>
+            </Border>
+        </StackPanel>
+        <Button x:Name="Left" Tag="TurnLeft" HorizontalAlignment="Left" Margin="14,0" Width="38" Height="38"
+                Visibility="Collapsed" Background="{DynamicResource Card}" ToolTip="왼쪽으로 넘기기">
+            <Path Data="M13 2L5 10L13 18" Height="16"/>
+        </Button>
+        <Button x:Name="Right" Tag="TurnRight" HorizontalAlignment="Right" Margin="14,0" Width="38" Height="38"
+                Visibility="Collapsed" Background="{DynamicResource Card}" ToolTip="오른쪽으로 넘기기">
+            <Path Data="M5 2L13 10L5 18" Height="16"/>
+        </Button>
+        <Border x:Name="Hint" Style="{StaticResource Float}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                Padding="12,5" Margin="12,18" Visibility="Collapsed" IsHitTestVisible="False">
+            <TextBlock x:Name="HintText" FontSize="12" FontWeight="SemiBold" MaxWidth="384" TextTrimming="CharacterEllipsis"/>
+        </Border>
+        <Grid x:Name="Chrome">
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="14"/></Grid.RowDefinitions>
+            <Border x:Name="ReturnPanel" Style="{StaticResource Float}" VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                    Margin="12,0,0,12" Padding="2" Visibility="Collapsed">
+                <Button Tag="Return" x:Name="ReturnButton" ToolTip="이동 전 위치로 돌아가기"/>
+            </Border>
+            <Border x:Name="Aside" Style="{StaticResource Float}" HorizontalAlignment="Left" Margin="14,14,0,12"
+                    Padding="11" Width="300" Visibility="Collapsed">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" x:Name="BookTitle" FontSize="15" FontWeight="SemiBold" Margin="5,4,5,0"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    <TextBlock DockPanel.Dock="Top" x:Name="Author" Foreground="{DynamicResource MutedInk}" FontSize="12" Margin="5,3,5,6"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    <UniformGrid DockPanel.Dock="Top" x:Name="Tabs" Rows="1" Margin="0,4,0,8">
+                        <Button Tag="Contents" x:Name="ContentsTab" Content="목차" ToolTip="목차"/>
+                        <Button Tag="Marks" x:Name="MarksTab" Content="책갈피" ToolTip="책갈피 목록"/>
+                        <Button Tag="Search" x:Name="SearchTab" Content="찾기" ToolTip="본문 찾기"/>
+                    </UniformGrid>
+                    <TextBox x:Name="SearchBox" DockPanel.Dock="Top" ToolTip="본문에서 찾을 내용" Visibility="Collapsed"
+                             TextChanged="SearchChanged" PreviewKeyDown="TextKey" MaxLength="120" AutomationProperties.Name="본문 찾기"/>
+                    <TextBlock x:Name="AsideInfo" DockPanel.Dock="Bottom" Foreground="{DynamicResource MutedInk}"
+                               FontSize="12" Margin="5,6,0,0" TextWrapping="Wrap"/>
+                    <ListBox x:Name="Items" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling" PreviewKeyDown="ItemKey"
+                             PreviewMouseLeftButtonUp="ItemUp">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Cell" CornerRadius="6" Background="Transparent" Padding="9,8">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Cell" Property="Background" Value="{DynamicResource Hover}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cell" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Page}" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource MutedInk}"/>
+                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border x:Name="Preferences" Style="{StaticResource Float}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Margin="0,10,0,10" Padding="12" Width="328" Visibility="Collapsed">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="Options"/>
+                </ScrollViewer>
+            </Border>
+            <Border Grid.Row="1" x:Name="Bar" Style="{StaticResource Float}" HorizontalAlignment="Center" Margin="5,0,5,3">
+                <StackPanel Orientation="Horizontal">
+                    <Button Tag="PreviousPage" x:Name="Prev" ToolTip="이전 쪽 (Page Up)"><Path Data="M11 2L4 10L11 18" Height="14"/></Button>
+                    <Button x:Name="PageLabel" Tag="Jump" ToolTip="쪽 번호 입력 (Ctrl+G)" MinWidth="77" FontWeight="SemiBold"/>
+                    <TextBox x:Name="Jump" Width="77" MaxLength="6" Height="30" Margin="0" TextAlignment="Center" PreviewKeyDown="TextKey"
+                             Visibility="Collapsed" AutomationProperties.Name="이동할 쪽 번호"/>
+                    <Button Tag="NextPage" x:Name="Next" ToolTip="다음 쪽 (Page Down)"><Path Data="M4 2L11 10L4 18" Height="14"/></Button>
+                    <Border Style="{StaticResource Split}"/>
+                    <Button Tag="Contents" x:Name="TocButton" ToolTip="목차와 책갈피 (T)"><Path Data="M2 3H19 M2 10H14 M2 17H17" Width="16"/></Button>
+                    <Button Tag="Search" x:Name="FindButton" ToolTip="본문 찾기 (Ctrl+F)"><Path Data="M16 9A7 7 0 1 1 2 9A7 7 0 1 1 16 9M14 14L20 20" Width="16"/></Button>
+                    <Button Tag="Bookmark" x:Name="MarkButton" ToolTip="책갈피 추가 또는 해제 (B)"><Path x:Name="Ribbon" Data="M4 2H16V20L10 15L4 20Z" Height="16"/></Button>
+                    <Border Style="{StaticResource Split}"/>
+                    <Button Tag="Smaller" x:Name="Minus" Content="A⁻" ToolTip="작게 (−)"/>
+                    <Button Tag="Fit" x:Name="Scale" MinWidth="48" ToolTip="화면 맞춤 (0)"/>
+                    <Button Tag="Larger" x:Name="Plus" Content="A⁺" ToolTip="크게 (+)"/>
+                    <Button Tag="Pair" x:Name="Pair" ToolTip="한 쪽 / 두 쪽"><Path Data="M1 2H21V19H1Z M11 2V19" Height="15"/></Button>
+                    <Button Tag="Film" x:Name="Film" ToolTip="미리보기 띠 표시"><Path Data="M1 3H9V10H1Z M13 3H21V10H13Z M1 14H9V21H1Z M13 14H21V21H13Z" Width="15"/></Button>
+                    <Button Tag="Style" x:Name="StyleButton" FontSize="15" Content="Aa" ToolTip="읽기 설정"/>
+                    <Border Style="{StaticResource Split}"/>
+                    <Button Tag="Full" ToolTip="전체 화면 (F11)"><Path Data="M2 9V2H9 M13 2H20V9 M20 13V20H13 M9 20H2V13" Width="15"/></Button>
+                </StackPanel>
+            </Border>
+            <StackPanel x:Name="Strip" Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+            <Grid Grid.Row="3" x:Name="Progress" Background="Transparent" Cursor="Hand" Margin="12,0" ToolTip="원하는 위치로 이동">
+                <Border Height="2" Background="{DynamicResource Rule}" CornerRadius="1"/>
+                <Border x:Name="Fill" Height="2.5" HorizontalAlignment="Left" Background="{DynamicResource AccentInk}"/>
+                <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource AccentInk}" HorizontalAlignment="Left"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

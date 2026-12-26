@@ -1,7 +1,7 @@
 namespace Viewer.Core;
 
 public sealed record DecodeRequest(string Path, int Index, int MaxEdge, string Exchange, long Size, long WriteTime,
-    bool IncludeHdr = false, int ArchiveIndex = -1);
+    bool IncludeHdr = false, int ArchiveIndex = -1, bool Pdf = false, int EpubImage = -1);
 public sealed record DecodeReply(PictureInfo? Info = null, int Width = 0, int Height = 0, int Delay = 0, string? Error = null, bool HasScRgb = false)
 {
     public int MappingLength(bool hdrRequested)

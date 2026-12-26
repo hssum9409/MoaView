@@ -1,0 +1,451 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Viewer.Core;
+
+namespace Viewer.App;
+
+internal partial class ReadingView
+{
+    private sealed record Choice(string Label, ReadingPoint At, string Page);
+    private string _tab = "Contents";
+    private Point? _pressed;
+    private Vector _pan;
+    private bool _scrubbing;
+    private static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+    private void Active(Button button, bool active) => button.Background = active ? _colors.Hover : Brushes.Transparent;
+
+    private void UpdateControls()
+    {
+        PageLabel.Content = _spread.HasSecond ? $"{_spread.First + 1}–{_spread.Last + 1} / {Count}" : $"{Index + 1} / {Count}";
+        Prev.IsEnabled = _spread.Previous != _spread.First;
+        Next.IsEnabled = _spread.Next != _spread.First;
+        Left.IsEnabled = OptionsNow.Reverse ? Next.IsEnabled : Prev.IsEnabled;
+        Right.IsEnabled = OptionsNow.Reverse ? Prev.IsEnabled : Next.IsEnabled;
+        ReturnPanel.Visibility = Visible(_return != null && !Aside.IsVisible && !Preferences.IsVisible);
+        if (_return is { } prior) ReturnButton.Content = $"↶  {PageOf(prior) + 1}쪽으로 돌아가기";
+        Scale.Content = $"{Math.Round(_zoom * 100)}%";
+        Active(Pair, _two);
+        Active(Film, _thumbnails);
+        Active(StyleButton, Preferences.IsVisible);
+        Active(TocButton, Aside.IsVisible && _tab != "Search");
+        Active(FindButton, Aside.IsVisible && _tab == "Search");
+        bool marked = _state.Marks.Any(OnSpread);
+        Ribbon.Fill = marked ? _colors.Accent : Brushes.Transparent;
+        Active(MarkButton, marked);
+        Minus.IsEnabled = _text ? OptionsNow.FontSize > 12 : _zoom > 0.5;
+        Plus.IsEnabled = _text ? OptionsNow.FontSize < 36 : _zoom < 4;
+        Strip.Visibility = Visible(_thumbnails);
+        PositionBar();
+    }
+
+    private bool OnSpread(ReadingPoint point) => PageOf(point) >= _spread.First && PageOf(point) <= _spread.Last;
+    private void PositionBar()
+    {
+        if (Count < 1) return;
+        double left = Progress.ActualWidth * (_spread.Last + 1) / Count;
+        Fill.Width = left;
+        Dot.Margin = new Thickness(Math.Max(0, left - 4), 0, 0, 0);
+    }
+
+    private void Flash(string message)
+    {
+        HintText.Text = message;
+        Hint.Visibility = Visibility.Visible;
+        _hint.Stop();
+        _hint.Start();
+    }
+
+    internal void ShowTools()
+    {
+        if (!_started || Count == 0 || _closed) return;
+        if (Chrome.Visibility != Visibility.Visible)
+        {
+            Chrome.Visibility = Visibility.Visible;
+            Hint.Visibility = Visibility.Collapsed;
+            UpdateControls();
+            if (_thumbnails) _ = DrawStrip(_load.Token);
+        }
+        _hide.Stop();
+        _hide.Start();
+    }
+
+    internal void HideTools(bool force = false)
+    {
+        if (!force && (Aside.IsVisible || Preferences.IsVisible || Jump.IsVisible || Bar.IsMouseOver || Strip.IsMouseOver ||
+            Progress.IsMouseOver || _scrubbing || ReturnPanel.IsMouseOver)) return;
+        _hide.Stop();
+        Chrome.Visibility = Left.Visibility = Right.Visibility = Visibility.Collapsed;
+    }
+
+    internal bool Dismiss()
+    {
+        if (!Aside.IsVisible && !Preferences.IsVisible && !Jump.IsVisible) return false;
+        CloseTools();
+        return true;
+    }
+
+    private void CloseTools()
+    {
+        Aside.Visibility = Preferences.Visibility = Jump.Visibility = Visibility.Collapsed;
+        PageLabel.Visibility = Visibility.Visible;
+        Keyboard.Focus(this);
+        UpdateControls();
+        ShowTools();
+    }
+
+    private void OpenAside(string tab)
+    {
+        bool close = Aside.IsVisible && _tab == tab;
+        CloseTools();
+        if (close) return;
+        _tab = tab;
+        Aside.Visibility = Visibility.Visible;
+        SearchBox.Visibility = Visible(tab == "Search");
+        Active(SearchTab, tab == "Search");
+        Active(ContentsTab, tab == "Contents");
+        Active(MarksTab, tab == "Marks");
+        if (tab == "Search") { SearchBox.Focus(); SearchBox.SelectAll(); }
+        else if (_query != null) { _query = null; _ = Go(Index, anchor: _state.Position); }
+        FillAside();
+        UpdateControls();
+    }
+
+    private void FillAside()
+    {
+        if (!_started || Count < 1) return;
+        var list = new List<Choice>();
+        void Add(string label, ReadingPoint at) => list.Add(new(label, at, $"{PageOf(at) + 1}쪽"));
+        if (_tab == "Marks")
+        {
+            foreach (var mark in _state.Marks)
+            {
+                var block = _epub != null && (uint)mark.Block < _epub.Blocks.Count ? _epub.Blocks[mark.Block] : null;
+                string label = block?.Text ?? (_pictures == null ? "" : Path.GetFileName(_pictures[PageOf(mark)].Name));
+                if (mark.Offset > 0 && mark.Offset < label.Length) label = label[mark.Offset..];
+                Add(string.IsNullOrWhiteSpace(label) ? $"책갈피 {list.Count + 1}" : label[..Math.Min(label.Length, 100)], mark);
+            }
+            AsideInfo.Text = list.Count == 0 ? "B를 눌러 지금 읽는 쪽에 책갈피를 남기세요." : $"책갈피 {list.Count}개  ·  Delete로 삭제";
+        }
+        else if (_tab == "Search" && _epub != null)
+        {
+            string term = SearchBox.Text.Trim();
+            for (int i = 0; term.Length > 0 && i < _epub.Blocks.Count && list.Count < 300; i++)
+            {
+                string text = _epub.Blocks[i].Text;
+                for (int from = 0; from < text.Length && list.Count < 300;)
+                {
+                    int hit = text.IndexOf(term, from, StringComparison.OrdinalIgnoreCase);
+                    if (hit == -1) break;
+                    int begin = Math.Max(0, hit - 8);
+                    Add((begin > 0 ? "…" : "") + text[begin..Math.Min(text.Length, hit + term.Length + 35)].Replace('\n', ' '), new(i, hit));
+                    from = hit + term.Length;
+                }
+            }
+            AsideInfo.Text = term == "" ? "찾을 단어나 문장을 입력하세요." :
+                list.Count == 0 ? "일치하는 내용이 없습니다." : list.Count == 300 ? "앞의 300개 결과" : $"검색 결과 {list.Count}개";
+        }
+        else if (_epub != null)
+        {
+            if (_epub.Blocks[0].Kind == "cover") Add("표지", new(0));
+            foreach (var section in _epub.Contents) Add(section.Label, new(section.Block));
+            AsideInfo.Text = $"{Count}쪽";
+        }
+        else
+        {
+            for (int i = 0; i < Count; i++) Add(_pictures != null ? _pictures[i].Name : $"페이지 {i + 1}", new(i));
+            AsideInfo.Text = _pictures != null ? $"{Count}장" : $"PDF  ·  {Count}쪽";
+        }
+        Items.ItemsSource = list;
+        int current = _tab == "Search" ? (list.Count > 0 ? 0 : -1) :
+            list.FindLastIndex(c => PageOf(c.At) <= _spread.Last);
+        Items.SelectedIndex = current;
+        if (current >= 0) Items.ScrollIntoView(list[current]);
+    }
+
+    private async Task JumpTo(Choice choice)
+    {
+        if (_tab == "Search") _query = SearchBox.Text.Trim();
+        CloseTools();
+        await Go(PageOf(choice.At), remember: true, anchor: choice.At);
+    }
+
+    private async void ItemUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject origin &&
+            ItemsControl.ContainerFromElement(Items, origin) is ListBoxItem { Content: Choice choice })
+        {
+            e.Handled = true;
+            await JumpTo(choice);
+        }
+    }
+
+    private async void ItemKey(object sender, KeyEventArgs e)
+    {
+        if (Items.SelectedItem is not Choice choice) return;
+        if (e.Key == Key.Enter) { e.Handled = true; await JumpTo(choice); }
+        if (e.Key == Key.Delete && _tab == "Marks")
+        {
+            e.Handled = true;
+            _state.Marks.Remove(choice.At);
+            SaveMark();
+        }
+    }
+
+    private void SearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_started && _tab == "Search") FillAside();
+    }
+
+    private void SaveMark()
+    {
+        if (!_state.Save()) Flash("읽기 정보를 저장할 수 없습니다.");
+        if (Aside.IsVisible) FillAside();
+        UpdateControls();
+    }
+
+    private async void TextKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        e.Handled = true;
+        if (e.Key == Key.Enter && sender == SearchBox && Items.SelectedItem is Choice hit) await JumpTo(hit);
+        else if (e.Key == Key.Enter && sender == Jump && int.TryParse(Jump.Text, out var number) && number > 0 && number <= Count)
+        {
+            CloseTools();
+            await Go(number - 1, remember: true);
+        }
+        else if (e.Key == Key.Escape) CloseTools();
+        else if (sender == Jump) { Jump.SelectAll(); Flash($"1~{Count}쪽 사이를 입력하세요."); }
+    }
+
+    private void BuildOptions()
+    {
+        Options.Children.Clear();
+        void Row(string title, params (string Text, string Tag, bool Selected)[] options)
+        {
+            var line = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            line.Children.Add(new TextBlock { Text = title, Width = 80, Margin = new Thickness(5, 0, 0, 0),
+                Foreground = _colors.Muted, FontSize = 12 });
+            var cells = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+            foreach (var (text, tag, selected) in options)
+            {
+                var b = new Button { Content = text, Tag = tag, ToolTip = title + " · " + text,
+                    IsHitTestVisible = tag != "", Focusable = tag != "", FontSize = 12.5, Height = 29,
+                    Padding = new Thickness(2, 0, 2, 0), Foreground = selected ? _colors.Accent : _colors.Ink,
+                    FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
+                Active(b, selected);
+                cells.Children.Add(b);
+            }
+            line.Children.Add(cells);
+            Options.Children.Add(line);
+        }
+        var s = OptionsNow;
+        if (_text)
+        {
+            Row("글꼴", ("고딕", "Sans", s.Font == ReadingFont.Sans), ("명조", "Serif", s.Font == ReadingFont.Serif),
+                ("책 글꼴", "Publisher", s.Font == ReadingFont.Publisher));
+            Row("글자 크기", ("−", "Smaller", false), ($"{s.FontSize}", "", true), ("+", "Larger", false));
+            Row("줄 간격", ("−", "Tighter", false), ($"{s.Spacing}%", "", true), ("+", "Looser", false));
+            Row("여백", ("좁게", "Margin0", s.Margin == 0), ("보통", "Margin1", s.Margin == 1), ("넓게", "Margin2", s.Margin == 2));
+            Row("문단 정렬", ("양쪽", "Justify", s.Justify), ("왼쪽", "AlignLeft", !s.Justify));
+        }
+        Row(_text ? "종이" : "배경", ("기본", "AutoPaper", s.Paper == Paper.Auto), ("흰색", "White", s.Paper == Paper.White),
+            ("미색", "Ivory", s.Paper == Paper.Ivory), ("검정", "Black", s.Paper == Paper.Black));
+        Row("쪽 보기", ("자동", "AutoPages", s.Mode == PageMode.Auto), ("한 쪽", "Single", s.Mode == PageMode.Single),
+            ("두 쪽", "Double", s.Mode == PageMode.Double));
+        Row("읽는 방향", ("왼쪽부터", "Forward", !s.Reverse), ("오른쪽부터", "Reverse", s.Reverse));
+        Row("넘김 효과", ("종이", "Animate", s.Animate), ("없음", "Instant", !s.Animate));
+    }
+
+    private async Task Change(ReadingStyle style)
+    {
+        _state.Style = style.Checked();
+        ApplyInk();
+        if (Preferences.IsVisible) BuildOptions();
+        await Reflow();
+    }
+
+    private async void Clicked(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button button) return;
+        e.Handled = true;
+        if (button.Tag is int page) await Go(page, remember: true);
+        else if (button.Tag is string action) await Command(action);
+    }
+
+    public async Task Command(string action)
+    {
+        if (_closed || !_started || Count < 1) return;
+        var s = OptionsNow;
+        switch (action)
+        {
+            case "TurnLeft" or "Previous": await Turn(s.Reverse ? 1 : -1); break;
+            case "TurnRight" or "Next": await Turn(s.Reverse ? -1 : 1); break;
+            case "PreviousPage" or "PageBack": await Turn(-1); break;
+            case "NextPage" or "PageNext" or "Play": await Turn(1); break;
+            case "First" or "Last": await Go(action == "First" ? 0 : Count - 1, remember: true); break;
+            case "Return" when _return is { } point:
+                _return = null; await Go(PageOf(point), anchor: point); break;
+            case "Bookmark" or "Bookmarks":
+                int found = _state.Marks.FindIndex(OnSpread);
+                if (found >= 0)
+                {
+                    _state.Marks.RemoveAt(found);
+                    Flash("책갈피를 지웠습니다.");
+                }
+                else if (_state.Marks.Count < 512)
+                {
+                    _state.Marks.Add(_state.Position);
+                    _state.Marks.Sort();
+                    Flash("책갈피를 남겼습니다.");
+                }
+                else { Flash("책갈피는 512개까지 저장할 수 있습니다."); return; }
+                SaveMark();
+                break;
+            case "Thumbs" when _text:
+            case "Contents": OpenAside("Contents"); break;
+            case "Marks": OpenAside("Marks"); break;
+            case "Search" when _text: OpenAside("Search"); break;
+            case "Style" or "Settings":
+                bool visible = Preferences.IsVisible;
+                CloseTools();
+                if (!visible) { BuildOptions(); Preferences.Visibility = Visibility.Visible; UpdateControls(); }
+                break;
+            case "Library" or "Jump":
+                CloseTools();
+                Jump.Text = (Index + 1).ToString();
+                PageLabel.Visibility = Visibility.Collapsed;
+                Jump.Visibility = Visibility.Visible;
+                Jump.Focus();
+                Jump.SelectAll();
+                break;
+            case "Film" or "Thumbs" when !_text:
+                _thumbnails = !_thumbnails;
+                UpdateControls();
+                if (_thumbnails) await DrawStrip(_load.Token);
+                break;
+            case "Full" when Window.GetWindow(this) is MainWindow w: await w.Execute("Full"); break;
+            case "Larger" or "Smaller" or "Fit" or "Width" or "Actual" when !_text:
+                _zoom = action switch { "Larger" => Math.Min(4, _zoom * 1.2), "Smaller" => Math.Max(.5, _zoom / 1.2),
+                    "Width" => Math.Clamp(ActualWidth / Math.Max(1, Surface.FirstRect.Width * (_spread.HasSecond ? 2 : 1)) * _zoom, .5, 4), _ => 1 };
+                _edge = Edge();
+                await Go(Index, preservePan: true);
+                break;
+            default:
+                var style = action switch
+                {
+                    "Pair" => s with { Mode = _two ? PageMode.Single : PageMode.Double },
+                    "AutoPages" => s with { Mode = PageMode.Auto },
+                    "Single" => s with { Mode = PageMode.Single },
+                    "Double" => s with { Mode = PageMode.Double },
+                    "Smaller" or "Larger" => s with { FontSize = s.FontSize + (action == "Larger" ? 1 : -1) },
+                    "Sans" or "Serif" or "Publisher" => s with { Font = Enum.Parse<ReadingFont>(action) },
+                    "Justify" or "AlignLeft" => s with { Justify = action == "Justify" },
+                    "Tighter" or "Looser" => s with { Spacing = s.Spacing + (action == "Looser" ? 10 : -10) },
+                    "Margin0" or "Margin1" or "Margin2" => s with { Margin = action[^1] - '0' },
+                    "White" or "Ivory" or "Black" => s with { Paper = Enum.Parse<Paper>(action) },
+                    "AutoPaper" => s with { Paper = Paper.Auto },
+                    "Forward" or "Reverse" => s with { Reverse = action == "Reverse" },
+                    "Animate" or "Instant" => s with { Animate = action == "Animate" },
+                    _ => s
+                };
+                if (style != s) await Change(style);
+                if (action == "Publisher") Flash(_epub?.PreferredFont ?? "지정된 책 글꼴이 없어 고딕으로 표시합니다.");
+                break;
+        }
+    }
+
+    private Task Turn(int delta)
+    {
+        int next = delta > 0 ? _spread.Next : _spread.Previous;
+        if (next != _spread.First) return Go(next, delta);
+        Flash(delta > 0 ? "마지막 쪽입니다." : "첫 쪽입니다.");
+        return Task.CompletedTask;
+    }
+
+    private void Motion(object sender, MouseEventArgs e)
+    {
+        if (_closed || Count < 1) return;
+        var p = e.GetPosition(Surface);
+        if (_scrubbing) { Scrub(e.GetPosition(Progress).X); return; }
+        if (_pressed is { } start && Surface.Pannable && e.LeftButton == MouseButtonState.Pressed)
+        {
+            Surface.Pan(_pan + (p - start));
+            return;
+        }
+        ShowTools();
+        Left.Visibility = Visible(p.X < 70);
+        Right.Visibility = Visible(p.X > ActualWidth - 70);
+        Surface.Cursor = Surface.Pannable || Surface.Links.Any(l => l.Bounds.Contains(p)) ||
+            p.X < ActualWidth * .28 || p.X > ActualWidth * .72 ? Cursors.Hand : Cursors.Arrow;
+    }
+
+    private int Scrub(double x)
+    {
+        int page = (int)Math.Round(Math.Clamp(x / Math.Max(1, Progress.ActualWidth), 0, 1) * (Count - 1));
+        Flash($"{page + 1} / {Count}");
+        return page;
+    }
+
+    private void Press(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || Count < 1 || _closed) return;
+        if (Progress.IsMouseOver)
+        {
+            _scrubbing = Progress.CaptureMouse();
+            Scrub(e.GetPosition(Progress).X);
+            e.Handled = true;
+            return;
+        }
+        if (!Surface.IsMouseOver) return;
+        if (Dismiss()) { e.Handled = true; return; }
+        _pressed = e.GetPosition(Surface);
+        _pan = Surface.Offset;
+        Surface.CaptureMouse();
+        e.Handled = true;
+        Focus();
+    }
+
+    private async void Release(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        if (_scrubbing)
+        {
+            _scrubbing = false;
+            Progress.ReleaseMouseCapture();
+            e.Handled = true;
+            await Go(Scrub(e.GetPosition(Progress).X), remember: true);
+            return;
+        }
+        if (_pressed is not { } start) return;
+        _pressed = null;
+        Surface.ReleaseMouseCapture();
+        e.Handled = true;
+        var p = e.GetPosition(Surface);
+        var delta = p - start;
+        if (Math.Abs(delta.X) > 50 && Math.Abs(delta.X) > Math.Abs(delta.Y) && !Surface.Pannable)
+            await Command(delta.X < 0 ? "Next" : "Previous");
+        else if (delta.Length < 7)
+        {
+            if (Surface.Links.FirstOrDefault(link => link.Bounds.Contains(p)) is { } link)
+            {
+                var at = new ReadingPoint(link.Block);
+                await Go(PageOf(at), remember: true, anchor: at);
+            }
+            else if (p.X < ActualWidth * .28) await Command("Previous");
+            else if (p.X > ActualWidth * .72) await Command("Next");
+            else if (Chrome.IsVisible) HideTools(true);
+            else ShowTools();
+        }
+    }
+
+    private async void Wheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_closed || Count < 1 || Preferences.IsMouseOver || Aside.IsMouseOver) return;
+        e.Handled = true;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) await Command(e.Delta > 0 ? "Larger" : "Smaller");
+        else await Turn(e.Delta > 0 ? -1 : 1);
+    }
+}

@@ -52,7 +52,11 @@ internal static partial class Program
             var panel = Require<FrameworkElement>(w, "AssociationPanel");
             Check(panel.IsVisible, "File association panel opens from settings");
             Check(w.PictureTypes.Children.Count == 16 && w.MovieTypes.Children.Count == 11 &&
-                w.RawTypes.Children.Count == FileAssociations.Raw.Length && w.RawTypes.Children.Count >= 45 && !w.RegisterTypes.IsEnabled,
+                w.RawTypes.Children.Count == FileAssociations.Raw.Length && w.RawTypes.Children.Count >= 45 &&
+                w.EbookTypes.Children.Count == FileAssociations.Ebooks.Length &&
+                FileAssociations.Ebooks.SequenceEqual([".epub", ".pdf"]) &&
+                !FileAssociations.Formats.Contains(".zip", StringComparer.OrdinalIgnoreCase) &&
+                !w.RegisterTypes.IsEnabled,
                 "Every supported extension present with no automatic registration");
             string? read(string path, string value)
             {
@@ -74,6 +78,7 @@ internal static partial class Program
             w.RegisterTypes.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, w.RegisterTypes));
             Check(notices == 1 && w.Associations.Read().Extensions.Length == 16 &&
                 read(jpgCommand, "") == $"\"{app}\" \"%1\"" && read(types, ".mp4") == null &&
+                read(types, ".epub") == null && read(types, ".pdf") == null &&
                 read(jpgOpen, "MoaView.jpg") == "" && read(jpgKey, "") == "Original.Image",
                 "Bulk pictures use quoted commands and preserve file defaults");
             Check(w.FindName("AssociationDefaults") is TextBlock summary &&
@@ -89,11 +94,26 @@ internal static partial class Program
                 "Refresh reads ProgID and Applications defaults without losing pending checks");
             await w.Execute("RawTypes");
             Check(w.RawTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == true) &&
-                w.RegisterTypes.Content.ToString()!.Contains(FileAssociations.Formats.Length.ToString()),
-                "RAW bulk control and count are independent of ordinary pictures and movies");
+                w.EbookTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == false) &&
+                w.RegisterTypes.Content.ToString()!.Contains((FileAssociations.Formats.Length - FileAssociations.Ebooks.Length).ToString()),
+                "RAW bulk control and count are independent of ordinary pictures, movies and ebooks");
             ((FrameworkElement)w.RawTypes.Children[w.RawTypes.Children.Count - 1]).BringIntoView();
             await Task.Delay(150);
             await Capture(w, "0.7.0/raw-types");
+            await w.Execute("EbookTypes");
+            Check(w.EbookTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == true) &&
+                w.EbookTypesLabel.Text == $"전자책  {FileAssociations.Ebooks.Length} / {FileAssociations.Ebooks.Length}" &&
+                w.RegisterTypes.Content.ToString()!.Contains(FileAssociations.Formats.Length.ToString()),
+                "Ebook bulk control selects EPUB and PDF independently");
+            await w.Execute("EbookTypes");
+            Check(w.EbookTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == false),
+                "Ebook bulk control can clear EPUB and PDF");
+            var epub = w.EbookTypes.Children.OfType<CheckBox>().Single(c => c.Content as string == ".epub");
+            SetCheckBox(epub, true);
+            Check(w.EbookTypesLabel.Text == $"전자책  1 / {FileAssociations.Ebooks.Length}" &&
+                w.RegisterTypes.Content.ToString()!.Contains((FileAssociations.Formats.Length - 1).ToString()),
+                "Individual ebook selection updates count");
+            await w.Execute("EbookTypes");
             await w.Execute("DefaultApps");
             Check(settingsOpened == 1 && w.Associations.Read().Extensions.Length == FileAssociations.Formats.Length,
                 "One action registers candidates then opens the app-specific Windows settings target");
@@ -106,7 +126,9 @@ internal static partial class Program
                 read(@"Software\Classes\" + ext + @"\OpenWithProgids", FileAssociations.ProgId(ext)) == ""),
                 $"All {FileAssociations.Formats.Length} registered in Open With, SupportedTypes and Capabilities");
             Check(read(FileAssociations.RegisteredApps, "MoaView") == FileAssociations.Capabilities &&
-                read(FileAssociations.Applications + @"\shell\open\command", "") == $"\"{app}\" \"%1\"",
+                read(FileAssociations.Applications + @"\shell\open\command", "") == $"\"{app}\" \"%1\"" &&
+                read(@"Software\Classes\MoaView.epub", "") == "EPUB 전자책" &&
+                read(@"Software\Classes\MoaView.pdf", "") == "PDF 전자책",
                 "Current-user application registration");
             await w.Execute("ClearTypes");
             Check(w.RegisterTypes.Content as string == "모든 등록 해제", "Explicit unregister action");
@@ -127,6 +149,8 @@ internal static partial class Program
             Check(read(types, ".mp4") == "MoaView.mp4" && read(@"Software\Classes\MoaView.mov", "") == "Foreign",
                 "Conflict aborts entire selection before mutation");
             try { other.Apply([".txt"]); throw new Exception("Unsupported extension allowed"); }
+            catch (ArgumentException) { }
+            try { other.Apply([".zip"]); throw new Exception("Generic ZIP allowed"); }
             catch (ArgumentException) { }
             other.Apply([]);
             using var originallyEmpty = user.OpenSubKey(@"Software\Classes\.heic\OpenWithProgids");

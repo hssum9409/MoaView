@@ -59,7 +59,8 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
     public static readonly string[] Pictures = MediaLibrary.Pictures.Split(';').Select(s => s[1..]).ToArray();
     public static readonly string[] Videos = MediaLibrary.Videos.Split(';').Select(s => s[1..]).ToArray();
     public static readonly string[] Raw = MediaLibrary.RawPictures.Split(';').Select(s => s[1..]).ToArray();
-    public static readonly string[] Formats = [.. Pictures, .. Videos, .. Raw];
+    public static readonly string[] Ebooks = MediaLibrary.Ebooks.Split(';').Select(s => s[1..]).ToArray();
+    public static readonly string[] Formats = [.. Pictures, .. Videos, .. Raw, .. Ebooks];
 
     public static FileAssociations CurrentUser() =>
         new(Registry.CurrentUser, Path.Combine(AppContext.BaseDirectory, "MoaView.exe"), NotifyWindows, ShellDefault.Lookup);
@@ -115,7 +116,7 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
         {
             string prog = ProgId(ext);
             string key = Classes + prog;
-            string kind = Pictures.Contains(ext) ? "이미지" : Raw.Contains(ext) ? "RAW 사진" : "동영상";
+            string kind = Pictures.Contains(ext) ? "이미지" : Raw.Contains(ext) ? "RAW 사진" : Ebooks.Contains(ext) ? "전자책" : "동영상";
             plan[new(key, "")] = $"{ext[1..].ToUpperInvariant()} {kind}";
             plan[new(key + @"\DefaultIcon", "")] = icon;
             plan[new(key + @"\Application", "ApplicationName")] = Name;

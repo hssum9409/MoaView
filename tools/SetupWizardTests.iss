@@ -102,7 +102,15 @@ begin
   RefreshFormats;
   Require(MovingRegistration and not MoveOnlyButton.Visible, 'one import also moves registrations');
   Require((GroupChecks[0].State = cbGrayed) and not GroupChecks[1].Checked and
-    (GroupChecks[2].State = cbGrayed), 'partial groups');
+    (GroupChecks[2].State = cbGrayed) and not GroupChecks[3].Checked, 'partial groups');
+  Require((Groups[3].Count = 2) and (Groups[3].IndexOf('.epub') >= 0) and
+    (Groups[3].IndexOf('.pdf') >= 0) and (Groups[3].IndexOf('.zip') < 0),
+    'ebook group only contains epub and pdf');
+  Require((GroupChecks[1].Parent.Left >= GroupChecks[0].Parent.Left + GroupChecks[0].Parent.Width) and
+    (GroupChecks[2].Parent.Top >= GroupChecks[0].Parent.Top + GroupChecks[0].Parent.Height) and
+    (GroupChecks[3].Parent.Left >= GroupChecks[2].Parent.Left + GroupChecks[2].Parent.Width) and
+    (Defaults.Parent.Top >= GroupChecks[3].Parent.Top + GroupChecks[3].Parent.Height),
+    'association tiles and defaults checkbox do not overlap');
   ToggleGroup(GroupChecks[0]);
   Require(GroupChecks[0].Checked and (Additions.Count = Groups[0].Count - 1) and
     (Additions.IndexOf('.jpg') < 0), 'add only missing photos');
@@ -110,12 +118,27 @@ begin
   ToggleGroup(GroupChecks[0]);
   Require((GroupChecks[0].State = cbGrayed) and (Additions.Count = Groups[1].Count) and
     (Registered.Count = 2), 'preserve old formats and other group choices');
+  ToggleGroup(GroupChecks[3]);
+  Require(GroupChecks[3].Checked and (Additions.Count = Groups[1].Count + Groups[3].Count) and
+    (Additions.IndexOf('.epub') >= 0) and (Additions.IndexOf('.pdf') >= 0) and
+    (Additions.IndexOf('.zip') < 0), 'ebook opt-in adds only epub and pdf');
+  ToggleGroup(GroupChecks[3]);
   ToggleGroup(GroupChecks[1]);
   Require((Additions.Count = 0) and MovingRegistration, 'import without additions');
   Registered.Clear;
-  for I := 0 to 2 do Registered.AddStrings(Groups[I]);
+  Registered.Add('.epub');
   RefreshFormats;
-  for I := 0 to 2 do
+  Require((GroupChecks[3].State = cbGrayed) and GroupChecks[3].Enabled and
+    not GroupChecks[0].Checked and not GroupChecks[1].Checked and not GroupChecks[2].Checked,
+    'partial ebook registration stays independent');
+  ToggleGroup(GroupChecks[3]);
+  Require(GroupChecks[3].Checked and (Additions.Count = 1) and (Additions.IndexOf('.pdf') >= 0),
+    'complete missing ebook format only');
+  Additions.Clear;
+  Registered.Clear;
+  for I := 0 to 3 do Registered.AddStrings(Groups[I]);
+  RefreshFormats;
+  for I := 0 to 3 do
     Require(GroupChecks[I].Checked and not GroupChecks[I].Enabled and GroupDetails[I].Enabled,
       'show all saved formats in group ' + IntToStr(I));
   SourcePath.ItemIndex := 0;

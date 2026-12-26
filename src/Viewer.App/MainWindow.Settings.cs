@@ -316,6 +316,12 @@ public partial class MainWindow
         var modifiers = ReadModifiers();
         if (_closing || (modifiers & (ModifierKeys.Alt | ModifierKeys.Windows)) != 0) return;
         var k = e.Key;
+        if (IsReading && modifiers == ModifierKeys.Control && k == Key.O)
+        {
+            e.Handled = true;
+            await Execute("Open");
+            return;
+        }
         if (e.OriginalSource is TextBox && k != Key.F5)
         {
             if (Workspace != null) return;
@@ -328,6 +334,21 @@ public partial class MainWindow
             return;
         }
         if (k is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.System or Key.ImeProcessed) return;
+        if (Workspace is ArchiveBrowser browser &&
+            (modifiers == ModifierKeys.Control && k == Key.F || modifiers == ModifierKeys.None && k == Key.Enter &&
+                e.OriginalSource is not Button))
+        {
+            e.Handled = true;
+            await browser.Command(k == Key.F ? "Search" : "OpenMember");
+            return;
+        }
+        if (Workspace is ReadingView reader &&
+            (modifiers == ModifierKeys.Control && k == Key.F || modifiers == ModifierKeys.None && k == Key.Back))
+        {
+            e.Handled = true;
+            await reader.Command(k == Key.F ? "Search" : "Return");
+            return;
+        }
         if (Workspace is SplitView split && k == Key.Tab)
         {
             e.Handled = true;

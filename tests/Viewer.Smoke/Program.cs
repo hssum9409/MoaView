@@ -25,6 +25,7 @@ internal static partial class Program
         // the caller's UTF-8 console. Keep Korean paths and messages intact.
         if (Console.IsOutputRedirected) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         if (args is ["--setup-data"]) return VerifySetupData();
+        if (args is ["--ebook-samples", var destination]) return WriteReadingSamples(destination);
         if (args is ["--update-feed"]) return VerifyUpdateFeed().GetAwaiter().GetResult();
         var update = args is ["--update-ui", var setup, "now" or "exit"] ? new UpdateFixture(setup) : null;
         if (args is ["--install-playback"] or ["--disable-playback"]) return SwitchPlayback(args[0]);
@@ -127,6 +128,7 @@ internal static partial class Program
                 else if (args is ["--web-fixtures"]) await VerifyWeb(window);
                 else if (args is ["--organize"]) await VerifyOrganizer(window);
                 else if (args is ["--books"]) await VerifyBooks(window);
+                else if (args is ["--ebooks"]) await VerifyEbooks(window);
                 else if (args is ["--photos"]) await VerifyPhotoTools(window);
                 else if (args is ["--associations"]) await VerifyAssociations(window);
                 else if (args is ["--association-audit"]) await VerifyAssociationStatus(window);

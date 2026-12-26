@@ -19,6 +19,7 @@ public partial class MainWindow
     private int _pendingSteps;
 
     internal Task OpenAsync(string input) => OpenItemsAsync([input]);
+    private long _openTicket;
 
     internal async Task OpenItemsAsync(string[] inputs, bool append = false)
     {
@@ -30,13 +31,26 @@ public partial class MainWindow
             return;
         }
         StopWeb();
+        long ticket = ++_openTicket;
         if (Presenter != null) EndPresentation();
         _archiveLoad?.Cancel();
         if (Workspace != null) await CloseWorkspace();
-        if (_closing) return;
+        if (_closing || ticket != _openTicket) return;
         if (inputs.Length == 1 && PhotoArchive.IsArchive(inputs[0]) && !Directory.Exists(inputs[0]))
         {
             await OpenArchive(inputs[0]);
+            return;
+        }
+        if (inputs.Any(p => MediaLibrary.IsEbook(p) && !Directory.Exists(p)))
+        {
+            if (inputs.All(p => MediaLibrary.IsEbook(p) && !Directory.Exists(p)))
+                await OpenBooks(inputs);
+            else Notify("전자책은 사진이나 폴더와 따로 선택해 주세요.");
+            return;
+        }
+        if (inputs.Length > 1 && inputs.Any(p => PhotoArchive.IsArchive(p) && !Directory.Exists(p)))
+        {
+            Notify("ZIP·CBZ 파일은 한 번에 하나씩 열어 주세요.");
             return;
         }
         ClearFolderOffer();
@@ -494,7 +508,8 @@ public partial class MainWindow
         var data = ReadPasteData();
         if (data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
         {
-            if (target == null || files.Length > 1 && files.All(MusicQueue.Accepts)) await OpenItemsAsync(files);
+            if (target == null || files.Any(f => MediaLibrary.IsEbook(f) || PhotoArchive.IsArchive(f)) ||
+                files.Length > 1 && files.All(MusicQueue.Accepts)) await OpenItemsAsync(files);
             else await target.Open(files[0]);
             return;
         }
@@ -510,6 +525,8 @@ public partial class MainWindow
         StopWeb();
         PixelLimits.Length(image.PixelWidth, image.PixelHeight);
         if (target != null) { await target.OpenClipboard(image); return; }
+        if (Workspace != null) await CloseWorkspace();
+        if (_closing) return;
         SetSlideshow(false);
         ChangeRoots([], false);
         SetFiles(FolderCatalog.Empty, null);

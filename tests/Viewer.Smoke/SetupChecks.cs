@@ -147,7 +147,16 @@ internal static partial class Program
             current.RegisterInstallation(false, FileAssociations.Raw);
             Check(current.Read().Extensions.Length == 3 + FileAssociations.Raw.Length, "RAW opt-in preserves other selections");
             current.RegisterInstallation(false, [.. FileAssociations.Pictures, .. FileAssociations.Videos]);
-            Check(current.Read().Extensions.Length == FileAssociations.Formats.Length, "All installer groups are additive");
+            Check(current.Read().Extensions.Length == FileAssociations.Formats.Length - FileAssociations.Ebooks.Length &&
+                !current.Read().Extensions.Contains(".epub") && !current.Read().Extensions.Contains(".pdf"),
+                "Pictures, videos and RAW stay independent from optional ebooks");
+            try { current.RegisterInstallation(false, [".zip"]); throw new Exception("Accepted generic ZIP"); }
+            catch (ArgumentException) { }
+            Check(!current.Read().Extensions.Contains(".zip"), "Generic ZIP is never registered");
+            current.RegisterInstallation(false, FileAssociations.Ebooks);
+            Check(current.Read().Extensions.Length == FileAssociations.Formats.Length &&
+                current.Read().Extensions.Contains(".epub") && current.Read().Extensions.Contains(".pdf"),
+                "All installer groups are additive");
             using (var custom = user.CreateSubKey(@"Software\Classes\MoaView.jpg\shell\open\command"))
                 custom.SetValue("", "Other app");
             try { current.RemoveInstallation(); throw new Exception("Removed a changed registration"); }

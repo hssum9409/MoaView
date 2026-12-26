@@ -9,7 +9,10 @@ public static class MediaLibrary
     public const string RawPictures = "*.3fr;*.3pr;*.ari;*.arq;*.arw;*.bay;*.bmq;*.cam;*.cap;*.cine;*.cr2;*.cr3;*.craw;*.crw;*.cs1;*.dc2;*.dcr;*.dcs;*.dng;*.drf;*.eip;*.erf;*.fff;*.gpr;*.ia;*.iiq;*.k25;*.kc2;*.kdc;*.lfp;*.lfr;*.lri;*.mdc;*.mef;*.mfw;*.mos;*.mrw;*.nef;*.nrw;*.obm;*.orf;*.ori;*.pef;*.ptx;*.pxn;*.qtk;*.raf;*.raw;*.rdc;*.rw1;*.rw2;*.rwl;*.rwz;*.sr2;*.srf;*.srw;*.sti;*.x3f";
     public const string AllPictures = Pictures + ";" + RawPictures;
     public const string Videos = "*.mp4;*.m4v;*.mov;*.mkv;*.webm;*.avi;*.wmv;*.mpg;*.mpeg;*.ts;*.m2ts";
+    public const string Ebooks = "*.epub;*.pdf";
     public const string AllMedia = AllPictures + ";" + Videos + ";" + MusicQueue.Formats;
+    private static readonly HashSet<string> BookFormats = Extensions(Ebooks);
+    public static bool IsEbook(string file) => BookFormats.Contains(Path.GetExtension(file));
     public const string Filter = "사진, 동영상 및 음악|" + AllMedia +
         "|사진|" + AllPictures + "|카메라 RAW|" + RawPictures + "|동영상|" + Videos +
         "|음악|" + MusicQueue.Formats + "|모든 파일|*.*";

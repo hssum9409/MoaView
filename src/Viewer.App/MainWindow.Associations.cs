@@ -48,7 +48,8 @@ public partial class MainWindow
                 var check = new CheckBox { Content = ext, Tag = "Extension", ToolTip = ext + " 연결 프로그램 등록" };
                 _extensionBoxes.Add(ext, check);
                 var panel = FileAssociations.Pictures.Contains(ext) ? PictureTypes :
-                    FileAssociations.Raw.Contains(ext) ? RawTypes : MovieTypes;
+                    FileAssociations.Raw.Contains(ext) ? RawTypes :
+                    FileAssociations.Ebooks.Contains(ext) ? EbookTypes : MovieTypes;
                 panel.Children.Add(check);
             }
         }
@@ -119,7 +120,10 @@ public partial class MainWindow
         int raw = FileAssociations.Raw.Count(type => _extensionBoxes[type].IsChecked == true);
         RawTypesLabel.Text = $"카메라 RAW  {raw} / {FileAssociations.Raw.Length}";
         RawTypesButton.Content = raw == FileAssociations.Raw.Length ? "RAW 해제" : "RAW 전체";
-        int total = photos + videos + raw;
+        int ebooks = FileAssociations.Ebooks.Count(type => _extensionBoxes[type].IsChecked == true);
+        EbookTypesLabel.Text = $"전자책  {ebooks} / {FileAssociations.Ebooks.Length}";
+        EbookTypesButton.Content = ebooks == FileAssociations.Ebooks.Length ? "전자책 해제" : "전자책 전체";
+        int total = photos + videos + raw + ebooks;
         RegisterTypes.IsEnabled = total != 0 || _registered.Executable != null;
         LinkNewVersions.IsEnabled = total > 0;
         bool same = total == _registered.Extensions.Length && _registered.Extensions.All(e => _extensionBoxes[e].IsChecked == true);
@@ -168,6 +172,7 @@ public partial class MainWindow
                 "PictureTypes" => FileAssociations.Pictures,
                 "MovieTypes" => FileAssociations.Videos,
                 "RawTypes" => FileAssociations.Raw,
+                "EbookTypes" => FileAssociations.Ebooks,
                 _ => FileAssociations.Formats
             };
             bool enable = action == "SelectAllTypes" || action != "ClearTypes" && group.Any(e => _extensionBoxes[e].IsChecked != true);

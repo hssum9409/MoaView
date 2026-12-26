@@ -53,7 +53,7 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,14,0">
                         <TextBlock x:Name="Counter" Style="{StaticResource Quiet}" FontFamily="Segoe UI Variable Text"/>
                     </StackPanel>
-                    <TextBlock x:Name="WorkspaceHeading" DockPanel.Dock="Left" Margin="20,0,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
+                    <TextBlock x:Name="WorkspaceHeading" DockPanel.Dock="Left" Margin="20,0,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
                     <DockPanel x:Name="FileHeader" Visibility="Collapsed">
                         <Border Style="{StaticResource Divider}" Margin="16,0"/>
                         <TextBlock x:Name="FolderTitle" Visibility="Collapsed" Style="{StaticResource Quiet}" MaxWidth="116" Margin="0,0,8,0"/>
@@ -125,7 +125,7 @@
                             <Ellipse Fill="#BADBCC" Canvas.Left="18" Canvas.Top="118" Width="5" Height="5"/>
                         </Canvas>
                     </Viewbox>
-                    <TextBlock HorizontalAlignment="Center" Text="사진, 동영상, 음악을 한곳에서" FontSize="24" FontWeight="SemiBold"/>
+                    <TextBlock HorizontalAlignment="Center" Text="사진, 동영상, 음악과 전자책을 한곳에서" FontSize="24" FontWeight="SemiBold"/>
                     <TextBlock HorizontalAlignment="Center" Foreground="{StaticResource Dim}" FontSize="14" Margin="0,12,0,23" Text="파일이나 폴더를 이 창에 끌어다 놓으세요."/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button Tag="Open" Width="133" Height="42" Background="{StaticResource Accent}" ToolTip="파일 열기 (Ctrl+O)" FontWeight="SemiBold">
@@ -268,8 +268,10 @@
                                 <Button Tag="Bookmarks" Content="영상·음악 북마크 · 구간 반복" Style="{StaticResource PanelAction}"/>
                                 <TextBlock Text="읽기 및 파일 작업" Style="{StaticResource Heading}"/>
                             <Button Tag="Paste" Content="사진 · 파일 붙여넣기   Ctrl+V" Style="{StaticResource PanelAction}" ToolTip="클립보드의 사진이나 로컬 파일을 엽니다."/>
+                                <Button Tag="Ebook" Content="전자책 열기  ·  EPUB / PDF" Style="{StaticResource PanelAction}"/>
+                                <Button Tag="Comics" Content="만화책 보기  ·  두 쪽 펼치기" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Vertical" Content="세로 이어보기" Style="{StaticResource PanelAction}"/>
-                                <Button Tag="Archive" Content="ZIP · CBZ 열기" Style="{StaticResource PanelAction}"/>
+                                <Button Tag="Archive" Content="압축 파일 목록  ·  ZIP / CBZ" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Duplicates" Content="중복·유사 사진 찾기" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Export" Content="사본 일괄 변환 · 이름 정리" Style="{StaticResource PanelAction}"/>
                             </StackPanel>
@@ -413,6 +415,12 @@
                                     <TextBlock x:Name="MovieTypesLabel"/>
                                 </DockPanel>
                                 <UniformGrid x:Name="MovieTypes" Columns="4"/>
+                                <DockPanel Margin="2,4,2,1">
+                                    <Button x:Name="EbookTypesButton" DockPanel.Dock="Right" Tag="EbookTypes" Height="28" Foreground="{StaticResource Accent}" ToolTip="전자책 확장자 일괄 선택 또는 해제"/>
+                                    <TextBlock x:Name="EbookTypesLabel"/>
+                                </DockPanel>
+                                <UniformGrid x:Name="EbookTypes" Columns="4"/>
+                                <TextBlock Text="EPUB·PDF는 선택 시에만 연결 프로그램에 등록합니다. ZIP 압축 파일은 등록하지 않습니다." Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="2,4,2,6"/>
                                 <DockPanel Margin="2,4,2,1">
                                     <Button x:Name="RawTypesButton" DockPanel.Dock="Right" Tag="RawTypes" Height="28" Foreground="{StaticResource Accent}" ToolTip="카메라 RAW 확장자 일괄 선택 또는 해제"/>
                                     <TextBlock x:Name="RawTypesLabel"/>

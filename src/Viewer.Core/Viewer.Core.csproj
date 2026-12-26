@@ -6,6 +6,8 @@
     <AssemblyMetadata Include="MoaView.Distribution" Value="public-portable" Condition="'$(MoaPublicPortable)' == 'true'" />
     <EmbeddedResource Include="PlaybackFiles.txt" LogicalName="PlaybackFiles" />
     <InternalsVisibleTo Include="Viewer.Tests" />
+    <InternalsVisibleTo Include="Viewer.Imaging" />
+    <InternalsVisibleTo Include="MoaView.DecodeHost" />
     <InternalsVisibleTo Include="Viewer.Smoke" />
   </ItemGroup>
 </Project>

@@ -52,7 +52,7 @@ try {
         }
     }
     $required = @('MoaView.exe','MoaView.DecodeHost.exe','MoaRaw.dll','LibRaw.dll','MoaWebp.dll','MoaAvif.dll','MoaDisplay.dll',
-        'frames\MoaView.FrameReader.exe','MoaColor.dll','coreclr.dll','PresentationFramework.dll')
+        'frames\MoaView.FrameReader.exe','MoaColor.dll','MoaPdf.dll','coreclr.dll','PresentationFramework.dll')
     if ($Public) {
         if (Test-Path -LiteralPath "$app\libvlc") { throw 'Native VLC must not be published.' }
         $ext = New-Item -ItemType Directory -Path "$app\extensions"

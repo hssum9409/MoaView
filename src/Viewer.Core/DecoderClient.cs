@@ -26,19 +26,30 @@ public sealed class DecoderClient : IDisposable
     }
 
     public Task<Frame> ReadAsync(FileStamp file, int index, int edge, CancellationToken token = default, bool includeHdr = false, int archiveIndex = -1) =>
-        ReadMappedAsync(file, index, edge, (reply, view) =>
-        {
-            int len = PixelLimits.Length(reply.Width, reply.Height);
-            var pixels = GC.AllocateUninitializedArray<byte>(len);
-            if (view.ReadArray(0, pixels, 0, len) != len) throw new IOException("불완전한 프레임입니다.");
-            return new Frame(reply.Info!, reply.Width, reply.Height, reply.Delay, pixels, reply.CopyScRgb(view));
-        }, token, includeHdr, archiveIndex);
+        ReadMappedAsync(file, index, edge, CopyFrame, token, includeHdr, archiveIndex);
+
+    public Task<Frame> ReadPdfAsync(BookSource source, int page, int edge, CancellationToken token = default) =>
+        ReadMappedAsync(source.File, page, edge, CopyFrame, token, archiveIndex: source.Entry, pdf: true);
+
+    public Task<Frame> ReadEpubImageAsync(BookSource source, int image, int edge, CancellationToken token = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(image);
+        return ReadMappedAsync(source.File, 0, edge, CopyFrame, token, archiveIndex: source.Entry, epubImage: image);
+    }
+
+    private static Frame CopyFrame(DecodeReply reply, MemoryMappedViewAccessor view)
+    {
+        int len = PixelLimits.Length(reply.Width, reply.Height);
+        var pixels = GC.AllocateUninitializedArray<byte>(len);
+        if (view.ReadArray(0, pixels, 0, len) != len) throw new IOException("불완전한 프레임입니다.");
+        return new Frame(reply.Info!, reply.Width, reply.Height, reply.Delay, pixels, reply.CopyScRgb(view));
+    }
 
     // The projection must take its own copy before returning. The worker is
     // acknowledged as soon as the view closes, even if navigation cancelled it.
     public Task<T> ReadMappedAsync<T>(FileStamp file, int index, int edge,
         Func<DecodeReply, MemoryMappedViewAccessor, T> project, CancellationToken token = default, bool includeHdr = false,
-        int archiveIndex = -1) where T : class =>
+        int archiveIndex = -1, bool pdf = false, int epubImage = -1) where T : class =>
         Task.Run(async () =>
         {
             await _turn.WaitAsync(token).ConfigureAwait(false);
@@ -48,7 +59,8 @@ public sealed class DecoderClient : IDisposable
                 token.ThrowIfCancellationRequested();
                 bool raw = MediaLibrary.IsRaw(file.Path);
                 var process = Start(raw);
-                var request = new DecodeRequest(file.Path, index, edge, Guid.NewGuid().ToString("N"), file.Size, file.WriteTime, includeHdr, archiveIndex);
+                var request = new DecodeRequest(file.Path, index, edge, Guid.NewGuid().ToString("N"), file.Size, file.WriteTime,
+                    includeHdr, archiveIndex, pdf, epubImage);
                 using var timeout = new CancellationTokenSource(raw ? _rawTimeLimit : _timeLimit);
                 // Reuse a warm worker on short key repeats. Bound the wait for
                 // a superseded decode if the codec is still busy after 150 ms.
@@ -84,7 +96,7 @@ public sealed class DecoderClient : IDisposable
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                throw new TimeoutException("이미지를 여는 시간이 너무 깁니다.");
+                throw new TimeoutException(pdf ? "PDF 페이지를 여는 시간이 너무 깁니다." : "이미지를 여는 시간이 너무 깁니다.");
             }
             catch (Exception ex) when (ex is IOException or Win32Exception or JsonException or InvalidOperationException)
             {

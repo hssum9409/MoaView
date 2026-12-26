@@ -157,7 +157,7 @@ try {
         foreach ($ext in 'runtimeconfig.json','deps.json') {
             Copy-Item -LiteralPath "$folder\MoaView.$ext" -Destination "$folder\Viewer.Smoke.$ext"
         }
-        function Invoke-PortableCheck([string]$Parameter,[int]$TimeoutMs) {
+        function Invoke-PortableCheck([string[]]$Parameter,[int]$TimeoutMs) {
             $smoke=New-TestProcess "$folder\Viewer.Smoke.exe" $root $Parameter
             try {
                 $out=$smoke.StandardOutput.ReadToEndAsync()
@@ -174,6 +174,15 @@ try {
         foreach ($scenario in '--initial','--initial-broken','--early-close') {
             Write-Host (Invoke-PortableCheck $scenario 45000)
         }
+        $examples=Join-Path $work '전자책 자료'
+        Write-Host (Invoke-PortableCheck @('--ebook-samples', $examples) 45000)
+        foreach ($book in '스케치.pdf','압축 문서.zip') {
+            Test-Startup $folder $book 'MoaPdf.dll' @((Join-Path $examples $book))
+        }
+        foreach ($book in '여백의 기록.epub','압축 도서.zip') {
+            Test-Startup $folder $book 'PresentationCore.dll' @((Join-Path $examples $book))
+        }
+        Write-Host (Invoke-PortableCheck '--ebooks' 150000)
         if ($Public) {
             Write-Host (Invoke-PortableCheck '--public-windows' 90000)
             Write-Host (Invoke-PortableCheck '--raw' 90000)
@@ -183,6 +192,7 @@ try {
                 # This explicit developer option installs only into the temporary copy.
                 Write-Host (Invoke-PortableCheck '--install-playback' 960000)
                 Write-Host (Invoke-PortableCheck '--public-extended' 90000)
+                Write-Host (Invoke-PortableCheck '--ebooks' 150000)
                 Write-Host (Invoke-PortableCheck '--setup-data' 90000)
                 $installed=@(Get-ChildItem -LiteralPath "$folder\Data\Playback" -Directory)
                 if ($installed.Count -ne 1) { throw 'Unexpected installation directory.' }
