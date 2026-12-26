@@ -11,6 +11,8 @@ VERSION = ElementTree.parse(ROOT / "Directory.Build.props").findtext("./Property
 if not VERSION or len(VERSION.split(".")) != 3 or not all(part.isdecimal() for part in VERSION.split(".")):
     raise ValueError("Invalid project version")
 NAME = f"MoaView-{VERSION}-samples"
+READING = ROOT / "artifacts/checks" / VERSION / "reading-samples"
+READING_NAMES = ("여백의 기록.epub", "스케치.pdf", "압축 도서.zip", "압축 문서.zip", "모음.zip", "도시 스케치.cbz")
 
 
 raw_examples = {
@@ -63,6 +65,21 @@ def sample_contents():
     contents["02 프레임 이동/05 프레임 번호.mp4"] = (ROOT / "artifacts/checks/frames/counter.mp4").read_bytes()
     for title, (source, _) in raw_examples.items():
         contents["09 카메라 RAW/" + title] = (ROOT / "artifacts/checks/raw" / source).read_bytes()
+    for name in READING_NAMES:
+        contents["10 전자책과 압축 파일/" + name] = (READING / name).read_bytes()
+    silent = (SAMPLES / "silent.mp4").read_bytes()
+    if sha256(silent).hexdigest() != hashes["silent.mp4"]:
+        raise ValueError("Unexpected media contents in silent.mp4")
+    playback = BytesIO()
+    with ZipFile(playback, "w") as movies:
+        for name, data in (
+            ("영상/01 색상 테스트.mp4", contents["01 사진과 동영상/04.mp4"]),
+            ("영상/01 색상 테스트.srt", "1\n00:00:00,000 --> 00:00:04,900\nCtrl+L로 자막을 켜고 끕니다.\n".encode()),
+            ("영상/02 무음 테스트.mp4", silent),
+            ("영상/02 무음 테스트.vtt", "WEBVTT\n\n00:00:00.000 --> 00:00:01.950\n무음 영상의 WebVTT 자막입니다.\n".encode()),
+        ):
+            movies.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+    contents["10 전자책과 압축 파일/자막 재생.zip"] = playback.getvalue()
     return contents
 
 

@@ -81,21 +81,21 @@ internal static partial class Program
             Check(showing(one) && items().SequenceEqual([ten, two, one, movie, twin, end]), "Reverse names retain root order");
             await w.Execute("Sort:Newest");
             Check(showing(one) && items().SequenceEqual([two, ten, one, twin, movie, end]), "Newest inside each folder");
-            await Task.Delay(580);
+            await Until(() => ViewerSettings.Load(out _).Sort == MediaSort.Newest, "Wait for sort preference save");
             Check(ViewerSettings.Load(out _).Sort == MediaSort.Newest, "Sort persists");
             await w.Execute("Sort:Oldest");
             Check(showing(one) && items().SequenceEqual([one, ten, two, movie, twin, end]), "Oldest inside each folder");
             await w.Execute("NextFolder");
-            await Until(() => showing(movie) && w.Playback.Player?.VoutCount > 0, "Start second folder movie");
-            var session = w.Playback.Player;
+            await Until(() => showing(movie) && w.Playback.Session?.VoutCount > 0, "Start second folder movie");
+            var session = w.Playback.Session;
             await w.Execute("Sort:Smallest");
-            Check(showing(movie) && w.Playback.Player == session && items()[4] == movie, "Smallest first leaves video session intact");
+            Check(showing(movie) && w.Playback.Session == session && items()[4] == movie, "Smallest first leaves video session intact");
             await w.Execute("Sort:Biggest");
-            Check(showing(movie) && w.Playback.Player == session && items()[3] == movie, "Largest first leaves video session intact");
+            Check(showing(movie) && w.Playback.Session == session && items()[3] == movie, "Largest first leaves video session intact");
             await w.Execute("Sort:Name");
             w.FolderList.SelectedIndex = 1;
             await w.Execute("FolderUp");
-            Check(w.FolderList.SelectedIndex == 0 && showing(movie) && w.Playback.Player == session && items()[0] == twin,
+            Check(w.FolderList.SelectedIndex == 0 && showing(movie) && w.Playback.Session == session && items()[0] == twin,
                 "Move active folder up without restarting video");
             await w.Execute("FolderDown");
             Check(items()[0] == one && showing(movie), "Move active folder down");

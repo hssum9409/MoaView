@@ -1,6 +1,6 @@
 # MoaView Windows x64 배포 조건
 
-## 0.9.1 공개용 구성
+## 0.10.0 공개용 구성
 
 공개 배포를 위한 기술 검토 기록이다. 공개 ZIP에는 `tools/Package.ps1 -Public`으로 만든 실행 파일을 사용한다. `-Public`을 생략하면 기존 로컬 검증용 패키지가 생성된다. 두 패키지의 파일명은 같을 수 있어 결과 폴더와 승인된 파일 구성을 모두 검사한다. [수동 게시 절차](RELEASING.md)를 참고한다.
 
@@ -8,6 +8,7 @@
 |---|---|
 | 사용자별 설치 파일 | [Inno Setup 7.1.1](https://jrsoftware.org/inno-setup/)의 수정하지 않은 설치 엔진을 사용한다. [사용 조건](https://jrsoftware.org/files/is/license.txt)에 따라 원래 저작권과 웹 주소 표시를 유지한다. 설치본은 공개 포터블과 같은 파일, 설치 표식과 제거 프로그램으로 구성된다. 설치 도구 입력과 사용법은 소스 ZIP에 있다. |
 | 사용자 경로와 기호 | Release 빌드에서 내장 PDB를 끄고, 개발 PC 경로가 남았던 로컬 FFmpeg DLL을 제외한다. 압축을 풀어 앱·문서의 사용자 경로와 내장 디버그 정보, 원본 소스 압축 파일의 SHA-256을 검사한다. |
+| 전자책과 압축 파일 | PDF는 이 프로젝트의 [MoaPdf.cpp](../src/Native/MoaPdf.cpp)로 빌드한 MoaPdf.dll이 Windows에 포함된 Windows.Data.Pdf를 호출한다. EPUB, ZIP·CBZ와 자막은 자체 코드와 .NET으로 읽는다. 샘플 ZIP에는 직접 만든 문서와 기존 테스트용 미디어만 사용한다. |
 | 영상과 음악 | 기본 재생은 Windows에 맡긴다. 기존 네이티브 LibVLC 본체와 플러그인 152개는 ZIP에 포함하지 않는다. 모듈별 조건은 [VideoLAN 안내](https://github.com/videolan/vlc/blob/master/doc/standalone/libvlc.md#license)를 따른다. |
 | LibVLCSharp 3.10.2 | 관리형 바인딩 두 DLL은 [지정 리비전](https://github.com/videolan/libvlcsharp/tree/3082c09ca955131c705fc4767fde03e9c4a14999)의 데스크톱 소스로 빌드한다. 소스·라이선스·교체용 빌드 프로젝트와 사용법을 `licenses/LibVLCSharp-source.zip`에 넣는다. |
 | HEIC | 기본 모드는 [Windows WIC](https://learn.microsoft.com/en-us/windows/win32/wic/heif-codec)를 사용한다. 선택 설치용 `extensions/heif.dll`은 libde265와 인코더를 제외한 libheif 1.23.7이다. 외부 디코더를 사용하는 인터페이스와 라이브러리 소스, 빌드 방법은 `licenses/heif-source` 및 `COMPONENTS.txt`에 있다. |

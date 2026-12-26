@@ -1,6 +1,6 @@
 # 모아뷰 · MoaView
 
-Windows 11 x64용 사진·동영상 뷰어와 음악 플레이어다. 현재 공개 버전은 **0.9.1**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
+Windows 11 x64에서 사진과 동영상을 보고 음악을 듣거나 EPUB·PDF를 읽을 수 있다. 현재 공개 버전은 **0.10.0**이다. 파일 하나를 열면 같은 폴더의 사진과 영상을 한 창에서 넘겨 볼 수 있다. 여러 폴더를 차례로 넘기거나 사진·영상을 섞어서 슬라이드쇼로 볼 수 있다.
 
 ## Windows에서 실행하기
 
@@ -8,16 +8,16 @@ Windows 11 x64용 사진·동영상 뷰어와 음악 플레이어다. 현재 공
 
 | 사용 방식 | 받을 파일 | 실행과 데이터 위치 |
 |---|---|---|
-| **설치판** | [MoaView-0.9.1-Setup-x64.exe](https://github.com/hssum9409/MoaView/releases/download/v0.9.1/MoaView-0.9.1-Setup-x64.exe) | 현재 사용자에게 설치한다. 시작 메뉴에서 실행하고 설정과 보관함은 `%LOCALAPPDATA%\MoaView`에 저장한다. |
-| **포터블** | [MoaView-0.9.1-win-x64.zip](https://github.com/hssum9409/MoaView/releases/download/v0.9.1/MoaView-0.9.1-win-x64.zip) | 쓰기 가능한 새 폴더에 전부 풀고 `MoaView.exe`를 실행한다. 데이터는 실행 파일 옆 `Data`에 저장한다. |
+| **설치판** | [MoaView-0.10.0-Setup-x64.exe](https://github.com/hssum9409/MoaView/releases/download/v0.10.0/MoaView-0.10.0-Setup-x64.exe) | 현재 사용자에게 설치한다. 시작 메뉴에서 실행하고 설정과 보관함은 `%LOCALAPPDATA%\MoaView`에 저장한다. |
+| **포터블** | [MoaView-0.10.0-win-x64.zip](https://github.com/hssum9409/MoaView/releases/download/v0.10.0/MoaView-0.10.0-win-x64.zip) | 쓰기 가능한 새 폴더에 전부 풀고 `MoaView.exe`를 실행한다. 데이터는 실행 파일 옆 `Data`에 저장한다. |
 
 > **기존 버전에서 업데이트하기**
 >
-> **0.9.0 설치판과 포터블**에서 **F2 → 모아뷰 업데이트 → 버전 확인 → 지금 업데이트**를 누른다. 0.9.1을 처음 실행할 때 이전에 꺼 둔 **마지막에서 처음으로**가 한 번 켜진다. 다시 끄려면 **F2 → 보기**에서 체크를 해제한다.
+> **0.9.0·0.9.1 설치판과 포터블**에서 **F2 → 모아뷰 업데이트 → 버전 확인 → 지금 업데이트**를 누른다. 0.9.1에서 **마지막에서 처음으로**를 다시 껐다면 그 설정이 유지된다.
 >
 > **0.8.0·0.8.1 설치판**에서는 **F2 → 모아뷰 업데이트 → 버전 확인 → 업데이트 설치…**를 누르면 전용 창이 열린다. 현재 버전과 새 버전을 확인하고 **업데이트**를 누른다. 포터블은 새 ZIP을 별도 폴더에 풀고 모든 창을 닫은 뒤 이전 폴더의 `Data`를 복사한다.
 
-사진, 동영상, 음악 파일이나 폴더를 창에 끌어 놓거나 `Ctrl+O`로 연다. 여러 폴더는 `Ctrl+Shift+O`로 선택한다. `MoaView.DecodeHost.exe`는 앱에서 자동으로 실행하는 사진 처리 도우미다. [소스에서 빌드하기](#소스에서-빌드하기)와 [버전별 변경 사항](docs/RELEASE-0.9.1.md)도 참고한다.
+사진, 동영상, 음악, 전자책, ZIP·CBZ 파일이나 폴더를 창에 끌어 놓거나 `Ctrl+O`로 연다. 여러 폴더는 `Ctrl+Shift+O`로 선택한다. `MoaView.DecodeHost.exe`는 앱에서 자동으로 실행하는 사진·PDF 처리 도우미다. [소스에서 빌드하기](#소스에서-빌드하기)와 [버전별 변경 사항](docs/RELEASE-0.10.0.md)도 참고한다.
 
 ### 설치, 이전, 업데이트와 제거
 
@@ -37,12 +37,12 @@ Windows 11 x64용 사진·동영상 뷰어와 음악 플레이어다. 현재 공
 
 인터넷이 없거나 공급자가 파일을 내리면 새로 설치할 수 없다. 기본 재생과 이미 설치되어 검증을 통과한 파일은 오프라인에서 사용할 수 있다. 설치 전에는 마법사 왼쪽 아래 **라이선스 및 오픈소스**, 설치 후에는 **F2 → 라이선스 및 소스 안내**와 `licenses` 폴더에서 확인한다. [포함 항목과 배포 조건](docs/DISTRIBUTION.md)도 참조한다.
 
-선택 사항인 `MoaView-0.9.1-samples.zip`에는 표본 41개와 [기능 확인 안내](docs/기능확인.txt)가 들어 있다. `02 프레임 이동` 폴더의 번호 영상을 열고 쉼표와 마침표를 누르면 한 장씩 바뀌는지 확인할 수 있다. `09 카메라 RAW`에는 미리보기 포함 DNG, 미리보기 없는 세로 DNG, EIP 예제가 있다.
+선택 사항인 `MoaView-0.10.0-samples.zip`에는 표본 48개와 [기능 확인 안내](docs/기능확인.txt)가 들어 있다. `02 프레임 이동` 폴더의 번호 영상을 열고 쉼표와 마침표를 누르면 한 장씩 바뀌는지 확인할 수 있다. `09 카메라 RAW`에는 미리보기 포함 DNG, 미리보기 없는 세로 DNG, EIP 예제가 있다. `10 전자책과 압축 파일`에는 EPUB·PDF, 두 쪽 보기용 CBZ, 책과 자막 재생용 ZIP이 있다.
 
 개발 폴더에서는 아래 명령으로 혼합 탐색용 첫 사진을 열 수 있다. 샘플과 개발 도구는 실행용 ZIP에 포함하지 않는다.
 
 ```powershell
-& .\artifacts\public-builds\MoaView-0.9.1-win-x64\MoaView.exe ".\artifacts\samples\한글 테스트\01.jpg"
+& .\artifacts\public-builds\MoaView-0.10.0-win-x64\MoaView.exe ".\artifacts\samples\한글 테스트\01.jpg"
 ```
 
 | 하고 싶은 일 | 기본 조작 |
@@ -103,6 +103,17 @@ Windows 11 x64용 사진·동영상 뷰어와 음악 플레이어다. 현재 공
 
 원하는 칸을 클릭하고 `Ctrl+V`로 복사한 사진이나 로컬 파일을 연다. 웹페이지와 온라인 사진 주소 가져오기는 비활성화했다. 링크를 붙여넣으면 안내만 표시하며 웹에 요청을 보내지 않는다.
 
+### 전자책과 압축 파일 읽기
+
+- **Ctrl+O**로 EPUB·PDF를 열거나 탐색기에서 끌어놓는다. **도구 → 전자책 열기**에서는 여러 권을 한꺼번에 고를 수 있다. 폴더 슬라이드쇼에 전자책이 끼어들지 않는다.
+- 화살표, 마우스 휠, 화면 양쪽 클릭과 가로 드래그로 쪽을 넘긴다. **F11**은 전체 화면, **Ctrl+G**는 쪽 번호 이동, **B**는 책갈피, **Backspace**는 이동 전 위치로 돌아가기다. 마우스를 움직이면 조작 막대가 나타난다.
+- **EPUB**은 목차와 본문 링크, 한글 검색(**Ctrl+F**), 표와 삽화를 지원한다. **Aa**에서 글꼴, 크기, 줄 간격, 여백, 정렬과 종이 색을 바꾼다. 글자 크기나 창 너비를 바꾸면 읽던 문장을 기준으로 쪽을 다시 나눈다.
+- **PDF와 만화책**은 아래 미리보기에서 원하는 쪽을 고른다. **0**은 맞춤, **W**는 너비 맞춤이다. 확대 후 드래그로 이동한다. 자동·한 쪽·두 쪽, 읽는 방향, 종이 넘김 효과를 선택할 수 있다. 표지와 가로로 긴 그림은 단독으로 표시한다.
+- **ZIP·CBZ** 안에 전자책만 한 권 있으면 바로 열린다. 사진첩에서는 **두 쪽**, **세로**, **목록**을 고를 수 있다. **도구 → 압축 파일 목록**에서는 이름·날짜·크기별 정렬, 검색, 격자 보기와 선택한 한 파일만 저장하는 기능을 제공한다. 같은 이름의 기존 파일은 덮어쓰지 않는다.
+- 목록에서 동영상이나 음악을 두 번 누르면 선택한 한 파일만 임시로 풀어 재생하고 닫을 때 정리한다. 영상과 같은 폴더에 이름이 같은 SRT·VTT가 있으면 자막을 표시한다. 자막이 여럿이면 원하는 자막 파일을 직접 연다. **Ctrl+L**로 자막을 켜거나 끈다. **Esc**로 목록에 돌아간다.
+
+읽기 위치·책갈피·표시 설정은 데이터 폴더의 `Books`에 책별로 저장한다. EPUB은 일반적인 EPUB 2·3의 XHTML 본문을 다시 배치한다. 전체 CSS, 스크립트, 외부 자료와 내장 글꼴은 적용하지 않는다. ‘책 글꼴’은 본문에 지정된 로컬 글꼴 이름을 참고한다. PDF는 12,000쪽까지 고정 지면을 표시하며 본문 검색은 EPUB에서 제공한다. DRM·암호로 보호된 문서와 압축 파일, ZIP64·분할 압축, 압축 안의 또 다른 ZIP은 지원하지 않는다. ZIP 안의 전자책은 권당 256 MiB까지다.
+
 ### 보관함과 도구
 
 - Ctrl+J에서 폴더 목록을 저장하고 **이어보기**나 **처음부터**를 선택한다. 파일을 찾을 수 없으면 같은 폴더의 가까운 항목을 찾는다. 크기나 수정 시각이 달라진 영상에는 이전 시점을 적용하지 않는다. 빠진 폴더는 위치를 다시 지정할 수 있다.
@@ -128,7 +139,7 @@ Windows 11 x64용 사진·동영상 뷰어와 음악 플레이어다. 현재 공
 ### Windows 파일 연결
 
 1. 설치판이나 포터블판을 실행하고 `F2 → 파일 연결 및 기본 앱`을 연다. 체크는 연결 프로그램에 등록할 항목이고, 노란 점은 현재 Windows가 모아뷰로 여는 항목이다.
-2. 개별 확장자, 일반 사진 16종, 동영상 11종, 카메라 RAW 58종 또는 전체 85종을 선택한다. `.ts`, `.raw`, `.cap`, `.cam`, `.rwz`처럼 다른 프로그램에서도 쓰는 이름은 필요한 항목만 선택한다. **등록만 적용**은 탐색기의 연결 프로그램 목록에 후보를 추가한다. 체크를 해제한 항목은 등록에서 빠진다.
+2. 일반 사진 16종, 동영상 11종, 카메라 RAW 58종, 전자책 2종(EPUB·PDF) 등 총 87종에서 개별 확장자 또는 그룹을 선택한다. ZIP·CBZ는 등록하지 않는다. `.ts`, `.raw`, `.cap`, `.cam`, `.rwz`처럼 다른 프로그램에서도 쓰는 이름은 필요한 항목만 선택한다. **등록만 적용**은 탐색기의 연결 프로그램 목록에 후보를 추가한다. 체크를 해제한 항목은 등록에서 빠진다.
 3. **등록 후 Windows 기본 앱 설정 열기**를 누르면 등록하고 [앱별 설정](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-default-apps-settings)을 연다. [Windows에서 기본 앱으로 선택](https://learn.microsoft.com/en-us/windows/apps/develop/windows-integration/default-apps-platform)할 항목을 직접 확인한다. 모아뷰로 돌아오거나 **새로 고침**을 누르면 실제 기본 앱을 다시 확인한다.
 4. 설치판은 업데이트 후에도 실행 경로가 같다. 포터블판은 **새 버전 첫 실행 시 연결 경로 자동 갱신**을 켜고 등록을 적용한다. 구버전이 등록된 경우 기존 체크를 유지하고 **기존 연결을 이 버전으로 이전**을 한 번 누른다. 이후 새 버전을 다른 폴더에 풀어 새 `MoaView.exe`를 처음 실행하면 모아뷰의 실행 경로와 아이콘을 갱신한다. 같은 버전이나 구버전을 실행해도 경로를 가져가지 않는다. 같은 버전을 옮겼다면 새 위치에서 직접 이전한다.
 5. 등록을 지우려면 필요한 기본 앱을 먼저 변경하고 **선택 해제 → 모든 등록 해제**를 누른다.
@@ -139,7 +150,7 @@ Windows 11 x64용 사진·동영상 뷰어와 음악 플레이어다. 현재 공
 
 - **사진**은 JPEG, PNG, BMP, ICO, TIFF, GIF, WebP, AVIF, HEIC·HEIF를 연다. JPEG의 EXIF 방향과 AVIF의 회전 정보를 적용한다. HEIC의 주 사진은 Windows 코덱이나 선택한 확장 기능으로 읽는다. 움직이는 GIF·WebP·APNG·AVIF와 여러 페이지가 든 TIFF도 지원한다.
 - **카메라 RAW**는 [58개 확장자 목록과 확인 범위](docs/CAMERA-RAW.md)를 제공한다. 내장 사진을 먼저 보여 주고 확대하거나 `1`을 누르면 센서 원본을 현상한다. 내장 사진이 없으면 처음부터 현상한다. 정보 패널 `I`에서 모드와 촬영 정보를 본다. 1억 화소를 넘는 지원 센서는 최대 2억 화소까지 가로와 세로를 각각 절반으로 현상한다. 압축 방식에 따라 미리보기만 열리거나 열리지 않을 수도 있다.
-- **동영상**은 Windows의 지원 범위와 선택한 재생 방식에 따라 달라진다. 같은 확장자라도 내부 코덱·프로필·손상 여부에 따라 결과가 다르다. [버전별 검증 기록](docs/VERIFICATION-0.9.1.md)을 참고한다.
+- **동영상**은 Windows의 지원 범위와 선택한 재생 방식에 따라 달라진다. 같은 확장자라도 내부 코덱·프로필·손상 여부에 따라 결과가 다르다. 실제 내용과 확장자가 다르면 Windows가 재생을 거부할 수 있다. MP4를 AVIF로 잘못 저장한 경우 확장자를 원래대로 고치거나 미디어 확장으로 연다. [버전별 검증 기록](docs/VERIFICATION-0.10.0.md)을 참고한다.
 - **프레임 이동**은 Windows Media Foundation을 사용한다. DVD용 MPEG-2나 구형 MPEG-4 MOV는 확장 기능을 권장한다. 확장 기능에서는 FFmpeg를 사용하며 첫 이동은 현재 보이는 영상을 작은 사진으로 대조하고 다음부터는 표시 시각을 이용한다. 같은 화면이 길게 이어지거나 시간 정보가 부정확한 파일은 처음 위치에 오차가 생길 수 있다. 별도 코덱이 필요한 영상, 손상되거나 비정상적으로 긴 파일, 가로·세로 8,192 또는 35,389,440픽셀을 넘는 영상은 이동이 제한될 수 있다. 프레임 작업은 12초, 1.5GiB로 제한한다. 정지 화면은 SDR로 표시하며 외부 자막을 합성하지 않는다.
 - **색상**은 JPEG·PNG·TIFF의 WIC 색상 컨텍스트와 WebP·AVIF·HEIC(확장 기능)의 내장 RGB ICC를 읽어 sRGB로 변환한다. HEIC·AVIF의 Display P3·BT.2020 색역도 처리한다. 일반 화면에서는 해당 모니터의 사용자 지정 ICC를 적용하며 Windows 고급 색상 모드에서는 시스템이 모니터 변환을 맡는다. `I`로 원본과 출력 정보를 확인하고 `F2 → 사진 색상`에서 변경할 수 있다.
 - **HDR 사진**은 PQ·HLG가 명시된 HEIC(확장 기능)·AVIF와 cICP가 있는 정지 PNG를 지원한다. SDR 화면에는 톤 매핑한 미리보기를 표시한다. Windows가 HDR로 동작하는 화면에서는 Direct3D 11의 16비트 부동소수점 scRGB 경로를 사용한다. 원본 또는 미리보기의 출력 픽셀이 33,554,432개를 넘거나 HDR 출력이 실패하면 SDR로 표시한다.
@@ -186,7 +197,9 @@ dotnet restore Viewer.slnx --configfile NuGet.Config --locked-mode
 dotnet build Viewer.slnx -c Release --no-restore
 .\tools\PrepareSamples.ps1 -Large
 .\.tools\python\Scripts\python.exe -X utf8 tools/verify_video_frames.py --all
-python tools/sample_archive.py
+$version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+.\tests\Viewer.Smoke\bin\Release\net10.0-windows\win-x64\Viewer.Smoke.exe --ebook-samples ".\artifacts\checks\$version\reading-samples"
+.\.tools\python\Scripts\python.exe -X utf8 tools/sample_archive.py
 dotnet test tests/Viewer.Tests -c Release --no-restore
 dotnet run --project tests/Viewer.Smoke -c Release --no-restore -- --initial
 dotnet run --project tests/Viewer.Smoke -c Release --no-restore -- --initial-broken
@@ -194,7 +207,7 @@ dotnet run --project tests/Viewer.Smoke -c Release --no-restore -- --early-close
 dotnet run --project tests/Viewer.Smoke -c Release --no-restore -- --library
 dotnet run --project tests/Viewer.Smoke -c Release --no-restore -- --media
 $smoke = 'tests/Viewer.Smoke/bin/Release/net10.0-windows/win-x64/Viewer.Smoke.dll'
-foreach ($case in '--folders','--associations','--timing','--frames','--order','--color','--surface','--split','--organize','--books','--photos','--music','--web','--raw','--video-frames','--repeat-defaults','100') {
+foreach ($case in '--folders','--associations','--timing','--frames','--order','--color','--surface','--split','--organize','--books','--ebooks','--photos','--music','--web','--raw','--video-frames','--repeat-defaults','100') {
     dotnet $smoke $case
     if ($LASTEXITCODE) { throw "Smoke failed $case" }
 }
@@ -259,9 +272,9 @@ python tools/verify_samples.py .\artifacts\MoaView-local
 
 - [Viewer.Core](src/Viewer.Core)는 정렬·선택·뷰포트·캐시와 디코더 통신을 담당한다.
 - [Viewer.Web](src/Viewer.Web)의 가져오기는 중지했다. 모의 전송을 쓰는 개발용 시험에서만 호출할 수 있다.
-- [Viewer.Imaging](src/Viewer.Imaging)과 [Native](src/Native)는 WIC, libwebp, libavif, dav1d, libheif, libde265(개발 빌드), LibRaw, GoPro VC-5, Little CMS와 애니메이션 합성을 담당한다. [Viewer.DecodeHost](src/Viewer.DecodeHost)가 사진을 별도 프로세스에서 읽고 매핑된 메모리로 전달한다.
+- [Viewer.Imaging](src/Viewer.Imaging)과 [Native](src/Native)는 WIC, libwebp, libavif, dav1d, libheif, libde265(개발 빌드), LibRaw, GoPro VC-5, Little CMS와 애니메이션 합성을 담당한다. [Viewer.DecodeHost](src/Viewer.DecodeHost)가 사진과 PDF를 별도 프로세스에서 읽고 매핑된 메모리로 전달한다.
 - [Viewer.App](src/Viewer.App)은 WPF 창과 Windows 연동을 제공한다. [영상 재생](src/Viewer.App/Video)은 Windows 또는 선택 설치한 LibVLC를 사용한다. 프레임 이동은 별도 프로세스에서 [Media Foundation](src/Native/WindowsFrameReader.cpp) 또는 [FFmpeg](src/Native/FrameReader.cpp)를 사용한다.
-- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.9.1.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
+- [구현 계획](IMPLEMENTATION_PLAN.md)에 원래 목표와 남은 출시 조건이 있다. [검증 기록](docs/VERIFICATION-0.10.0.md)은 실제 자료와 미확인 범위를 구분한다. [의존성 기록](licenses/COMPONENTS.txt)과 빌드 결과의 `licenses`에 출처와 고지문을 모았다.
 
 ## 권리와 배포 범위
 

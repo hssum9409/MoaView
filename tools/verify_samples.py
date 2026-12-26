@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from decoder_probe import RELEASE, ROOT, decoder, read_photo
-from sample_archive import NAME, SAMPLES, examples, raw_examples
+from sample_archive import NAME, READING, READING_NAMES, SAMPLES, examples, raw_examples
 
 
 def check_picture(worker, file):
@@ -46,6 +46,40 @@ def check_picture(worker, file):
             raise ValueError("Missing HEIC transparency")
     else:
         raise ValueError(f"Unknown group {group}")
+
+
+def verify_reading(archive):
+    prefix = f"{NAME}/10 전자책과 압축 파일/"
+    data = {name: archive.read(prefix + name) for name in READING_NAMES}
+    for name, body in data.items():
+        if body != (READING / name).read_bytes():
+            raise ValueError(f"Reading example differs from original: {name}")
+    with ZipFile(BytesIO(data["여백의 기록.epub"])) as epub:
+        if epub.testzip() or epub.read("mimetype") != b"application/epub+zip":
+            raise ValueError("Invalid EPUB example")
+    if not data["스케치.pdf"].startswith(b"%PDF-"):
+        raise ValueError("Invalid PDF example")
+    with ZipFile(BytesIO(data["도시 스케치.cbz"])) as comic:
+        if comic.testzip() or comic.namelist() != [f"여백/{i:02}.png" for i in range(8)]:
+            raise ValueError("Unexpected comic pages")
+        cover = comic.read("여백/00.png")
+    for name, paths in (
+        ("압축 도서.zip", ["글/여백의 기록.epub"]),
+        ("압축 문서.zip", ["문서/스케치.pdf"]),
+        ("모음.zip", ["문서/스케치.pdf", "글/여백의 기록.epub", "사진/표지.png"]),
+    ):
+        with ZipFile(BytesIO(data[name])) as bundle:
+            if bundle.namelist() != paths or any(
+                bundle.read(path) != (cover if path.endswith(".png") else data[Path(path).name]) for path in paths
+            ):
+                raise ValueError(f"Unexpected book in {name}")
+    with ZipFile(BytesIO(archive.read(prefix + "자막 재생.zip"))) as movies:
+        if (len(movies.namelist()) != 4
+                or movies.read("영상/01 색상 테스트.mp4") != (SAMPLES / "한글 테스트/04.mp4").read_bytes()
+                or movies.read("영상/02 무음 테스트.mp4") != (SAMPLES / "silent.mp4").read_bytes()
+                or "Ctrl+L" not in movies.read("영상/01 색상 테스트.srt").decode()
+                or not movies.read("영상/02 무음 테스트.vtt").decode().startswith("WEBVTT\n\n")):
+            raise ValueError("Invalid movie or subtitle sample")
 
 
 def verify(folder):
@@ -97,9 +131,10 @@ def verify(folder):
                 raise ValueError("Wrong RAW display mode")
             if (full["Width"], full["Height"]) != dimensions or max(pixels[1::12292]) < 128:
                 raise ValueError("Wrong RAW output size or color")
-        if (photos, videos, len(archive.namelist())) != (33, 1, 42):
+        verify_reading(archive)
+        if (photos, videos, len(archive.namelist())) != (33, 1, 49):
             raise ValueError("Unexpected sample count")
-        print("PASS 33 ordinary images and 3 RAW examples decoded from Korean paths, 7 CBZ pages, 2 MP4s, WAV, MP3 and guide match")
+        print("PASS 48 samples and guide, including EPUB, PDF, 2 CBZs, ZIP books and MP4s with SRT/VTT")
 
 
 if __name__ == "__main__":

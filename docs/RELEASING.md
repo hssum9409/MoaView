@@ -16,11 +16,13 @@ $version = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('/Pr
 .\tools\BuildFrameReader.ps1 -PublicHeif
 .\tools\PrepareSamples.ps1 -Large
 $python = '.\.tools\python\Scripts\python.exe'
-& $python -X utf8 tools/sample_archive.py
-& $python -X utf8 tools/test_public_release.py
 . .\tools\Environment.ps1
 dotnet restore Viewer.slnx --configfile NuGet.Config --locked-mode
-dotnet test tests/Viewer.Tests -c Release --no-restore
+dotnet build Viewer.slnx -c Release --no-restore
+dotnet test tests/Viewer.Tests -c Release --no-restore --no-build
+.\tests\Viewer.Smoke\bin\Release\net10.0-windows\win-x64\Viewer.Smoke.exe --ebook-samples ".\artifacts\checks\$version\reading-samples"
+& $python -X utf8 tools/sample_archive.py
+& $python -X utf8 tools/test_public_release.py
 ```
 
 ## 2. 공개용 포터블 ZIP과 설치 파일 검사
