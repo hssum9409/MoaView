@@ -290,11 +290,47 @@ internal static partial class Program
             Check(reader.Index == 5 && !reader.Surface.Paired, "CBZ panorama gets its own spread");
             await reader.Command("Next");
             Check(reader.Index == 6 && reader.Spread.Last == 7, "Pairing resumes after panorama");
+            await reader.Command("Instant");
+            reader.ShowTools();
+            await reader.Go(1);
+            var pending = reader.Go(3);
+            await reader.Go(6);
+            await pending;
             await reader.Command("Reverse");
+            reader.ShowTools();
+            var buttons = reader.Strip.Children.OfType<Button>().ToArray();
+            await Until(() => buttons.Length == 8 && buttons.All(b => b.Content is Image { Source: BitmapSource }),
+                "Reversed comic thumbnails load");
+            Check(buttons.Select(b => (int)b.Tag).SequenceEqual(Enumerable.Range(0, 8).Reverse()) &&
+                buttons.All(b => ((Image)b.Content).Source is BitmapSource image &&
+                    (image.PixelWidth > image.PixelHeight) == ((int)b.Tag == 5)),
+                "Rapid turns followed by a direction change retain the panorama in the right slot");
             await reader.Command("Next");
-            Check(reader.Index == 5, "Right-to-left reading");
+            Check(reader.Index == 5 && reader.Surface.FirstRect.Width > reader.Surface.FirstRect.Height, "Right-to-left reading");
+            var modified = File.GetLastWriteTimeUtc(comics);
+            try
+            {
+                File.SetLastWriteTimeUtc(comics, modified.AddMinutes(-1));
+                await reader.Go(5);
+                Check(reader.Surface.FirstRect.Width < reader.Surface.FirstRect.Height,
+                    "A modified CBZ cannot display a stale cached panorama");
+            }
+            finally { File.SetLastWriteTimeUtc(comics, modified); }
+            await reader.Go(5);
+            Check(reader.Surface.FirstRect.Width > reader.Surface.FirstRect.Height, "Restoring the CBZ restores the panorama");
             await w.Execute("Escape");
-            Check(w.Workspace == album && album.Index == 5, "Exit comic at the matching photo");
+            Check(w.Workspace == album && album.Index == 5 &&
+                album.Photo.Source is BitmapSource { PixelWidth: 1080, PixelHeight: 900 },
+                "Exit comic at the matching photo");
+            await album.Command("Spread");
+            reader = (ReadingView)w.Workspace!;
+            reader.HideTools(true);
+            await reader.Go(1);
+            await w.Execute("Escape");
+            await Task.Delay(220);
+            Check(w.Workspace == album && album.Index == 1 &&
+                album.Photo.Source is BitmapSource { PixelWidth: 630, PixelHeight: 900 },
+                "Closing a second spread cancels its previews without closing the album decoder");
             await album.Command("Continuous");
             await Until(() => album.LoadedImages > 0, "Classic strip survives comic mode");
             await w.OpenAsync(damaged);
@@ -404,11 +440,106 @@ internal static partial class Program
             await fast;
             Check(w.Workspace == null && w.Picture.Source != null, "Replacing an in-flight reader never remounts it");
             Check(!Directory.EnumerateDirectories(input).Any(), "No archive paths materialized on disk");
+            await CheckReflow(text);
+            await w.OpenAsync(novel);
+            await CheckReaderShutdown(w);
         }
         finally
         {
-            await w.OpenAsync(Path.Combine(Samples, "한글 테스트", "01.jpg"));
+            if (w.IsVisible) await w.OpenAsync(Path.Combine(Samples, "한글 테스트", "01.jpg"));
             Directory.Delete(input, true);
         }
+    }
+
+    private static async Task CheckReaderShutdown(MainWindow w)
+    {
+        if (w.Workspace is not ReadingView { Rendered: true }) throw new Exception("Expected an open book.");
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        w.Closed += (_, _) => closed.TrySetResult();
+        // Keep render work pending without a wall-clock race or an endless queue.
+        int frames = 32;
+        void RequestFrame()
+        {
+            if (!closed.Task.IsCompleted && --frames > 0)
+                _ = w.Dispatcher.InvokeAsync(RequestFrame, DispatcherPriority.Render);
+        }
+        RequestFrame();
+        w.Close();
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(frames > 0, "Reader closes while render work is still queued");
+    }
+
+    private static async Task CheckReflow(EpubBook book)
+    {
+        static string Pixels(PaperPage page)
+        {
+            var size = new Size(page.Art.Width, page.Art.Height);
+            var image = new Image { Source = page.Art };
+            image.Measure(size);
+            image.Arrange(new Rect(size));
+            return RasterHash(image);
+        }
+
+        var style = new ReadingStyle();
+        var size = new Size(480, 610);
+        var images = new Dictionary<int, ImageSource>();
+        using var painter = new EpubLayout.Painter();
+        EpubLayout? previous = null;
+        PaperPage? original = null;
+        string? signature = null;
+        async Task Compare(ReadingStyle options, Size area, string? query)
+        {
+            var colors = new ReadingColors(options.Paper, true);
+            var reused = previous?.Fits(area, options) == true ? previous :
+                await Task.Run(() => new EpubLayout(book, area, options, colors, default, previous));
+            var fresh = await Task.Run(() => new EpubLayout(book, area, options, colors, default));
+            if (reused.Count != fresh.Count) throw new Exception("Page count changed.");
+            for (int page = 0; page < fresh.Count; page++)
+            {
+                using var clean = new EpubLayout.Painter();
+                var reference = clean.Draw(fresh, page, images, query, colors);
+                var actual = painter.Draw(reused, page, images, query, colors);
+                if (fresh.Start(page) != reused.Start(page) || !actual.Links.SequenceEqual(reference.Links) ||
+                    Pixels(actual) != Pixels(reference)) throw new Exception($"Different EPUB page {page} with {options}");
+                if (original == null && actual.Links.Length > 0)
+                {
+                    original = actual;
+                    signature = Pixels(actual);
+                }
+            }
+            previous = reused;
+        }
+
+        await Compare(style, size, null);
+        await Compare(style with { Paper = Paper.Black }, size, "창틀");
+        await Compare(style with { Spacing = 130, Paper = Paper.Ivory }, size, "골목");
+        await Compare(style with { Spacing = 220 }, new Size(480, 360), null);
+        await Compare(style with { Justify = false, Margin = 2 }, new Size(412, 530), null);
+        await Compare(style with { Font = ReadingFont.Serif, FontSize = 21 }, size, null);
+        Check(original != null && Pixels(original) == signature,
+            "Reused lines match fresh pagination, pixels and links, leaving the original drawing unchanged");
+
+        var palette = new ReadingColors(style.Paper, true);
+        var preview = new EpubLayout.Preview(palette, 3);
+        using var canceled = new CancellationTokenSource();
+        var abandoned = preview.Through(1, default, canceled.Token).AsTask();
+        canceled.Cancel();
+        try { await abandoned; throw new Exception("Abandoned turn was not canceled."); }
+        catch (OperationCanceledException) when (canceled.IsCancellationRequested) { }
+        var first = preview.Through(0, default, default);
+        var full = await Task.Run(() =>
+        {
+            try { return new EpubLayout(book, size, style, palette, default, preview: preview); }
+            finally { preview.Complete(); }
+        });
+        var prefix = await first;
+        Check(prefix != null && prefix.Start(0) == full.Start(0), "Canceling a turn keeps the first page available");
+        int middle = full.Count / 2;
+        var resumed = await preview.Through(0, full.Start(middle), default);
+        Check(resumed != null && resumed.PageOf(full.Start(middle)) == middle,
+            "The saved passage is resolved from completed page boundaries");
+        Check(await preview.Through(full.Count, default, default) == null &&
+              await preview.Through(0, full.Start(full.Count - 1), default) == null,
+            "A pending last spread and a final-page anchor defer to the complete book");
     }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.TextFormatting;
@@ -18,14 +19,14 @@ internal sealed record PaperPage(ImageSource Art, PageLink[] Links, bool Illustr
 // to draw the visible leaves. One logical anchor survives reflow and searching.
 internal sealed class EpubLayout
 {
-    internal sealed record Line(ReadingPoint At, Rect Bounds, double Size, TextAlignment Align, int Length);
+    private sealed record Line(ReadingPoint At, Rect Bounds, double Size, TextAlignment Align, int Length, double Height);
     private readonly EpubBook _book;
     private readonly ReadingStyle _style;
     private readonly FontFamily _family;
-    private readonly ReadingColors _colors;
     private readonly Size _size;
     private readonly List<List<Line>> _pages = [];
     public int Count => _pages.Count;
+    internal bool CanRetain { get; }
     public ReadingPoint Start(int page) => _pages[page][0].At;
     public int[] Images(int page) => _pages[page].Select(l => _book.Blocks[l.At.Block].Image).Where(i => i >= 0).Distinct().ToArray();
     public bool HasImageOnly(int page) => _pages[page].Count == 1 && _book.Blocks[Start(page).Block].Kind is "plate" or "cover";
@@ -55,14 +56,19 @@ internal sealed class EpubLayout
         return new(string.Join(", ", names.Append(sans)));
     }
 
-    private sealed class RunProps(FontFamily family, double size, Brush ink, bool bold, bool italic, bool link)
+    private sealed class Ink(ReadingColors colors)
+    {
+        public ReadingColors Colors = colors;
+    }
+
+    private sealed class RunProps(FontFamily family, double size, Ink ink, bool bold, bool italic, bool link, bool muted = false)
         : TextRunProperties
     {
         public override Typeface Typeface { get; } = new(family, italic ? FontStyles.Italic : FontStyles.Normal,
             bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal);
         public override double FontRenderingEmSize => size;
         public override double FontHintingEmSize => size;
-        public override Brush ForegroundBrush => ink;
+        public override Brush ForegroundBrush => link ? ink.Colors.Accent : muted ? ink.Colors.Muted : ink.Colors.Ink;
         public override Brush? BackgroundBrush => null;
         public override CultureInfo CultureInfo => Korean;
         public override TextDecorationCollection? TextDecorations => link ? System.Windows.TextDecorations.Underline : null;
@@ -81,12 +87,12 @@ internal sealed class EpubLayout
         public override double Indent => 0;
     }
 
-    private sealed class Source(EpubBlock block, FontFamily family, ReadingColors colors, double size, TextAlignment align)
+    private sealed class Source(EpubBlock block, FontFamily family, Ink ink, double size, TextAlignment align)
         : TextSource
     {
         private static bool Bold(string kind) => kind is "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "th";
-        public readonly Paragraph Paragraph = new(new RunProps(family, size,
-            block.Kind is "caption" or "figcaption" ? colors.Muted : colors.Ink, Bold(block.Kind), false, false), align);
+        public readonly Paragraph Paragraph = new(new RunProps(family, size, ink, Bold(block.Kind),
+            false, false, block.Kind is "caption" or "figcaption"), align);
 
         public override TextRun GetTextRun(int start)
         {
@@ -109,7 +115,7 @@ internal sealed class EpubLayout
                 else
                 {
                     end = Math.Min(end, run.Start + run.Length);
-                    props = new RunProps(family, size, run.Link != null ? colors.Accent : colors.Ink,
+                    props = new RunProps(family, size, ink,
                         run.Bold || Bold(block.Kind), run.Italic, run.Link != null);
                 }
             }
@@ -127,12 +133,19 @@ internal sealed class EpubLayout
         public override int GetTextEffectCharacterIndexFromTextSourceCharacterIndex(int index) => index;
     }
 
-    internal EpubLayout(EpubBook book, Size size, ReadingStyle style, ReadingColors colors, CancellationToken token)
+    internal bool SameWrap(Size size, ReadingStyle style) =>
+        size.Width == _size.Width && style.FontSize == _style.FontSize && style.Font == _style.Font &&
+        style.Margin == _style.Margin && style.Justify == _style.Justify;
+
+    internal bool Fits(Size size, ReadingStyle style) =>
+        SameWrap(size, style) && size.Height == _size.Height && style.Spacing == _style.Spacing;
+
+    internal EpubLayout(EpubBook book, Size size, ReadingStyle style, ReadingColors colors, CancellationToken token,
+        EpubLayout? previous = null, Preview? preview = null)
     {
         _book = book;
         _style = style;
         _family = FontFor(style.Font, book.PreferredFont);
-        _colors = colors;
         _size = size;
         double em = style.FontSize;
         double margin = Math.Min(size.Width * (0.045 + 0.037 * style.Margin), em * (1.6 + style.Margin));
@@ -142,20 +155,31 @@ internal sealed class EpubLayout
         int total = 0;
         void Finish()
         {
-            if (lines.Count > 0) _pages.Add(lines);
-            if (_pages.Count > 20000) throw new InvalidDataException("EPUB의 페이지 수가 너무 많습니다.");
+            if (lines.Count > 0)
+            {
+                if (_pages.Count >= 20000) throw new InvalidDataException("EPUB의 페이지 수가 너무 많습니다.");
+                _pages.Add(lines);
+                preview?.Publish(this);
+            }
             lines = [];
             y = top;
         }
         void Place(int i, int offset, double x, double w, double h, double font = 0,
-            TextAlignment align = TextAlignment.Left, int length = 0)
+            TextAlignment align = TextAlignment.Left, int length = 0, double height = 0)
         {
             if (++total > 300000) throw new InvalidDataException("EPUB의 본문이 너무 깁니다.");
             if (y + h > bottom && lines.Count > 0) Finish();
-            lines.Add(new(new(i, offset), new Rect(x, y, w, h), font, align, length));
+            lines.Add(new(new(i, offset), new Rect(x, y, w, h), font, align, length, height));
             y += h;
         }
 
+        // Changing the page height or spacing moves lines but does not reshape
+        // their glyphs. Tables can switch between cells and text as height changes.
+        bool sameWrap = previous?._book == book && previous.SameWrap(size, style);
+        _wrap = sameWrap ? previous!._wrap : new();
+        var ink = new Ink(colors);
+        using var prior = sameWrap ? previous!._pages.SelectMany(page => page).GetEnumerator() : null;
+        bool more = prior?.MoveNext() == true;
         using var formatter = TextFormatter.Create();
         for (int i = 0; i < book.Blocks.Count; i++)
         {
@@ -179,13 +203,13 @@ internal sealed class EpubLayout
             if (block.Kind == "hr") { Place(i, 0, margin, width, em * 1.2); continue; }
             if (block.Cells is { Length: > 0 and <= 6 } cells && width / cells.Length >= em * 3 && block.Text.Length < 1200)
             {
-                double cellHeight = cells.Max(c => Cell(c, block.Kind == "th", width / cells.Length).Height) + em;
+                double cellHeight = cells.Max(c => Cell(c, block.Kind == "th", width / cells.Length, colors.Ink).Height) + em;
                 if (cellHeight < (bottom - top) * 0.7)
                 {
                     if (block.Kind == "th" && i + 1 < book.Blocks.Count &&
                         book.Blocks[i + 1] is { Kind: "tr", Cells: { Length: > 0 and <= 6 } row, Text.Length: < 1200 })
                     {
-                        double rowHeight = row.Max(c => Cell(c, false, width / row.Length).Height) + em;
+                        double rowHeight = row.Max(c => Cell(c, false, width / row.Length, colors.Ink).Height) + em;
                         if (y + cellHeight + rowHeight > bottom && cellHeight + rowHeight <= bottom - top) Finish();
                     }
                     Place(i, 0, margin, width, cellHeight);
@@ -202,7 +226,7 @@ internal sealed class EpubLayout
             if ((title || heading) && y + step * 3 > bottom) Finish();
             if (title && lines.Count == 0) y += Math.Min((bottom - top) * 0.11, 3 * em);
             else if ((heading || title) && lines.Count > 0) y += em * 1.15;
-            var source = new Source(block, _family, colors, font, align);
+            Source? source = null;
             int offset = 0;
             while (offset < block.Text.Length)
             {
@@ -210,35 +234,191 @@ internal sealed class EpubLayout
                 double indent = block.Kind == "blockquote" ? em :
                     offset == 0 && block.Kind == "p" && !block.Center ? em * 0.95 : 0;
                 double lineWidth = Math.Max(em * 2, width - indent);
-                using var line = formatter.FormatLine(source, offset, lineWidth, source.Paragraph, null);
-                if (line.Length <= 0) throw new InvalidDataException("EPUB의 글줄을 나눌 수 없습니다.");
-                Place(i, offset, margin + indent, lineWidth, Math.Max(line.Height, step), font, align, line.Length);
-                offset += line.Length;
+                while (more && prior!.Current.At.Block < i) more = prior.MoveNext();
+                TextLine? line = null;
+                try
+                {
+                    int length;
+                    double height;
+                    if (more && prior!.Current is { Length: > 0 } cached && cached.At == new ReadingPoint(i, offset))
+                    {
+                        length = cached.Length;
+                        height = cached.Height;
+                        more = prior.MoveNext();
+                    }
+                    else
+                    {
+                        source ??= new Source(block, _family, ink, font, align);
+                        line = formatter.FormatLine(source, offset, lineWidth, source.Paragraph, null);
+                        length = line.Length;
+                        height = line.Height;
+                        if (length <= 0) throw new InvalidDataException("EPUB의 글줄을 나눌 수 없습니다.");
+                    }
+                    Place(i, offset, margin + indent, lineWidth, Math.Max(height, step), font, align, length, height);
+                    if (line != null && preview?.Hold(_pages.Count, line) == true) line = null;
+                    offset += length;
+                }
+                finally { line?.Dispose(); }
             }
             y += title ? Math.Min((bottom - top) * 0.08, 2.3 * em) : heading || caption ? 0.65 * em : 0.15 * em;
         }
         Finish();
+        CanRetain = total <= 32768;
         if (_pages.Count == 0) throw new InvalidDataException("EPUB에 표시할 내용이 없습니다.");
     }
 
-    private FormattedText Cell(string value, bool bold, double width) => new(value, Korean, FlowDirection.LeftToRight,
+    // The worker publishes only finished pages. The dispatcher alone reads
+    // and grows its own prefix; it never enumerates the worker's mutable list.
+    internal sealed class Preview(ReadingColors colors, int openingPages)
+    {
+        private readonly record struct Sheet(EpubLayout Source, List<Line> Lines, PaperPage? Art);
+        // At most 20,000 references to the same finished page lists, bounded by Finish.
+        private readonly Channel<Sheet> _ready = Channel.CreateUnbounded<Sheet>();
+        private EpubLayout? _prefix;
+        private readonly List<TextLine> _pending = [];
+
+        // On a fresh start the formatter already has the exact glyphs for
+        // the cover and next spread. Keep at most one page of native lines.
+        // Only frozen drawings cross threads; the worker disposes the lines.
+        internal bool Hold(int page, TextLine line)
+        {
+            if (page >= openingPages || _pending.Count >= 192) return false;
+            _pending.Add(line);
+            return true;
+        }
+
+        private void Clear()
+        {
+            foreach (var line in _pending) line.Dispose();
+            _pending.Clear();
+        }
+
+        internal void Publish(EpubLayout source)
+        {
+            var lines = source._pages[^1];
+            PaperPage? page = null;
+            if (_pending.Count > 0 && _pending.Count == lines.Count(x => x.Length > 0)
+                && !lines.Any(x => source._book.Blocks[x.At.Block].Image >= 0))
+            {
+                int n = 0;
+                try
+                {
+                    page = source.Draw(source.Count - 1, new Dictionary<int, ImageSource>(), null, colors, _ => _pending[n++]);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or IOException or ArgumentException)
+                {
+                    // Let the dispatcher retry when the reader actually requests the page.
+                }
+            }
+            Clear();
+            _ready.Writer.TryWrite(new(source, lines, page));
+        }
+
+        internal void Complete()
+        {
+            Clear();
+            _ready.Writer.TryComplete();
+        }
+
+        // A saved passage is certain once we have a page starting after it.
+        internal async ValueTask<EpubLayout?> Through(int last, ReadingPoint anchor, CancellationToken token)
+        {
+            while (_prefix == null || _prefix.Count <= last ||
+                (anchor != default && _prefix.Start(_prefix.Count - 1).CompareTo(anchor) <= 0))
+            {
+                if (!await _ready.Reader.WaitToReadAsync(token)) return null;
+                while (_ready.Reader.TryRead(out var item))
+                {
+                    (_prefix ??= new EpubLayout(item.Source))._pages.Add(item.Lines);
+                    if (item.Art != null) _prefix._recent.Put((_prefix.Count - 1, colors, null), item.Art, 1);
+                }
+            }
+            return _prefix;
+        }
+    }
+
+    private EpubLayout(EpubLayout source)
+    {
+        _book = source._book;
+        _style = source._style;
+        _family = source._family;
+        _size = source._size;
+        _wrap = source._wrap;
+        _recent = source._recent;
+    }
+
+    private FormattedText Cell(string value, bool bold, double width, Brush ink) => new(value, Korean, FlowDirection.LeftToRight,
         new Typeface(_family, FontStyles.Normal,
-            bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal), _style.FontSize * 0.9, _colors.Ink, 1)
+            bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal), _style.FontSize * 0.9, ink, 1)
         { MaxTextWidth = Math.Max(10, width - _style.FontSize), TextAlignment = TextAlignment.Left };
 
-    public PaperPage Draw(int index, IReadOnlyDictionary<int, ImageSource> images, string? query)
+    private readonly object _wrap;
+    private readonly ImageCache<(int Page, ReadingColors Palette, string? Query), PaperPage> _recent = new(4);
+
+    // The dispatcher owns the formatted lines and their native resources.
+    // The same wrap can be painted on any paper and at different coordinates.
+    internal sealed class Painter : IDisposable
+    {
+        private readonly TextFormatter _formatter = TextFormatter.Create();
+        private readonly Dictionary<ReadingPoint, TextLine> _lines = [];
+        private readonly Queue<ReadingPoint> _order = [];
+        private Ink? _ink;
+        private object? _wrap;
+
+        private void Clear()
+        {
+            foreach (var line in _lines.Values) line.Dispose();
+            _lines.Clear();
+            _order.Clear();
+        }
+
+        public void Dispose()
+        {
+            Clear();
+            _formatter.Dispose();
+        }
+
+        internal PaperPage Draw(EpubLayout layout, int index, IReadOnlyDictionary<int, ImageSource> images,
+            string? query, ReadingColors colors)
+        {
+            // Do not pin illustrations or cache a failed image decode.
+            var key = (index, colors, query);
+            if (layout._recent.Get(key) is { } hit) return hit;
+            if (_wrap != layout._wrap)
+            {
+                Clear();
+                _wrap = layout._wrap;
+            }
+            _ink ??= new Ink(colors);
+            _ink.Colors = colors;
+            TextLine Format(Line part)
+            {
+                if (_lines.TryGetValue(part.At, out var cached)) return cached;
+                var source = new Source(layout._book.Blocks[part.At.Block], layout._family, _ink, part.Size, part.Align);
+                var line = _formatter.FormatLine(source, part.At.Offset, part.Bounds.Width, source.Paragraph, null);
+                if (_lines.Count >= 192 && _lines.Remove(_order.Dequeue(), out var oldest)) oldest.Dispose();
+                _order.Enqueue(part.At);
+                _lines.Add(part.At, line);
+                return line;
+            }
+            var page = layout.Draw(index, images, query, colors, Format);
+            if (!layout._pages[index].Any(line => layout._book.Blocks[line.At.Block].Image >= 0))
+                layout._recent.Put(key, page, 1);
+            return page;
+        }
+    }
+
+    private PaperPage Draw(int index, IReadOnlyDictionary<int, ImageSource> images, string? query,
+        ReadingColors colors, Func<Line, TextLine> format)
     {
         var art = new DrawingGroup();
         var links = new List<PageLink>();
-        using var formatter = TextFormatter.Create();
         using (var dc = art.Open())
         {
             var border = new Rect(_size);
             dc.PushClip(new RectangleGeometry(border));
-            dc.DrawRectangle(_colors.Page, null, border);
-            var rule = new Pen(_colors.Line, 0.9);
-            Source? source = null;
-            int last = -1;
+            dc.DrawRectangle(colors.Page, null, border);
+            var rule = new Pen(colors.Line, 0.9);
             foreach (var part in _pages[index])
             {
                 int i = part.At.Block;
@@ -255,7 +435,7 @@ internal sealed class EpubLayout
                     }
                     else
                     {
-                        var alt = Cell(string.IsNullOrWhiteSpace(block.Text) ? "삽화를 표시할 수 없습니다." : block.Text, false, bounds.Width);
+                        var alt = Cell(string.IsNullOrWhiteSpace(block.Text) ? "삽화를 표시할 수 없습니다." : block.Text, false, bounds.Width, colors.Ink);
                         alt.TextAlignment = TextAlignment.Center;
                         dc.DrawText(alt, bounds.TopLeft + new Vector(0, bounds.Height / 2));
                     }
@@ -271,15 +451,13 @@ internal sealed class EpubLayout
                     double w = bounds.Width / cells.Length;
                     dc.DrawLine(rule, bounds.TopLeft, bounds.TopRight);
                     for (int c = 0; c < cells.Length; c++)
-                        dc.DrawText(Cell(cells[c], block.Kind == "th", w),
+                        dc.DrawText(Cell(cells[c], block.Kind == "th", w, colors.Ink),
                             bounds.TopLeft + new Vector(c * w + _style.FontSize / 2, _style.FontSize / 2));
                     dc.DrawLine(rule, bounds.BottomLeft, bounds.BottomRight);
                     continue;
                 }
-                if (last != i) source = new Source(block, _family, _colors, part.Size, part.Align);
-                last = i;
                 int start = part.At.Offset;
-                using var line = formatter.FormatLine(source!, start, bounds.Width, source!.Paragraph, null);
+                var line = format(part);
                 var origin = bounds.TopLeft + new Vector(0, (bounds.Height - line.Height) / 2);
                 void Mark(int at, int length, int? target)
                 {
@@ -311,7 +489,7 @@ internal sealed class EpubLayout
             if (!HasImageOnly(index))
             {
                 var number = new FormattedText((index + 1).ToString(), Korean, FlowDirection.LeftToRight,
-                    new Typeface("Segoe UI"), 11, _colors.Muted, 1);
+                    new Typeface("Segoe UI"), 11, colors.Muted, 1);
                 dc.DrawText(number, new Point((_size.Width - number.Width) / 2, _size.Height - 24));
             }
             dc.Pop();

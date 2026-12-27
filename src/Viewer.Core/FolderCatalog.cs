@@ -65,7 +65,10 @@ public sealed record FolderCatalog(string[] Files, FolderSection[] Sections, str
         return null;
     }
 
-    public static FolderCatalog Read(string[] roots, bool recursive, MediaSort sort, CancellationToken token, bool audioOnly = false)
+    public static FolderCatalog Read(string[] roots, bool recursive, MediaSort sort, CancellationToken token) =>
+        Read(roots, recursive, sort, token, audioOnly: false);
+
+    public static FolderCatalog Read(string[] roots, bool recursive, MediaSort sort, CancellationToken token, bool audioOnly)
     {
         var files = new List<string>();
         var sections = new List<FolderSection>();

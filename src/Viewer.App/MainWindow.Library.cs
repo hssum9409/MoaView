@@ -189,12 +189,17 @@ public partial class MainWindow
         _refreshTimer.Stop();
     }
 
-    private void SetFiles(FolderCatalog catalog, string? selected)
+    private void SetFiles(FolderCatalog catalog, string? selected, FolderCatalog? filtered = null)
     {
+        if (catalog != _unfiltered && (_filter?.UsesMarks == true || OrganizePanel.Visibility == Visibility.Visible))
+        {
+            try { _marks = LibraryData.Marks(catalog.Files); }
+            catch (InvalidDataException ex) { Notify(ex.Message); }
+        }
         _unfiltered = catalog;
         if (_filter != null)
         {
-            var filtered = _filter.Apply(catalog, _marks);
+            filtered ??= _filter.Apply(catalog, _marks);
             if (filtered.Files.Length > 0) catalog = filtered;
             else
             {

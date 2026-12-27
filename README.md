@@ -185,7 +185,7 @@ PowerShell 7, x64 C++ 빌드 도구와 Windows SDK, Git for Windows, Python 3.12
 
 ### 개발 및 테스트
 
-아래는 전체 검증용 절차다. 이미 위 단계에서 도구와 라이브러리를 준비했다면 필요한 검사만 골라서 실행할 수 있다. 폴더 정렬, 즐겨찾기 저장, GIF 프레임 이동은 [성능 측정 결과와 재현 절차](docs/PERFORMANCE.md)에서 확인할 수 있다.
+아래는 전체 검증용 절차다. 이미 위 단계에서 도구와 라이브러리를 준비했다면 필요한 검사만 골라서 실행할 수 있다. 성능 측정 결과와 재현 절차는 [보관함·EPUB·ZIP·CBZ](docs/PERFORMANCE-0.10.0.md)와 [폴더 정렬·즐겨찾기·GIF](docs/PERFORMANCE.md)에 정리했다.
 
 ```powershell
 .\tools\Bootstrap.ps1

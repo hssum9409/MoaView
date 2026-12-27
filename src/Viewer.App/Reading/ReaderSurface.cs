@@ -12,6 +12,15 @@ internal sealed class ReaderSurface : Grid
 {
     private readonly Image _sheet = new() { Stretch = Stretch.Fill };
     private readonly Viewport3D _turn = new() { IsHitTestVisible = false, ClipToBounds = true };
+    private readonly LinearGradientBrush _foldShadow = new()
+    {
+        StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
+        GradientStops =
+        {
+            new(Colors.Transparent, 0), new(Color.FromArgb(13,0,0,0), 0.36),
+            new(Color.FromArgb(43,0,0,0), 0.50), new(Color.FromArgb(12,0,0,0), 0.64), new(Colors.Transparent, 1)
+        }
+    };
     private readonly Stopwatch _time = new();
     private readonly List<PageLink> _links = [];
     private DrawingImage? _current;
@@ -32,6 +41,7 @@ internal sealed class ReaderSurface : Grid
 
     public ReaderSurface()
     {
+        _foldShadow.Freeze();
         Background = Brushes.Transparent;
         ClipToBounds = true;
         RenderOptions.SetBitmapScalingMode(_sheet, BitmapScalingMode.HighQuality);
@@ -105,16 +115,7 @@ internal sealed class ReaderSurface : Grid
                 double fold = x + leftWidth;
                 Draw(_second, SecondRect = new Rect(fold, y, rightWidth, height));
                 double shade = Math.Min(25, Math.Min(leftWidth, rightWidth) * 0.08);
-                var shadow = new LinearGradientBrush
-                {
-                    StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
-                    GradientStops =
-                    {
-                        new(Colors.Transparent, 0), new(Color.FromArgb(13,0,0,0), 0.36),
-                        new(Color.FromArgb(43,0,0,0), 0.50), new(Color.FromArgb(12,0,0,0), 0.64), new(Colors.Transparent, 1)
-                    }
-                };
-                dc.DrawRectangle(shadow, null, new Rect(fold - shade, y, 2 * shade, height));
+                dc.DrawRectangle(_foldShadow, null, new Rect(fold - shade, y, 2 * shade, height));
             }
             dc.Pop();
         }

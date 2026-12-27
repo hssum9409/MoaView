@@ -364,7 +364,9 @@ public partial class MainWindow : Window
         _reader.Dispose();
         _background.Dispose();
         _thumbReader.Dispose();
-        await Dispatcher.Yield(DispatcherPriority.Background);
+        // Leave the first Closing callback before calling Close again.
+        // A continuous stream of render work can starve a background continuation.
+        await Dispatcher.Yield(DispatcherPriority.Normal);
         await _videoPlayer.DisposeAsync();
         if (_music != null) await _music.DisposeAsync();
         await CloseWebAsync();

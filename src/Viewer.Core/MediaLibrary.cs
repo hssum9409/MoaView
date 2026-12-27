@@ -75,6 +75,12 @@ public static class MediaLibrary
     {
         var a = nameStart < 0 ? Path.GetFileName(left.AsSpan()) : left.AsSpan(nameStart);
         var b = nameStart < 0 ? Path.GetFileName(right.AsSpan()) : right.AsSpan(nameStart);
+        int order = CompareNatural(a, b);
+        return order != 0 ? order : string.CompareOrdinal(left, right);
+    }
+
+    internal static int CompareNatural(ReadOnlySpan<char> a, ReadOnlySpan<char> b)
+    {
         int i = a.CommonPrefixLength(b);
         // Once the two numbers have the same number of leading zeros, the
         // longer run wins. For equal lengths we already know the first mismatch.
@@ -114,7 +120,7 @@ public static class MediaLibrary
             }
         }
         int rest = (a.Length - i).CompareTo(b.Length - j);
-        return rest != 0 ? rest : tie != 0 ? tie : string.CompareOrdinal(left, right);
+        return rest != 0 ? rest : tie;
     }
 }
 

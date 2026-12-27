@@ -18,7 +18,7 @@ public partial class MainWindow
 
     private void ShowOrganizer()
     {
-        _marks = LibraryData.Marks();
+        _marks = LibraryData.Marks(_unfiltered.Files);
         UpdateMark();
         HighlightFilter();
     }
@@ -68,12 +68,15 @@ public partial class MainWindow
             HighlightFilter();
             return;
         }
+        FolderCatalog? filtered = null;
         if (command is "ClearFilter" or "ApplyFilter")
         {
             if (command == "ClearFilter") ResetFilterControls();
             var requested = new LibraryFilter(_kind, _minStars, FilterFavorite.IsChecked == true, FilterHold.IsChecked == true, FilterExtensions.Text);
-            _marks = LibraryData.Marks();
-            if (requested.Active && requested.Apply(_unfiltered, _marks).Files.Length == 0)
+            if (requested.UsesMarks || OrganizePanel.Visibility == Visibility.Visible)
+                _marks = LibraryData.Marks(_unfiltered.Files);
+            if (requested.Active) filtered = requested.Apply(_unfiltered, _marks);
+            if (filtered?.Files.Length == 0)
             { FilterResult.Text = "일치하는 파일이 없어 기존 목록을 유지합니다."; return; }
             _filter = requested.Active ? requested : null;
             SetSlideshow(false);
@@ -83,7 +86,7 @@ public partial class MainWindow
             if (_path == null || _index < 0) { Notify("먼저 파일을 열어 주세요."); return; }
             if (IsWebPhoto(_path)) { Notify("웹 사진은 사본으로 저장한 뒤 표시를 남길 수 있습니다."); return; }
             bool refilter = _filter?.UsesMarks == true;
-            if (refilter && !OrganizePanel.IsVisible) _marks = LibraryData.Marks();
+            if (refilter && !OrganizePanel.IsVisible) _marks = LibraryData.Marks(_unfiltered.Files);
             var next = LibraryData.ChangeMark(_path, previous => command switch
             {
                 "Favorite" => previous with { Favorite = !previous.Favorite },
@@ -101,7 +104,7 @@ public partial class MainWindow
             if (!refilter) return;
         }
         int prior = _index;
-        SetFiles(_unfiltered, _path);
+        SetFiles(_unfiltered, _path, filtered);
         if (_index < 0 && _files.Length > 0) await GoTo(Math.Clamp(prior, 0, _files.Length - 1));
     }
 

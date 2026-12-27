@@ -68,6 +68,32 @@ public sealed class EbookTests : IDisposable
     }
 
     [Fact]
+    public void DirectSpreadLookupMatchesSequentialPairingForEveryPanoramaPattern()
+    {
+        for (int count = 1; count <= 10; count++)
+            for (int mask = 0; mask < (1 << count); mask++)
+            {
+                var wide = Enumerable.Range(0, count).Reverse().Where(p => (mask & (1 << p)) != 0).ToHashSet();
+                wide.UnionWith([-10, count + 3]);
+                int previous = 0;
+                for (int first = 0; first < count;)
+                {
+                    bool pair = first > 0 && first + 1 < count && !wide.Contains(first) && !wide.Contains(first + 1);
+                    int next = first + (pair ? 2 : 1);
+                    var expected = (first, previous, next < count ? next : first, pair);
+                    for (int page = first == 0 ? -1 : first; page < next || page == count; page++)
+                    {
+                        var actual = new BookSpread(count, page, true, wide);
+                        Assert.Equal(expected, (actual.First, actual.Previous, actual.Next, actual.HasSecond));
+                        if (mask == 0) Assert.Equal(new BookSpread(count, page, true), actual);
+                    }
+                    previous = first;
+                    first = next;
+                }
+            }
+    }
+
+    [Fact]
     public void WidePagesBreakThePairAndTheNextTwoCanPairAgain()
     {
         var wide = new HashSet<int> { 2, 5 };

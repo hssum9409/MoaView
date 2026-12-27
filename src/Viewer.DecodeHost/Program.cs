@@ -20,6 +20,7 @@ internal static class Program
         Console.InputEncoding = new UTF8Encoding(false);
         Console.OutputEncoding = new UTF8Encoding(false);
         PictureDecoder? active = null;
+        using var pages = new ArchivePageReader();
         BookSource last = default;
         EpubArchive? epub = null;
         int lastImage = -1;
@@ -31,6 +32,7 @@ internal static class Program
                 if (line.Length > 256 * 1024) return 3;
                 if (line == "release")
                 {
+                    pages.Reset();
                     active?.Dispose();
                     active = null;
                     epub?.Dispose();
@@ -47,6 +49,7 @@ internal static class Program
                     if (stamp.Size != req.Size || stamp.WriteTime != req.WriteTime)
                         throw new IOException("파일이 변경되었습니다.");
                     var source = new BookSource(stamp, req.ArchiveIndex);
+                    if (req.ArchiveIndex < 0 || req.Pdf || req.EpubImage >= 0) pages.Reset();
                     if (source != last || req.EpubImage < 0)
                     {
                         epub?.Dispose();
@@ -63,15 +66,20 @@ internal static class Program
                             var data = epub.ReadImage(req.EpubImage, out var name);
                             active = PictureDecoder.FromPinnedData(data, name);
                         }
-                        else active = req.ArchiveIndex < 0 ? PictureDecoder.Open(path)
-                            : PictureDecoder.OpenArchivePicture(stamp, req.ArchiveIndex);
+                        else if (req.ArchiveIndex < 0) active = PictureDecoder.Open(path);
+                        else
+                        {
+                            var data = pages.ReadPhoto(stamp, req.ArchiveIndex, out var name);
+                            active = PictureDecoder.FromPinnedData(data, name);
+                        }
                         last = source;
                         lastPdf = req.Pdf;
                         lastImage = req.EpubImage;
                     }
                     // Let WIC write full-resolution images straight to the IPC
                     // buffer. Keep frame buffers for transforms and animations.
-                    var direct = req.Index == 0 && req.MaxEdge == 0 && active.Info is { Count: 1, Hdr: false }
+                    bool original = req.MaxEdge == 0 || req.MaxEdge >= Math.Max(active.Info.Width, active.Info.Height);
+                    var direct = req.Index == 0 && original && active.Info is { Count: 1, Hdr: false }
                         ? active as IOriginalRaster : null;
                     active.IncludeHdr = req.IncludeHdr;
                     Frame? frame = direct == null ? active.ReadForTransfer(req.Index, req.MaxEdge) : null;
@@ -83,12 +91,15 @@ internal static class Program
                     if (capacity != length + (frame?.ScRgb?.Length ?? 0)) throw new InvalidDataException();
                     using var map = MemoryMappedFile.CreateNew("Local\\MoaView-" + req.Exchange, capacity,
                         MemoryMappedFileAccess.ReadWrite);
-                    using (var view = map.CreateViewAccessor(0, capacity, MemoryMappedFileAccess.Write))
+                    using (var view = map.CreateViewStream(0, capacity, MemoryMappedFileAccess.Write))
                     {
                         if (direct != null)
                             direct.CopyOriginal(view.SafeMemoryMappedViewHandle.DangerousGetHandle() + checked((int)view.PointerOffset), length);
-                        else view.WriteArray(0, frame!.Pixels, 0, length);
-                        if (frame?.ScRgb is { } hdr) view.WriteArray(length, hdr, 0, hdr.Length);
+                        else
+                        {
+                            view.Write(frame!.Pixels, 0, length);
+                            if (frame.ScRgb is { } hdr) view.Write(hdr);
+                        }
                     }
                     if (info.Count == 1 && !req.Pdf)
                     {
@@ -100,6 +111,7 @@ internal static class Program
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
+                    pages.Reset();
                     active?.Dispose();
                     active = null;
                     epub?.Dispose();

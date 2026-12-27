@@ -40,8 +40,7 @@ public sealed class DecoderClient : IDisposable
     private static Frame CopyFrame(DecodeReply reply, MemoryMappedViewAccessor view)
     {
         int len = PixelLimits.Length(reply.Width, reply.Height);
-        var pixels = GC.AllocateUninitializedArray<byte>(len);
-        if (view.ReadArray(0, pixels, 0, len) != len) throw new IOException("불완전한 프레임입니다.");
+        var pixels = DecodeReply.CopyPlane(view, 0, len);
         return new Frame(reply.Info!, reply.Width, reply.Height, reply.Delay, pixels, reply.CopyScRgb(view));
     }
 

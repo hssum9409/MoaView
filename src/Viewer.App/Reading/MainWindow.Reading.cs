@@ -75,10 +75,10 @@ public partial class MainWindow
         await reader.Start();
     }
 
-    internal async Task OpenComic(ArchivePicture[] pictures, FileStamp? archive, int first)
+    internal async Task OpenComic(ArchivePicture[] pictures, FileStamp? archive, int first, DecoderClient? decoder = null)
     {
         if (pictures.Length == 0 || _closing) return;
-        var comic = new ReadingView(pictures, archive, first);
+        var comic = new ReadingView(pictures, archive, first, decoder);
         PushReader(comic, archive == null ? "만화책 보기" : Path.GetFileName(archive.Value.Path));
         await comic.Start();
     }

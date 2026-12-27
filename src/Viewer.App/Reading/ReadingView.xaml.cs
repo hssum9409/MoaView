@@ -10,7 +10,8 @@ namespace Viewer.App;
 
 internal partial class ReadingView : UserControl, IWorkspace
 {
-    private readonly DecoderClient _decoder = new();
+    private readonly DecoderClient _decoder;
+    private readonly bool _ownsDecoder;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly DispatcherTimer _resize = new() { Interval = TimeSpan.FromMilliseconds(135) };
     private readonly DispatcherTimer _hide = new() { Interval = TimeSpan.FromSeconds(2.1) };
@@ -22,7 +23,11 @@ internal partial class ReadingView : UserControl, IWorkspace
     private readonly string _name;
     private readonly bool _text;
     private EpubBook? _epub;
-    private EpubLayout? _layout;
+    private EpubLayout? _layout, _alternate;
+    private EpubLayout.Preview? _preview;
+    private CancellationTokenSource? _previewTurn;
+    private int? _requestedPage;
+    private EpubLayout.Painter? _painter;
     private ReadingState _state = new();
     private ReadingColors _colors = new(Paper.Auto, true);
     private ReadingStyle OptionsNow => _state.Style;
@@ -44,15 +49,19 @@ internal partial class ReadingView : UserControl, IWorkspace
 
     internal ReadingView(BookSource source, string name) : this(source, name, null) { }
 
-    internal ReadingView(ArchivePicture[] pages, FileStamp? archive, int first) :
+    internal ReadingView(ArchivePicture[] pages, FileStamp? archive, int first, DecoderClient? decoder) :
         this(archive is { } file ? new BookSource(file) : null,
-             Path.GetFileName(archive?.Path ?? Path.GetDirectoryName(pages[0].Name)) ?? "만화책", pages)
+             Path.GetFileName(archive?.Path ?? Path.GetDirectoryName(pages[0].Name)) ?? "만화책", pages, decoder)
     {
         _initial = first;
     }
 
-    private ReadingView(BookSource? source, string name, ArchivePicture[]? pages)
+    private ReadingView(BookSource? source, string name, ArchivePicture[]? pages, DecoderClient? decoder = null)
     {
+        // A suspended BookView stays on the reader stack until its child exits.
+        // It owns the worker across the switch in both directions.
+        _decoder = decoder ?? new();
+        _ownsDecoder = decoder == null;
         _source = source;
         _pictures = pages;
         _name = Path.GetFileName(name);
@@ -140,6 +149,7 @@ internal partial class ReadingView : UserControl, IWorkspace
 
     private CancellationToken Begin()
     {
+        if (_preview != null) EndPreview();
         _load.Cancel();
         _load.Dispose();
         _load = new();
@@ -162,11 +172,20 @@ internal partial class ReadingView : UserControl, IWorkspace
                 var size = new Size(Math.Max(270, Math.Min(ActualWidth / (_two ? 2 : 1), OptionsNow.FontSize * 39)),
                     Math.Max(305, ActualHeight));
                 var style = OptionsNow;
-                var colors = _colors;
-                var layout = await Task.Run(() => new EpubLayout(book, size, style, colors, token), token);
-                token.ThrowIfCancellationRequested();
-                _layout = layout;
-                Count = layout.Count;
+                var previous = _layout;
+                if (previous?.Fits(size, style) != true)
+                {
+                    bool rewrap = previous?.SameWrap(size, style) == false;
+                    var basis = rewrap ? _alternate : previous;
+                    var layout = basis?.Fits(size, style) == true ? basis :
+                        await Format(book, size, style, basis, token);
+                    token.ThrowIfCancellationRequested();
+                    // A single bounded undo covers restoring the window, toggling
+                    // spreads and comparing two font sizes. Never retain a chain.
+                    if (rewrap) _alternate = previous!.CanRetain ? previous : null;
+                    _layout = layout;
+                    Count = layout.Count;
+                }
             }
             if (Count <= 0) return;
             await Display(PageOf(_state.Position), token, anchor: _state.Position);
@@ -176,9 +195,102 @@ internal partial class ReadingView : UserControl, IWorkspace
         catch (Exception ex) when (ex is not OutOfMemoryException) { if (!token.IsCancellationRequested) Failure(ex); }
     }
 
+    private async Task<EpubLayout> Format(EpubBook book, Size size, ReadingStyle style,
+        EpubLayout? basis, CancellationToken token)
+    {
+        var colors = _colors;
+        int openingPages = _state.Position != default ? 0 : _two ? 3 : 2;
+        var preview = _layout == null ? new EpubLayout.Preview(colors, openingPages) : null;
+        var formatting = Task.Run(() =>
+        {
+            try { return new EpubLayout(book, size, style, colors, token, basis, preview); }
+            finally { preview?.Complete(); }
+        }, token);
+        if (preview == null) return await formatting;
+
+        try
+        {
+            if (await preview.Through(0, _state.Position, token) is { } pages && !formatting.IsCompleted)
+            {
+                int page = pages.PageOf(_state.Position);
+                var pair = new BookSpread(pages.Count, page, _two);
+                var (first, second) = await PreviewPages(pages, pair, token);
+                token.ThrowIfCancellationRequested();
+                if (!formatting.IsCompleted)
+                {
+                    _preview = preview;
+                    _requestedPage = null;
+                    Index = page;
+                    _spread = pair;
+                    Present(first, second, 0, false);
+                    HintText.Text = "쪽 수 계산 중에도 책장을 넘길 수 있습니다.";
+                    Hint.Visibility = Visibility.Visible;
+                    Status.Visibility = Visibility.Collapsed;
+                }
+            }
+            var layout = await formatting;
+            token.ThrowIfCancellationRequested();
+            // Honor a pending turn even if the worker reaches the end first.
+            if (_preview == preview && _requestedPage is int target)
+                _state.Position = layout.Start(new BookSpread(layout.Count, target, _two).First);
+            return layout;
+        }
+        finally
+        {
+            if (_preview == preview) EndPreview();
+        }
+    }
+
+    private void EndPreview()
+    {
+        _preview = null;
+        _previewTurn?.Cancel();
+        Hint.Visibility = Visibility.Collapsed;
+    }
+
+    private async ValueTask<(PaperPage, PaperPage?)> PreviewPages(EpubLayout pages, BookSpread pair, CancellationToken token)
+    {
+        var first = await TextPage(pages, pair.First, token);
+        var second = pair.HasSecond ? await TextPage(pages, pair.Last, token) : null;
+        return (first, second);
+    }
+
+    private async Task TurnPreview(EpubLayout.Preview preview, int delta)
+    {
+        // The cover is a single leaf. Wait for both halves of each following
+        // spread. The final layout handles a lone last page.
+        int current = _requestedPage ?? _spread.First;
+        int step = _two ? 2 : 1;
+        int page = delta > 0 ? (current == 0 ? 1 : current + step) : Math.Max(0, current - step);
+        if (page == current) return;
+        _requestedPage = page;
+        int last = _two && page > 0 ? page + 1 : page;
+        // Keep just one pending spread when key repeat outruns pagination.
+        _previewTurn?.Cancel();
+        using var turn = CancellationTokenSource.CreateLinkedTokenSource(_load.Token);
+        _previewTurn = turn;
+        var token = turn.Token;
+        try
+        {
+            var pages = await preview.Through(last, default, token);
+            if (token.IsCancellationRequested || pages == null) return;
+            var pair = new BookSpread(pages.Count, page, _two);
+            var (first, second) = await PreviewPages(pages, pair, token);
+            if (token.IsCancellationRequested) return;
+            Index = page;
+            _spread = pair;
+            _state.Position = pages.Start(page);
+            Present(first, second, OptionsNow.Animate ? delta : 0, false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { if (!token.IsCancellationRequested) Failure(ex); }
+        finally { if (_previewTurn == turn) _previewTurn = null; }
+    }
+
     private void Failure(Exception ex)
     {
         if (_closed) return;
+        Hint.Visibility = Visibility.Collapsed;
         StatusText.Text = ex switch
         {
             InvalidDataException or TimeoutException when ex.Message.Length <= 180 => ex.Message,
@@ -194,10 +306,19 @@ internal partial class ReadingView : UserControl, IWorkspace
         if (!_text && bitmap.PixelWidth > bitmap.PixelHeight * 1.08) _wide.Add(index);
     }
 
-    private async Task<BitmapSource> ImageAt(int index, int edge, CancellationToken token)
+    private BitmapSource? CachedImage(int index, int edge) =>
+        _cache.Get((index, edge)) ?? (edge <= 160 ? _cache.Get((index, _edge)) : null);
+
+    private async ValueTask<BitmapSource> ImageAt(int index, int edge, CancellationToken token, FileInfo? archive = null)
     {
-        if (_cache.Get((index, edge)) is { } cached) return cached;
-        if (edge <= 160 && _cache.Get((index, _edge)) is { } full) return full;
+        if (CachedImage(index, edge) is { } cached)
+        {
+            // A promoted preview skips the worker's normal file stamp check.
+            if (archive != null && _source is { } comic &&
+                (archive.Length != comic.File.Size || archive.LastWriteTimeUtc.Ticks != comic.File.WriteTime))
+                throw new IOException("압축 파일이 변경되었습니다.");
+            return cached;
+        }
         MainWindow.Shown result;
         if (_pictures != null)
         {
@@ -232,13 +353,18 @@ internal partial class ReadingView : UserControl, IWorkspace
         return new(new DrawingImage(art), [], true);
     }
 
-    private async Task<PaperPage> PageAt(int page, CancellationToken token)
+    private async ValueTask<PaperPage> PageAt(int page, CancellationToken token, FileInfo? archive)
     {
         if (_layout is not { } layout)
         {
-            try { return new(await ImageAt(page, _edge, token), [], true); }
+            try { return new(await ImageAt(page, _edge, token, archive), [], true); }
             catch (Exception ex) when (Unreadable(ex)) { return MissingPage(page); }
         }
+        return await TextPage(layout, page, token);
+    }
+
+    private async Task<PaperPage> TextPage(EpubLayout layout, int page, CancellationToken token)
+    {
         var images = new Dictionary<int, ImageSource>();
         foreach (int index in layout.Images(page))
         {
@@ -246,7 +372,7 @@ internal partial class ReadingView : UserControl, IWorkspace
             catch (Exception ex) when (Unreadable(ex)) { }
         }
         token.ThrowIfCancellationRequested();
-        return layout.Draw(page, images, _query);
+        return (_painter ??= new()).Draw(layout, page, images, _query, _colors);
     }
 
     internal int PageOf(ReadingPoint point) => _layout?.PageOf(point) ?? Math.Clamp(point.Block, 0, Math.Max(0, Count - 1));
@@ -260,26 +386,34 @@ internal partial class ReadingView : UserControl, IWorkspace
         _spread = At(page);
         UpdateControls();
         var pair = _spread;
-        var first = await PageAt(pair.First, token);
+        int knownWide = _wide.Count;
+        // FileInfo fetches metadata lazily, at most once for the whole spread.
+        var archive = _pictures != null && _source is { } source ? new FileInfo(source.File.Path) : null;
+        var first = await PageAt(pair.First, token, archive);
         token.ThrowIfCancellationRequested();
         PaperPage? second = null;
         if (pair.HasSecond && !_wide.Contains(pair.First))
-            second = await PageAt(pair.Last, token);
+            second = await PageAt(pair.Last, token, archive);
         token.ThrowIfCancellationRequested();
         // Newly discovered landscape pages consume an entire spread. Re-pair
         // before presenting either page, even after jumping directly to the right leaf.
-        if (At(page) != pair)
+        if (_wide.Count != knownWide && At(page) != pair)
         {
             await Display(page, token, turn, anchor, preservePan);
             return;
         }
-        if (OptionsNow.Reverse && second != null) (first, second) = (second, first);
-        Surface.Present(first, second, _colors.Page, OptionsNow.Reverse ? -turn : turn, _zoom, !preservePan);
+        Present(first, second, turn, preservePan);
         _state.Position = anchor ?? StartOf(page);
         Rendered = true;
         Status.Visibility = Visibility.Collapsed;
-        UpdateControls();
         if (_thumbnails && Chrome.IsVisible) _ = DrawStrip(token);
+        else if (_thumbnails && CanWarm && _spread.Next != _spread.First) _ = WarmNext(token);
+    }
+
+    private void Present(PaperPage first, PaperPage? second, int turn, bool preservePan)
+    {
+        if (OptionsNow.Reverse && second != null) (first, second) = (second, first);
+        Surface.Present(first, second, _colors.Page, OptionsNow.Reverse ? -turn : turn, _zoom, !preservePan);
     }
 
     internal async Task Go(int page, int direction = 0, bool remember = false, ReadingPoint? anchor = null, bool preservePan = false)
@@ -307,42 +441,94 @@ internal partial class ReadingView : UserControl, IWorkspace
         catch (Exception ex) when (ex is not OutOfMemoryException) { if (!token.IsCancellationRequested) Failure(ex); }
     }
 
+    // At most two 1728px pages use less than a quarter of the 112 MiB budget.
+    private bool CanWarm => _pictures != null && _source != null && _edge <= 1728;
+
+    private async Task WarmNext(CancellationToken token)
+    {
+        try
+        {
+            // Do not compete with a held arrow key or an active preview strip.
+            await Task.Delay(140, token);
+            if (_closed || Chrome.IsVisible || !_thumbnails || token.IsCancellationRequested) return;
+            Strip.Children.Clear();
+            var next = At(_spread.Next);
+            for (int page = next.First; page <= next.Last; page++)
+            {
+                if (_closed || Chrome.IsVisible || !_thumbnails || token.IsCancellationRequested) return;
+                await ImageAt(page, _edge, token);
+            }
+        }
+        catch (Exception ex) when (Unreadable(ex) || ex is OperationCanceledException or ObjectDisposedException) { }
+    }
+
+    private int _stripVersion;
+
     private async Task DrawStrip(CancellationToken token)
     {
         if (_text || !_thumbnails || Count <= 0) return;
         int count = Math.Clamp((int)(ActualWidth - 58) / 46, 1, Math.Min(17, Count));
         int start = Math.Clamp(_spread.First - count / 2, 0, Count - count);
-        Strip.Children.Clear();
-        var targets = new List<(Image Preview, int Index)>();
+        int version = ++_stripVersion;
+        if (Strip.Children.Count > count) Strip.Children.RemoveRange(count, Strip.Children.Count - count);
+        // The strip already requests the next spread.
+        bool promote = CanWarm;
+        var next = promote ? At(_spread.Next) : default;
+        var targets = new List<(Button Button, Image Image, int Index, int Edge)>();
         for (int n = 0; n < count; n++)
         {
             int page = start + (OptionsNow.Reverse ? count - 1 - n : n);
             bool selected = page >= _spread.First && page <= _spread.Last;
-            var image = new Image { Stretch = Stretch.Uniform, Width = 36, Height = 45 };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            var button = new Button
+            if (n == Strip.Children.Count)
+                Strip.Children.Add(new Button { Padding = new Thickness(2), Width = 44, Height = 51,
+                    Margin = new Thickness(1), Focusable = false });
+            var button = (Button)Strip.Children[n];
+            if (button.Content is not Image image)
             {
-                Tag = page, ToolTip = $"{page + 1}쪽", Padding = new Thickness(2), Width = 44, Height = 51,
-                Margin = new Thickness(1), Opacity = selected ? 1 : .78, Background = selected ? _colors.Accent : _colors.Panel,
-                Content = image, Focusable = false
-            };
-            Strip.Children.Add(button);
-            targets.Add((image, page));
+                image = new Image { Stretch = Stretch.Uniform, Width = 36, Height = 45 };
+                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                button.Content = image;
+            }
+            button.Tag = page;
+            button.ToolTip = $"{page + 1}쪽";
+            button.Opacity = selected ? 1 : .78;
+            button.Background = selected ? _colors.Accent : _colors.Panel;
+            int edge = promote && page >= next.First && page <= next.Last ? _edge : 128;
+            image.Source = CachedImage(page, edge);
+            if (image.Source == null) targets.Add((button, image, page, edge));
         }
         try
         {
-            await Task.Delay(100, token);
-            foreach (var (image, page) in targets.OrderBy(p => Math.Abs(p.Index - Index)))
+            if (targets.Count == 0) return;
+            // Debounce large jumps. On a short turn, start just the missing
+            // previews after pending input, without blanking cached neighbors.
+            if (targets.Count > 4) await Task.Delay(100, token);
+            else await Dispatcher.Yield(DispatcherPriority.Background);
+            foreach (var (button, image, page, edge) in targets.OrderBy(p => Math.Abs(p.Index - Index)))
             {
-                if (_closed || !Chrome.IsVisible || !_thumbnails || !image.IsVisible || token.IsCancellationRequested) break;
-                try { image.Source = await ImageAt(page, 128, token); }
+                if (_closed || !Chrome.IsVisible || !_thumbnails || !image.IsVisible ||
+                    version != _stripVersion || token.IsCancellationRequested) break;
+                try
+                {
+                    var bitmap = await StripImage(page, edge, token);
+                    if (version == _stripVersion) image.Source = bitmap;
+                }
                 catch (Exception ex) when (Unreadable(ex))
                 {
-                    if (image.Parent is Button button) button.Content = $"{page + 1}쪽";
+                    if (version == _stripVersion) button.Content = $"{page + 1}쪽";
                 }
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { }
+    }
+
+    private async Task<BitmapSource> StripImage(int page, int edge, CancellationToken token)
+    {
+        try { return await ImageAt(page, edge, token); }
+        catch (Exception ex) when (edge != 128 && Unreadable(ex))
+        {
+            return await ImageAt(page, 128, token);
+        }
     }
 
     public ValueTask DisposeAsync()
@@ -355,7 +541,8 @@ internal partial class ReadingView : UserControl, IWorkspace
         Surface.Stop();
         _lifetime.Cancel();
         _load.Cancel();
-        _decoder.Dispose();
+        _painter?.Dispose();
+        if (_ownsDecoder) _decoder.Dispose();
         _load.Dispose();
         _lifetime.Dispose();
         _cache.Clear();

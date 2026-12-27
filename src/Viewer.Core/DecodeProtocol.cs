@@ -1,3 +1,5 @@
+using System.IO.MemoryMappedFiles;
+
 namespace Viewer.Core;
 
 public sealed record DecodeRequest(string Path, int Index, int MaxEdge, string Exchange, long Size, long WriteTime,
@@ -13,12 +15,23 @@ public sealed record DecodeReply(PictureInfo? Info = null, int Width = 0, int He
         return checked(length * 3);
     }
 
-    public byte[]? CopyScRgb(System.IO.MemoryMappedFiles.MemoryMappedViewAccessor view)
+    public byte[]? CopyScRgb(MemoryMappedViewAccessor view)
     {
         if (!HasScRgb) return null;
         int start = PixelLimits.Length(Width, Height);
-        var data = GC.AllocateUninitializedArray<byte>(checked(start * 2));
-        if (view.ReadArray(start, data, 0, data.Length) != data.Length) throw new IOException("불완전한 HDR 프레임입니다.");
+        return CopyPlane(view, start, checked(start * 2));
+    }
+
+    internal static byte[] CopyPlane(MemoryMappedViewAccessor view, int offset, int length)
+    {
+        // The handle may cover more than the requested view. Bound the bulk
+        // read to that view and account for its offset within the mapping.
+        if (!view.CanRead || offset < 0 || length < 0 || (long)offset + length > view.Capacity)
+            throw new IOException(offset == 0 ? "불완전한 프레임입니다." : "불완전한 HDR 프레임입니다.");
+        using var stream = new UnmanagedMemoryStream(view.SafeMemoryMappedViewHandle,
+            checked(view.PointerOffset + offset), length, FileAccess.Read);
+        var data = GC.AllocateUninitializedArray<byte>(length);
+        stream.ReadExactly(data);
         return data;
     }
 }

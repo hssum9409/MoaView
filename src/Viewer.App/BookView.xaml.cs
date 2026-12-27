@@ -23,7 +23,9 @@ internal partial class BookView : UserControl, IWorkspace
     private int _frame, _played;
     private bool _closed, _scrolling;
     private ScrollViewer? _scroll;
-    internal Page[] Entries { get; }
+    private readonly ArchivePicture[] _pictures;
+    private Page[]? _entries;
+    internal Page[] Entries => _entries ??= CreateRows();
     internal int Index { get; private set; }
     internal int MountedImages => _visible.Count;
     internal int LoadedImages => _visible.Count(i => i.Source != null);
@@ -37,37 +39,44 @@ internal partial class BookView : UserControl, IWorkspace
         _archive = archive;
         Shelf.Visibility = archive == null ? Visibility.Collapsed : Visibility.Visible;
         _repeatGif = repeatGif;
+        _pictures = pictures as ArchivePicture[] ?? pictures.ToArray();
+        Total.Text = "/ " + _pictures.Length.ToString("N0");
+        _clock.Tick += async (_, _) => await Animate();
+    }
+
+    // Folder headings only appear in the continuous view or folder navigation.
+    private Page[] CreateRows()
+    {
         string? last = null;
-        Entries = pictures.Select((picture, i) =>
+        return _pictures.Select((picture, i) =>
         {
             string folder = Path.GetDirectoryName(picture.Name) ?? "";
             bool heading = last != folder && folder != "";
             last = folder;
             return new Page(i, picture.Name, Path.GetFileName(folder), heading ? Visibility.Visible : Visibility.Collapsed, picture.Ordinal);
         }).ToArray();
-        Total.Text = "/ " + Entries.Length.ToString("N0");
-        _clock.Tick += async (_, _) => await Animate();
     }
 
     private void UpdatePosition(int index)
     {
         Index = index;
         Jump.Text = (index + 1).ToString();
-        string name = Entries[index].Name;
+        string name = _pictures[index].Name;
         PageTitle.Text = Path.GetFileName(name);
         PageTitle.ToolTip = name;
     }
 
-    private Task<MainWindow.Shown> Decode(Page page, int frame, int edge, CancellationToken token)
+    private Task<MainWindow.Shown> Decode(int index, int frame, int edge, CancellationToken token)
     {
+        var page = _pictures[index];
         var stamp = _archive ?? FileStamp.Inspect(page.Name);
         return MainWindow.ReadFrame(_reader, stamp, frame, edge, token, false, page.Ordinal);
     }
 
     internal async Task Show(int index, bool vertical)
     {
-        if (_closed || Entries.Length == 0) return;
-        index = Math.Clamp(index, 0, Entries.Length - 1);
+        if (_closed || _pictures.Length == 0) return;
+        index = Math.Clamp(index, 0, _pictures.Length - 1);
         _clock.Stop();
         _load.Cancel();
         _load.Dispose();
@@ -104,7 +113,7 @@ internal partial class BookView : UserControl, IWorkspace
         Notice.Text = "읽는 중…";
         try
         {
-            var page = await Decode(Entries[index], 0, 0, token);
+            var page = await Decode(index, 0, 0, token);
             if (token.IsCancellationRequested) return;
             _view = new Viewport();
             _photo = page;
@@ -135,7 +144,7 @@ internal partial class BookView : UserControl, IWorkspace
         if (next == 0 && limit > 0 && ++_played >= limit) return;
         try
         {
-            var page = await Decode(Entries[Index], next, 0, token);
+            var page = await Decode(Index, next, 0, token);
             if (token.IsCancellationRequested) return;
             _photo = page;
             _frame = next;
@@ -149,6 +158,8 @@ internal partial class BookView : UserControl, IWorkspace
     {
         _clock.Stop();
         _load.Cancel();
+        Photo.Source = null;
+        _photo = null;
         Footer.Hide();
     }
 
@@ -158,7 +169,7 @@ internal partial class BookView : UserControl, IWorkspace
         switch (action)
         {
             case "Spread" when Window.GetWindow(this) is MainWindow main:
-                await main.OpenComic(Entries.Select(p => new ArchivePicture(p.Name, p.Ordinal)).ToArray(), _archive, Index);
+                await main.OpenComic(_pictures, _archive, Index, _reader);
                 break;
             case "Shelf" when _archive is { } stamp && Window.GetWindow(this) is MainWindow owner:
                 await owner.BrowseArchive(stamp);
@@ -168,11 +179,11 @@ internal partial class BookView : UserControl, IWorkspace
             case "Last" when Vertical && _scroll != null:
                 // An absolute offset becomes stale as virtual pages replace their
                 // placeholder heights. Let the scroll viewer target the end.
-                UpdatePosition(Entries.Length - 1);
+                UpdatePosition(_pictures.Length - 1);
                 Pages.SelectedIndex = Index;
                 _scroll.ScrollToBottom();
                 break;
-            case "First" or "Last": await Show(action == "First" ? 0 : Entries.Length - 1, Vertical); break;
+            case "First" or "Last": await Show(action == "First" ? 0 : _pictures.Length - 1, Vertical); break;
             case "PreviousFolder" or "NextFolder":
                 int target = Index;
                 if (action == "PreviousFolder")
@@ -181,8 +192,8 @@ internal partial class BookView : UserControl, IWorkspace
                     if (target > 0) target--;
                     while (target > 0 && Entries[target].Boundary != Visibility.Visible) target--;
                 }
-                else while (++target < Entries.Length && Entries[target].Boundary != Visibility.Visible) { }
-                if (target < Entries.Length) await Show(target, Vertical);
+                else while (++target < _pictures.Length && Entries[target].Boundary != Visibility.Visible) { }
+                if (target < _pictures.Length) await Show(target, Vertical);
                 break;
             case "PageBack" or "PageNext":
                 if (!Vertical) await Command(action == "PageNext" ? "Next" : "Previous");
@@ -226,7 +237,7 @@ internal partial class BookView : UserControl, IWorkspace
         if (_scrolling || !Vertical || Jump.IsKeyboardFocusWithin) return;
         // A recycled page can grow after the jump. Keep the bottom anchored
         // only when it was already in view and the reader did not scroll up.
-        if (Index == Entries.Length - 1 && Pages.SelectedIndex == Index && e.ViewportHeightChange == 0 &&
+        if (Index == _pictures.Length - 1 && Pages.SelectedIndex == Index && e.ViewportHeightChange == 0 &&
             e.VerticalChange >= 0 && e.ExtentHeightChange > e.VerticalChange)
         {
             double previousEnd = e.ExtentHeight - e.ExtentHeightChange - e.ViewportHeight;
@@ -274,12 +285,12 @@ internal partial class BookView : UserControl, IWorkspace
         var token = cancel.Token;
         try
         {
-            var picture = await Decode(page, 0, 4096, token);
+            var picture = await Decode(page.Index, 0, 4096, token);
             token.ThrowIfCancellationRequested();
             double width = ActualWidth * VisualTreeHelper.GetDpi(this).DpiScaleX;
             if (picture.Bitmap.PixelWidth < width && picture.Bitmap.PixelWidth < picture.Info.Width &&
                 picture.Info.Height > picture.Info.Width)
-                picture = await Decode(page, 0, Math.Min(32768, (int)Math.Ceiling(width * picture.Info.Height / picture.Info.Width)), token);
+                picture = await Decode(page.Index, 0, Math.Min(32768, (int)Math.Ceiling(width * picture.Info.Height / picture.Info.Width)), token);
             if (token.IsCancellationRequested || image.Tag != cancel) return;
             image.Source = picture.Bitmap;
             caption.Text = "";

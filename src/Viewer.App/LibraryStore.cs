@@ -39,15 +39,23 @@ internal sealed class LibraryStore(string file)
         """;
     private static string Key(string path) => path.ToUpperInvariant();
 
-    private T Run<T>(Func<SqliteCommand, T> callback)
+    private T Run<T>(Func<SqliteCommand, T> callback, bool readOnly = false)
     {
         try
         {
-            using var connection = LocalData.Open(file);
+            using var connection = LocalData.Open(file, readOnly);
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = Schema;
-            cmd.ExecuteNonQuery();
+            if (!readOnly)
+            {
+                cmd.CommandText = Schema;
+                cmd.ExecuteNonQuery();
+            }
             return callback(cmd);
+        }
+        catch (SqliteException ex) when (readOnly && ex.SqliteErrorCode is 1 or 8)
+        {
+            // Preserve the normal schema initialization for an older database.
+            return Run(callback);
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or JsonException or
             InvalidCastException or TypeInitializationException or DllNotFoundException or OverflowException or FormatException)
@@ -63,17 +71,114 @@ internal sealed class LibraryStore(string file)
         return cmd.ExecuteNonQuery();
     });
 
-    internal Dictionary<string, FileMark> Marks()
+    internal Dictionary<string, FileMark> Marks(string[]? files = null)
     {
         var result = new Dictionary<string, FileMark>(StringComparer.OrdinalIgnoreCase);
-        if (!File.Exists(file)) return result;
+        var database = new FileInfo(file);
+        if (files is { Length: 0 } || !database.Exists) return result;
         return Run(cmd =>
         {
-            cmd.CommandText = "SELECT path, stars, favorite, held FROM marks";
-            using var r = cmd.ExecuteReader();
-            while (r.Read()) result[r.GetString(0)] = ReadMark(r);
+            // A scan is cheaper than many index probes on a small database.
+            if (files == null || database.Length <= 65536 + 256L * files.Length)
+            {
+                cmd.CommandText = "SELECT path, stars, favorite, held FROM marks";
+                using var all = cmd.ExecuteReader();
+                while (all.Read()) result[all.GetString(0)] = ReadMark(all);
+                return result;
+            }
+            int batch = Math.Min(32, files.Length);
+            using var snapshot = files.Length > batch ? cmd.Connection!.BeginTransaction(deferred: true) : null;
+            cmd.Transaction = snapshot;
+            if (snapshot == null || !TryReadFolder(cmd, files, result))
+                ReadKeys(cmd, files, batch, result);
+            snapshot?.Commit();
             return result;
-        });
+        }, readOnly: true);
+    }
+
+    private static bool TryReadFolder(SqliteCommand cmd, string[] files, Dictionary<string, FileMark> result)
+    {
+        int slash = files[0].LastIndexOf('\\');
+        if (slash < 0) return false;
+        // Restrict the index scan to the shared directory and file-name prefix.
+        string first = files[0];
+        int common = first.Length;
+        foreach (string file in files)
+        {
+            common = first.AsSpan(0, common).CommonPrefixLength(file);
+            if (common <= slash) return false;
+        }
+
+        // NOCASE folds ASCII letters to lowercase. If the next character cannot
+        // be bounded this way, back up to a safe boundary in the shared prefix.
+        int low = int.MaxValue, high = 0;
+        foreach (string file in files)
+        {
+            if (file.Length == common || !char.IsAsciiLetterOrDigit(file[common]))
+            {
+                while (common > slash + 1 && !char.IsAsciiLetterOrDigit(first[common - 1])) common--;
+                common--;
+                low = high = char.ToLowerInvariant(first[common]);
+                break;
+            }
+            int c = char.ToLowerInvariant(file[common]);
+            low = Math.Min(low, c);
+            high = Math.Max(high, c);
+        }
+        string stem = Key(first[..common]);
+        string prefix = stem + (char)low;
+        string after = stem + (char)(high + 1);
+        cmd.Parameters.AddWithValue("$lo", prefix);
+        cmd.Parameters.AddWithValue("$hi", after);
+        const string range = " FROM marks WHERE path >= $lo AND path < $hi";
+        // Bound work even if there are many deleted files or subfolders.
+        // Both index queries see the same snapshot.
+        cmd.CommandText = "SELECT 1" + range + " LIMIT 1 OFFSET $limit";
+        var limit = cmd.Parameters.AddWithValue("$limit", 2L * files.Length);
+        if (cmd.ExecuteScalar() != null)
+        {
+            cmd.Parameters.Clear();
+            return false;
+        }
+
+        cmd.Parameters.Remove(limit);
+        cmd.CommandText = "SELECT path, stars, favorite, held" + range;
+        using var rows = cmd.ExecuteReader();
+        HashSet<string>? album = null;
+        while (rows.Read())
+        {
+            album ??= new(files, StringComparer.OrdinalIgnoreCase);
+            if (album.TryGetValue(rows.GetString(0), out var path)) result[path] = ReadMark(rows);
+        }
+        return true;
+    }
+
+    private static void ReadKeys(SqliteCommand cmd, string[] files, int batch, Dictionary<string, FileMark> result)
+    {
+        // Return album indices to avoid copying the matching paths.
+        var rows = new string[batch];
+        for (int i = 0; i < batch; i++)
+        {
+            cmd.Parameters.Add("$p" + i, SqliteType.Text);
+            rows[i] = $"({i},$p{i})";
+        }
+        cmd.CommandText = "WITH album(i, key) AS (VALUES " + string.Join(',', rows) + ") " +
+            "SELECT i, stars, favorite, held FROM album JOIN marks ON marks.path = album.key";
+        for (int start = 0; start < files.Length; start += batch)
+        {
+            for (int j = 0; j < batch; j++)
+            {
+                object value = DBNull.Value;
+                if (start + j < files.Length)
+                {
+                    string path = files[start + j];
+                    value = System.Text.Ascii.IsValid(path) ? path : Key(path);
+                }
+                cmd.Parameters[j].Value = value;
+            }
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) result[files[start + r.GetInt32(0)]] = ReadMark(r);
+        }
     }
 
     private static FileMark ReadMark(SqliteDataReader row) =>

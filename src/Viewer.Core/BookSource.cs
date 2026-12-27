@@ -101,21 +101,17 @@ public readonly record struct BookSpread
             Next = Math.Min(count - 1, selected + 1);
             return;
         }
-        int previous = 0, first = 0;
-        while (true)
-        {
-            bool pair = first > 0 && first + 1 < count && wide?.Contains(first) != true && wide?.Contains(first + 1) != true;
-            int next = first + (pair ? 2 : 1);
-            if (next > selected)
-            {
-                First = first;
-                Previous = previous;
-                HasSecond = pair;
-                Next = next < count ? next : first;
-                return;
-            }
-            previous = first;
-            first = next;
-        }
+        // Pairing restarts after the cover or the most recent panorama.
+        // Only those boundaries matter, regardless of the total page count.
+        int boundary = 0;
+        if (selected > 1 && wide is { Count: > 0 })
+            foreach (int page in wide)
+                if (page > boundary && page < selected) boundary = page;
+        int PairStart(int page) => page <= boundary ? boundary : boundary + 1 + 2 * ((page - boundary - 1) / 2);
+        bool single = selected == 0 || wide?.Contains(selected) == true;
+        First = single ? selected : PairStart(selected);
+        Previous = PairStart(First - 1);
+        HasSecond = !single && First + 1 < count && wide?.Contains(First + 1) != true;
+        Next = Last + 1 < count ? Last + 1 : First;
     }
 }

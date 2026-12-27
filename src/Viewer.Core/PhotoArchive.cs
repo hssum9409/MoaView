@@ -15,14 +15,27 @@ public sealed class ArchiveContents(ArchiveMember[] items)
     public ArchiveMember[] Books { get; } = items.Where(i => i.Kind == ArchiveKind.Ebook).ToArray();
     public ArchiveMember[] Tracks { get; } = items.Where(i => i.Kind is ArchiveKind.Video or ArchiveKind.Audio).ToArray();
 
+    // A stem includes the directory. Create the index only when browsing video.
+    private readonly Lazy<ILookup<string, ArchiveMember>> _companions = new(() =>
+        items.Where(i => i.Kind is ArchiveKind.Video or ArchiveKind.Subtitle)
+            .ToLookup(i => Path.ChangeExtension(i.Name, null)!, StringComparer.OrdinalIgnoreCase));
+
+    public ArchiveMember? VideoFor(ArchiveMember subtitle) => subtitle.Kind == ArchiveKind.Subtitle
+        ? _companions.Value[Path.ChangeExtension(subtitle.Name, null)].FirstOrDefault(i => i.Kind == ArchiveKind.Video)
+        : null;
+
     public ArchiveMember? SubtitleFor(ArchiveMember movie, ArchiveMember? preferred = null)
     {
         if (movie.Kind != ArchiveKind.Video) return null;
-        string prefix = Path.ChangeExtension(movie.Name, null);
-        return Items.Where(i => i.Kind == ArchiveKind.Subtitle &&
-                string.Equals(Path.ChangeExtension(i.Name, null), prefix, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(i => i == preferred)
-            .ThenByDescending(i => i.Name.EndsWith(".srt", StringComparison.OrdinalIgnoreCase)).FirstOrDefault();
+        ArchiveMember? first = null, srt = null;
+        foreach (var item in _companions.Value[Path.ChangeExtension(movie.Name, null)])
+        {
+            if (item.Kind != ArchiveKind.Subtitle) continue;
+            if (item == preferred) return item;
+            first ??= item;
+            if (item.Name.EndsWith(".srt", StringComparison.OrdinalIgnoreCase)) srt ??= item;
+        }
+        return srt ?? first;
     }
 }
 
@@ -38,27 +51,37 @@ public static class PhotoArchive
 
     // Limit the central directory before ZipArchive materializes any names.
     // This reader deliberately accepts single-disk, non-ZIP64 archives only.
-    internal static FileStream Open(FileStamp archive)
+    internal static FileStream Open(FileStamp archive) => Open(archive, out _);
+
+    internal static FileStream Open(FileStamp archive, out long directoryStart)
     {
         // An EIP is one catalog photo. Only this bounded ZIP reader treats it as a container.
         bool eip = Path.GetExtension(archive.Path).Equals(".eip", StringComparison.OrdinalIgnoreCase);
         if ((!IsArchive(archive.Path) && !eip) || MediaLibrary.LocalPath(archive.Path) == null ||
             FileStamp.Inspect(archive.Path) != archive) throw new IOException("압축 파일이 변경되었습니다.");
-        return CheckDirectory(File.Open(archive.Path, FileMode.Open, FileAccess.Read, FileShare.Read));
+        return CheckDirectory(File.Open(archive.Path, FileMode.Open, FileAccess.Read, FileShare.Read), out directoryStart);
     }
 
-    internal static T CheckDirectory<T>(T stream) where T : Stream
+    internal static T CheckDirectory<T>(T stream) where T : Stream => CheckDirectory(stream, out _);
+
+    private static T CheckDirectory<T>(T stream, out long directoryStart) where T : Stream
     {
         try
         {
             if (stream.Length > MaxExpanded || stream.Length < 22) throw new InvalidDataException(TooLarge);
-            byte[] tail = new byte[(int)Math.Min(65535 + 22, stream.Length)];
-            stream.Position = stream.Length - tail.Length;
+            Span<byte> tail = stackalloc byte[22];
+            stream.Position = stream.Length - 22;
             stream.ReadExactly(tail);
+            if (!tail.StartsWith("PK\x05\x06"u8) || BinaryPrimitives.ReadUInt16LittleEndian(tail[20..]) != 0)
+            {
+                tail = new byte[(int)Math.Min(65535 + 22, stream.Length)];
+                stream.Position = stream.Length - tail.Length;
+                stream.ReadExactly(tail);
+            }
             for (int i = tail.Length - 22; i >= 0; i--)
             {
-                if (tail[i] != 0x50 || !tail.AsSpan(i, 4).SequenceEqual("PK\x05\x06"u8)) continue;
-                var end = tail.AsSpan(i);
+                if (tail[i] != 0x50 || !tail.Slice(i, 4).SequenceEqual("PK\x05\x06"u8)) continue;
+                var end = tail[i..];
                 if (BinaryPrimitives.ReadUInt16LittleEndian(end[20..]) != end.Length - 22) continue;
                 int count = BinaryPrimitives.ReadUInt16LittleEndian(end[10..]);
                 long bytes = BinaryPrimitives.ReadUInt32LittleEndian(end[12..]);
@@ -66,6 +89,7 @@ public static class PhotoArchive
                 if (BinaryPrimitives.ReadUInt32LittleEndian(end[4..]) != 0 ||
                     BinaryPrimitives.ReadUInt16LittleEndian(end[8..]) != count || count > MaxEntries || bytes > MaxDirectory ||
                     start + bytes != stream.Length - end.Length) throw new InvalidDataException(TooLarge);
+                directoryStart = start;
                 stream.Position = 0;
                 return stream;
             }
@@ -77,9 +101,12 @@ public static class PhotoArchive
     internal static string? SafeName(ZipArchiveEntry entry)
     {
         string name = entry.FullName.Replace('\\', '/');
-        if (name.Length > 1024 || name.StartsWith('/') || name.Contains(':') || name.Any(char.IsControl) ||
-            name.Split('/').Any(part => part is "" or "." or ".." or "__MACOSX") ||
-            ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000) return null;
+        if (name.Length > 1024 || name.Contains(':') || ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
+            return null;
+        foreach (char c in name)
+            if (char.IsControl(c)) return null;
+        foreach (var range in name.AsSpan().Split('/'))
+            if (name.AsSpan(range) is "" or "." or ".." or "__MACOSX") return null;
         return name;
     }
 
@@ -103,7 +130,8 @@ public static class PhotoArchive
         MediaKind.Audio => ArchiveKind.Audio,
         MediaKind.Video => ArchiveKind.Video,
         _ when MediaLibrary.IsEbook(name) => ArchiveKind.Ebook,
-        _ when Path.GetExtension(name).ToLowerInvariant() is ".srt" or ".vtt" => ArchiveKind.Subtitle,
+        _ when Path.GetExtension(name.AsSpan()) is var ext &&
+            (ext.Equals(".srt", StringComparison.OrdinalIgnoreCase) || ext.Equals(".vtt", StringComparison.OrdinalIgnoreCase)) => ArchiveKind.Subtitle,
         _ => null
     };
 
@@ -132,15 +160,19 @@ public static class PhotoArchive
 
     private static int Compare(ArchiveMember a, ArchiveMember b)
     {
-        var left = a.Name.Split('/');
-        var right = b.Name.Split('/');
-        for (int i = 0; i < Math.Min(left.Length, right.Length); i++)
-        {
-            if ((i == left.Length - 1) != (i == right.Length - 1)) return left.Length.CompareTo(right.Length);
-            int order = MediaLibrary.Names.Compare(left[i], right[i]);
-            if (order != 0) return order;
-        }
-        return a.Ordinal.CompareTo(b.Ordinal);
+        var left = a.Name.AsSpan();
+        var right = b.Name.AsSpan();
+        // Skip identical directories. In the first different component,
+        // files precede subdirectories, then use natural and ordinal order.
+        int offset = left[..left.CommonPrefixLength(right)].LastIndexOf('/') + 1;
+        left = left[offset..];
+        right = right[offset..];
+        int l = left.IndexOf('/'), r = right.IndexOf('/');
+        if ((l < 0) != (r < 0)) return l < 0 ? -1 : 1;
+        if (l >= 0) { left = left[..l]; right = right[..r]; }
+        int order = MediaLibrary.CompareNatural(left, right);
+        if (order == 0) order = left.SequenceCompareTo(right);
+        return order != 0 ? order : a.Ordinal.CompareTo(b.Ordinal);
     }
 
     // Called by the isolated worker. No entry name is ever used as a disk path.
@@ -198,6 +230,11 @@ public static class PhotoArchive
     {
         using var file = Open(stamp);
         using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+        return ReadPhoto(zip, ordinal, out name);
+    }
+
+    internal static byte[] ReadPhoto(ZipArchive zip, int ordinal, out string name)
+    {
         if (zip.Entries.Count > MaxEntries || (uint)ordinal >= zip.Entries.Count) throw new InvalidDataException();
         var entry = zip.Entries[ordinal];
         name = PictureName(entry) ?? throw new InvalidDataException("읽을 수 없는 사진입니다.");

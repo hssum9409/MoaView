@@ -19,6 +19,8 @@ from PIL import Image, ImageDraw, __version__ as pillow_version
 ROOT = Path(__file__).resolve().parents[1]
 CHECKS = ROOT / "artifacts/checks"
 BASE = "bc69962a44929bafa9f24a4487d274c20b7247ee"
+LEGACY_DRIVER = "92af8eda070680df12b1a25a1936da5e50e7f283"
+RELEASE = "574798a653a103c82cd4b3950843dfdc58631855"
 
 
 def fixtures(work):
@@ -84,16 +86,25 @@ def save_gif(work, frames):
     (work / "frames.txt").write_text("\n".join(hashes), encoding="ascii")
 
 
-def baseline(work):
+def baseline(work, revision, drivers=None):
     # Export tracked inputs without switching branches or touching the working tree.
     source = work / "source"
     archive = work / "base.zip"
-    subprocess.run(["git", "archive", "--format=zip", "-o", archive, BASE, "--", "src", "tests/Viewer.Smoke",
-                    "Directory.Build.props", "Directory.Build.targets", "NuGet.Config", "global.json"], cwd=ROOT, check=True)
-    with zipfile.ZipFile(archive) as bundle:
-        bundle.extractall(source)
-    for harness in (ROOT / "tests/Viewer.Smoke").glob("*.cs"):
-        shutil.copyfile(harness, source / harness.relative_to(ROOT))
+    def export(commit, *paths):
+        subprocess.run(["git", "archive", "--format=zip", "-o", archive, commit, "--", *paths], cwd=ROOT, check=True)
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(source)
+    export(revision, "src", "tests", "Directory.Build.props", "Directory.Build.targets", "NuGet.Config", "global.json")
+    if revision == BASE:
+        # The original benchmark predates ebooks. The current smoke suite
+        # references app APIs that do not exist in the old baseline.
+        export(LEGACY_DRIVER, "tests/Viewer.Smoke")
+    if drivers is None:
+        # Both 0.10.0 comparisons use the same harness, including the GIF setup.
+        drivers = ("PerformanceChecks.cs", "InteractionPerformance.cs") if revision == RELEASE else ()
+    for name in drivers:
+        harness = Path("tests/Viewer.Smoke") / name
+        shutil.copyfile(ROOT / harness, source / harness)
     for pattern in (".tools/native/*.dll", ".tools/imaging/bin/*.dll", ".tools/ffreader/bin/*.dll",
                     ".tools/ffreader/bin/MoaView.FrameReader.exe"):
         for file in ROOT.glob(pattern):
@@ -115,8 +126,11 @@ def build(source, target):
 
 def measure(exe, work, task, samples):
     result = subprocess.run([exe, "--performance", work, task, str(samples)], cwd=ROOT,
-                            stdout=subprocess.PIPE, encoding="utf-8", timeout=240, check=True,
+                            stdout=subprocess.PIPE, encoding="utf-8", timeout=240,
                             env=dict(os.environ, MOAVIEW_SKIP_ASSOCIATION_UPDATE="1"))
+    if result.returncode:
+        print(result.stdout, flush=True)
+        result.check_returncode()
     rows = [line.split(",")[1:] for line in result.stdout.splitlines() if line.startswith("PERF,")]
     expected = {"all": ("folder", "favorite", "wrap", "reverse"), "dense": ("dense-wrap", "dense")}.get(task, (task,))
     for name in expected:
@@ -126,10 +140,10 @@ def measure(exe, work, task, samples):
     return rows
 
 
-def report(rows):
+def report(rows, byte_field="threadBytes"):
     summary = {}
     print("milliseconds   original p50/p95    candidate p50/p95    p50 speedup")
-    for name in ("folder", "favorite", "reverse", "forward", "wrap", "burst", "paced", "dense", "dense-wrap", "filtered"):
+    for name in dict.fromkeys(row[2] for row in rows):
         metric = summary[name] = {}
         for label in ("original", "candidate"):
             rounds, first, allocations = {}, {}, []
@@ -145,8 +159,8 @@ def report(rows):
             data = sorted(t for group in rounds.values() for t in group)
             metric[label] = dict(n=len(data), median=statistics.median(data), p95=data[math.ceil(0.95 * len(data)) - 1],
                                  byRound=[statistics.median(group) for group in rounds.values()],
-                                 first=statistics.median(first.values()) if first else None,
-                                 threadBytes=statistics.median(allocations) if allocations else None)
+                                 first=statistics.median(first.values()) if first else None)
+            metric[label][byte_field] = statistics.median(allocations) if allocations else None
         a, b = metric["original"], metric["candidate"]
         metric["speedup"] = a["median"] / b["median"]
         metric["p95speedup"] = a["p95"] / b["p95"]
@@ -157,27 +171,30 @@ def report(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", default=BASE, help="Full commit SHA with a compatible folder/GIF driver")
     parser.add_argument("--rounds", type=int, default=4, choices=(2, 4, 6, 8))
     parser.add_argument("--samples", type=int, default=30)
     args = parser.parse_args()
+    if len(args.baseline) != 40 or any(c not in "0123456789abcdef" for c in args.baseline):
+        parser.error("use a full lowercase Git commit SHA")
     if not 1 <= args.samples <= 100:
         parser.error("choose 1-100 samples")
     CHECKS.mkdir(exist_ok=True, parents=True)
     output = Path(tempfile.mkdtemp(prefix="perf-", dir=CHECKS))
-    print(f"Baseline {BASE}\nResults {output}", flush=True)
+    print(f"Baseline {args.baseline}\nResults {output}", flush=True)
     rows = []
     with tempfile.TemporaryDirectory(prefix="run-", dir=output) as tmp:
         work = Path(tmp).resolve()
         if work.parent != output.resolve():
             raise ValueError("Unexpected temporary directory")
-        programs = {"original": build(baseline(work), work / "A"), "candidate": build(ROOT, work / "B")}
+        programs = {"original": build(baseline(work, args.baseline), work / "A"), "candidate": build(ROOT, work / "B")}
         # A release bump changes assembly metadata even for identical test sources.
         # Use the runner built against the older API in both temporary copies.
         # Keep each build's own app, decoder, dependencies and runtime manifest.
         shutil.copyfile(programs["original"].with_suffix(".dll"), programs["candidate"].with_suffix(".dll"))
         fixtures(work)
         manifest = {
-            "baseline": BASE, "rounds": args.rounds, "samples": args.samples,
+            "baseline": args.baseline, "rounds": args.rounds, "samples": args.samples,
             "os": platform.platform(), "python": platform.python_version(), "pillow": pillow_version,
             "sdk": subprocess.check_output(["dotnet", "--version"], cwd=ROOT, text=True).strip(),
             "input_sha256": {name: hashlib.sha256((work / name).read_bytes()).hexdigest()

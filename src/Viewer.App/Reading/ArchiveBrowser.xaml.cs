@@ -100,9 +100,8 @@ internal partial class ArchiveBrowser : UserControl, IWorkspace
         UpdateAction();
     }
 
-    private ArchiveMember? Playable(ArchiveMember item) => item.Kind != ArchiveKind.Subtitle ? item :
-        Contents?.Tracks.FirstOrDefault(t => t.Kind == ArchiveKind.Video && string.Equals(
-            Path.ChangeExtension(t.Name, null), Path.ChangeExtension(item.Name, null), StringComparison.OrdinalIgnoreCase));
+    private ArchiveMember? Playable(ArchiveMember item) =>
+        item.Kind == ArchiveKind.Subtitle ? Contents?.VideoFor(item) : item;
 
     private void UpdateAction()
     {

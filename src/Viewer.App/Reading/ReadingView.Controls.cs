@@ -261,8 +261,9 @@ internal partial class ReadingView
 
     private async Task Change(ReadingStyle style)
     {
+        var previous = OptionsNow;
         _state.Style = style.Checked();
-        ApplyInk();
+        if (OptionsNow.Paper != previous.Paper) ApplyInk();
         if (Preferences.IsVisible) BuildOptions();
         await Reflow();
     }
@@ -277,7 +278,7 @@ internal partial class ReadingView
 
     public async Task Command(string action)
     {
-        if (_closed || !_started || Count < 1) return;
+        if (_closed || !_started || !CanTurn) return;
         var s = OptionsNow;
         switch (action)
         {
@@ -285,6 +286,7 @@ internal partial class ReadingView
             case "TurnRight" or "Next": await Turn(s.Reverse ? -1 : 1); break;
             case "PreviousPage" or "PageBack": await Turn(-1); break;
             case "NextPage" or "PageNext" or "Play": await Turn(1); break;
+            case var _ when Count == 0: return;
             case "First" or "Last": await Go(action == "First" ? 0 : Count - 1, remember: true); break;
             case "Return" when _return is { } point:
                 _return = null; await Go(PageOf(point), anchor: point); break;
@@ -357,8 +359,11 @@ internal partial class ReadingView
         }
     }
 
+    private bool CanTurn => Count > 0 || _preview != null;
+
     private Task Turn(int delta)
     {
+        if (_preview is { } preview) return TurnPreview(preview, delta);
         int next = delta > 0 ? _spread.Next : _spread.Previous;
         if (next != _spread.First) return Go(next, delta);
         Flash(delta > 0 ? "마지막 쪽입니다." : "첫 쪽입니다.");
@@ -391,7 +396,7 @@ internal partial class ReadingView
 
     private void Press(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton != MouseButton.Left || Count < 1 || _closed) return;
+        if (e.ChangedButton != MouseButton.Left || !CanTurn || _closed) return;
         if (Progress.IsMouseOver)
         {
             _scrubbing = Progress.CaptureMouse();
@@ -443,7 +448,7 @@ internal partial class ReadingView
 
     private async void Wheel(object sender, MouseWheelEventArgs e)
     {
-        if (_closed || Count < 1 || Preferences.IsMouseOver || Aside.IsMouseOver) return;
+        if (_closed || !CanTurn || Preferences.IsMouseOver || Aside.IsMouseOver) return;
         e.Handled = true;
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) await Command(e.Delta > 0 ? "Larger" : "Smaller");
         else await Turn(e.Delta > 0 ? -1 : 1);

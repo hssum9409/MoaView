@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Viewer.App;
@@ -9,11 +11,36 @@ namespace Viewer.Smoke;
 
 internal static partial class Program
 {
+    // OpenAsync can finish after autoplay has advanced, even with one file.
+    // Pause on the first position update, ahead of the render-priority GIF timer.
+    private static async Task OpenPausedGif(MainWindow w, string path, int count)
+    {
+        var position = DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock));
+        Task? pause = null;
+        void FrameChanged(object? sender, EventArgs args)
+        {
+            if (pause == null && w.PositionText.Text == $"1 / {count}")
+                pause = w.Dispatcher.InvokeAsync(() => w.Execute("Play"), DispatcherPriority.Send).Task.Unwrap();
+        }
+        position.AddValueChanged(w.PositionText, FrameChanged);
+        try
+        {
+            await w.OpenAsync(path);
+            await (pause ?? throw new Exception("The first GIF frame was never displayed."));
+        }
+        finally { position.RemoveValueChanged(w.PositionText, FrameChanged); }
+    }
+
     // The same harness runs against both versions. Setup, warmups and assertions
     // are outside each interval. Action timings end at command completion, not vsync.
     private static async Task MeasurePerformance(MainWindow w, string inputs, string task, int runs)
     {
         if (runs is < 1 or > 100 || AppStorage.Installed) throw new ArgumentException();
+        if (task is "shelf" or "archive" or "comic" or "reading" or "turns")
+        {
+            await MeasureInteractions(w, inputs, task, runs);
+            return;
+        }
         const int warmups = 5;
         static void Sample(string name, int index, long start, long? bytes = null)
         {
@@ -81,8 +108,7 @@ internal static partial class Program
             if (task == "dense") inputs = Path.Combine(inputs, "dense");
             var reference = File.ReadAllLines(Path.Combine(inputs, "frames.txt"));
             bool reverse = task != "forward";
-            await w.OpenAsync(Path.Combine(inputs, "motion", "loop.gif"));
-            await w.Execute("Play"); // Pause before any dispatcher yield can advance the animation.
+            await OpenPausedGif(w, Path.Combine(inputs, "motion", "loop.gif"), reference.Length);
             if (w.Picture.Source is not BitmapSource first) throw new Exception("Missing first frame.");
             int width = first.PixelWidth, height = first.PixelHeight;
             byte[] pixels = new byte[PixelLimits.Length(width, height)];
@@ -90,7 +116,8 @@ internal static partial class Program
             {
                 if (w.PositionText.Text != $"{index + 1} / {reference.Length}" ||
                     w.Picture.Source is not BitmapSource bitmap || bitmap.PixelWidth != width || bitmap.PixelHeight != height)
-                    throw new Exception("Wrong frame: " + w.PositionText.Text);
+                    throw new Exception($"{task}: expected frame {index + 1} / {reference.Length}, " +
+                        $"got {w.PositionText.Text} ({w.Picture.Source?.Width} × {w.Picture.Source?.Height}).");
                 bitmap.CopyPixels(pixels, width * 4, 0);
                 if (Convert.ToHexString(SHA256.HashData(pixels)) != reference[index])
                     throw new Exception("Decoded pixels differ at frame " + index);
