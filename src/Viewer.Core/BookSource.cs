@@ -81,6 +81,8 @@ internal sealed class EpubArchive : IDisposable
     public void Dispose() => _zip.Dispose();
 }
 
+public enum PageSlot { Full, Left, Right }
+
 public readonly record struct BookSpread
 {
     public int First { get; }
@@ -89,8 +91,18 @@ public readonly record struct BookSpread
     public bool HasSecond { get; }
     public int Last => HasSecond ? First + 1 : First;
 
-    // The cover and wide illustrations occupy one spread each. A final odd page stays visible.
-    public BookSpread(int count, int selected, bool two, IReadOnlySet<int>? wide = null)
+    private readonly PageSlot _slot;
+
+    // A separate cover is the trailing leaf. A lone page at the end (or
+    // before a panorama) takes the leading slot, leaving its partner blank.
+    public PageSlot SingleSlot(bool reverse) => !reverse ? _slot : _slot switch
+    {
+        PageSlot.Left => PageSlot.Right,
+        PageSlot.Right => PageSlot.Left,
+        _ => PageSlot.Full
+    };
+
+    public BookSpread(int count, int selected, bool two, IReadOnlySet<int>? wide = null, bool coverAlone = true)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         selected = Math.Clamp(selected, 0, count - 1);
@@ -103,15 +115,17 @@ public readonly record struct BookSpread
         }
         // Pairing restarts after the cover or the most recent panorama.
         // Only those boundaries matter, regardless of the total page count.
-        int boundary = 0;
-        if (selected > 1 && wide is { Count: > 0 })
+        int boundary = coverAlone ? 0 : -1;
+        if (selected > boundary + 1 && wide is { Count: > 0 })
             foreach (int page in wide)
                 if (page > boundary && page < selected) boundary = page;
         int PairStart(int page) => page <= boundary ? boundary : boundary + 1 + 2 * ((page - boundary - 1) / 2);
-        bool single = selected == 0 || wide?.Contains(selected) == true;
-        First = single ? selected : PairStart(selected);
-        Previous = PairStart(First - 1);
-        HasSecond = !single && First + 1 < count && wide?.Contains(First + 1) != true;
+        bool cover = coverAlone && selected == 0;
+        bool panorama = wide?.Contains(selected) == true;
+        First = cover || panorama ? selected : PairStart(selected);
+        Previous = First == 0 ? 0 : PairStart(First - 1);
+        HasSecond = !cover && !panorama && First + 1 < count && wide?.Contains(First + 1) != true;
         Next = Last + 1 < count ? Last + 1 : First;
+        if (!HasSecond && !panorama) _slot = cover ? PageSlot.Right : PageSlot.Left;
     }
 }

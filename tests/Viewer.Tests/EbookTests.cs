@@ -67,8 +67,10 @@ public sealed class EbookTests : IDisposable
         Assert.Equal(Math.Min(count - 1, selected + 1), single.Next);
     }
 
-    [Fact]
-    public void DirectSpreadLookupMatchesSequentialPairingForEveryPanoramaPattern()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DirectSpreadLookupMatchesSequentialPairingForEveryPanoramaPattern(bool coverAlone)
     {
         for (int count = 1; count <= 10; count++)
             for (int mask = 0; mask < (1 << count); mask++)
@@ -78,19 +80,50 @@ public sealed class EbookTests : IDisposable
                 int previous = 0;
                 for (int first = 0; first < count;)
                 {
-                    bool pair = first > 0 && first + 1 < count && !wide.Contains(first) && !wide.Contains(first + 1);
+                    bool pair = (!coverAlone || first > 0) && first + 1 < count && !wide.Contains(first) && !wide.Contains(first + 1);
                     int next = first + (pair ? 2 : 1);
                     var expected = (first, previous, next < count ? next : first, pair);
                     for (int page = first == 0 ? -1 : first; page < next || page == count; page++)
                     {
-                        var actual = new BookSpread(count, page, true, wide);
+                        var actual = new BookSpread(count, page, true, wide, coverAlone);
                         Assert.Equal(expected, (actual.First, actual.Previous, actual.Next, actual.HasSecond));
-                        if (mask == 0) Assert.Equal(new BookSpread(count, page, true), actual);
+                        if (mask == 0) Assert.Equal(new BookSpread(count, page, true, coverAlone: coverAlone), actual);
                     }
                     previous = first;
                     first = next;
                 }
             }
+    }
+
+    [Theory]
+    [InlineData(1, true, "1")]
+    [InlineData(1, false, "1")]
+    [InlineData(2, true, "1/2")]
+    [InlineData(2, false, "1-2")]
+    [InlineData(5, true, "1/2-3/4-5")]
+    [InlineData(5, false, "1-2/3-4/5")]
+    [InlineData(6, true, "1/2-3/4-5/6")]
+    [InlineData(6, false, "1-2/3-4/5-6")]
+    public void FixedSpreadsReserveTheOppositeSlotAtEitherEnd(int count, bool coverAlone, string sequence)
+    {
+        var pages = new List<string>();
+        int previous = 0;
+        for (int page = 0; page < count;)
+        {
+            var spread = new BookSpread(count, page, true, coverAlone: coverAlone);
+            Assert.Equal(page, spread.First);
+            Assert.Equal(previous, spread.Previous);
+            pages.Add(spread.HasSecond ? $"{page + 1}-{spread.Last + 1}" : $"{page + 1}");
+            var side = spread.HasSecond ? PageSlot.Full : coverAlone && page == 0 ? PageSlot.Right : PageSlot.Left;
+            Assert.Equal(side, spread.SingleSlot(false));
+            Assert.Equal(side switch { PageSlot.Left => PageSlot.Right, PageSlot.Right => PageSlot.Left, _ => PageSlot.Full },
+                spread.SingleSlot(true));
+            Assert.Equal(PageSlot.Full, new BookSpread(count, page, false).SingleSlot(true));
+            if (spread.Next == page) break;
+            previous = page;
+            page = spread.Next;
+        }
+        Assert.Equal(sequence, string.Join('/', pages));
     }
 
     [Fact]

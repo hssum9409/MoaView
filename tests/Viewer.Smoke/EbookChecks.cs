@@ -81,6 +81,108 @@ internal static partial class Program
         return 0;
     }
 
+    private static void CheckSavedPageModes(string identity)
+    {
+        var pdf = new ReadingStyle { Mode = PageMode.Single };
+        var epub = new ReadingStyle { Mode = PageMode.Double, PairFromFirst = true };
+        var legacy = ReadingState.Load(identity, new ReadingStyle { Reverse = true, FontSize = 22 });
+        legacy.Position = new(3, 7);
+        legacy.Marks.Add(legacy.Position);
+        Check(legacy.Save() && ReadingState.Load(identity, pdf).Style.Mode == PageMode.Single,
+            "The previous default page mode migrates to single for PDF");
+        var restored = ReadingState.Load(identity, epub);
+        Check(restored.Style is { Mode: PageMode.Double, PairFromFirst: true, Reverse: true, FontSize: 22 } &&
+            restored.Position == legacy.Position && restored.Marks.SequenceEqual(legacy.Marks),
+            "EPUB adopts its spread default without resetting bookmarks, direction or type size");
+        foreach (var mode in new[] { PageMode.Auto, PageMode.Single, PageMode.Double })
+        {
+            restored.Style = restored.Style with { Mode = mode, PairFromFirst = false };
+            Check(restored.Save() && ReadingState.Load(identity, epub).Style == restored.Style,
+                $"Explicit {mode} mode and grouping survive reopening");
+        }
+    }
+
+    private static async Task VerifyImageSpreads(MainWindow w, string input)
+    {
+        CheckSavedPageModes(input);
+        var directory = Directory.CreateDirectory(Path.Combine(input, "사진")).FullName;
+        for (int i = 1; i <= 5; i++)
+            File.WriteAllBytes(Path.Combine(directory, $"{i}.png"), TestPlate(i, i == 2));
+        File.WriteAllBytes(Path.Combine(directory, "skip.mp4"), []);
+        await w.OpenAsync(Path.Combine(directory, "1.png"));
+        w.UpdateLayout();
+        Check(w.Workspace == null && w.FileTitle.Text == "1.png" && w.ImageSpread.IsVisible,
+            "Ordinary images open singly with a two-page toolbar action");
+        await Capture(w, "ebooks/images-single");
+        await w.Execute((string)w.ImageSpread.Tag);
+        var r = (ReadingView)w.Workspace!;
+        await r.Command("Instant");
+        Check(r.Count == 5 && r.Spread.First == 0 && r.Spread.Last == 1 && r.Surface.Paired,
+            "Two-page action pairs the first two pictures, excludes movies and keeps landscape pictures");
+        double spine = r.Surface.ActualWidth / 2;
+        Check(Math.Abs(r.Surface.FirstRect.Right - spine) < .1 && Math.Abs(r.Surface.SecondRect.Left - spine) < .1 &&
+            r.Surface.FirstRect.Width < r.Surface.SecondRect.Width, "Mixed aspect ratios meet at a fixed spine");
+        await Capture(w, "ebooks/images-pair");
+        await r.Command("Next");
+        Check(r.Spread.First == 2 && r.Spread.Last == 3, "First-pair order advances to 3-4");
+        await r.Command("Next");
+        Check(r.Index == 4 && !r.Surface.Paired && Math.Abs(r.Surface.FirstRect.Right - spine) < .1,
+            "Page five occupies only the left half, with a blank partner");
+        await r.Command("Width");
+        Check(Math.Abs(r.Surface.FirstRect.Right - spine) < .1 && r.Surface.FirstRect.Left >= -.1, "Fit width respects the blank slot");
+        await r.Command("Fit");
+        r.HideTools(true);
+        await Capture(w, "ebooks/images-last-left");
+        await r.Command("Reverse");
+        Check(Math.Abs(r.Surface.FirstRect.Left - spine) < .1 && !r.Prev.IsEnabled && r.Next.IsEnabled &&
+            r.ProgressDirection.ScaleX == -1, "RTL mirrors the last page, progress and direction buttons");
+        await Capture(w, "ebooks/images-last-right");
+        await w.Execute("Next");
+        Check(r.Spread.First == 2, "Right arrow goes back in right-to-left mode");
+        await w.Execute("PageBack");
+        Check(r.Spread.First == 0 && r.Surface.FirstRect.Width > r.Surface.SecondRect.Width,
+            "RTL puts image 1 on the right without changing logical Page Up");
+        await w.Execute("Previous");
+        Check(r.Spread.First == 2 && r.Spread.Last == 3, "Left arrow advances in right-to-left mode");
+        await r.Command("CoverAlone");
+        Check(r.Index == 2 && r.Spread.First == 1 && r.Spread.Last == 2, "Grouping change keeps the selected picture");
+        await r.Command("PageNext");
+        Check(r.Spread.First == 3 && r.Spread.Last == 4, "Separate cover advances to 4-5");
+        await r.Command("First");
+        Check(!r.Surface.Paired && Math.Abs(r.Surface.FirstRect.Right - spine) < .1, "RTL cover sits on the left");
+        await w.Execute("Settings");
+        await Capture(w, "ebooks/images-options");
+        Check(r.Preferences.IsVisible && r.Options.Children.Count >= 6, "Reading settings include both pairing and direction");
+        await w.Execute("Escape");
+        await r.Command("PageNext");
+        Check(r.Spread.First == 1 && r.Spread.Last == 2, "Separate cover advances to 2-3");
+        await w.Execute("ExitWorkspace");
+        Check(w.Workspace == null && w.FileTitle.Text == "2.png", "Closing image spreads returns to the current photo");
+        await w.Execute("Comics");
+        r = (ReadingView)w.Workspace!;
+        Check(r.Spread.First == 1 && r.Spread.Last == 2 && r.Surface.FirstRect.Width < r.Surface.SecondRect.Width,
+            "Grouping and RTL preference survive reopening the same album");
+        await r.Command("Pair");
+        Check(!r.Surface.Paired && Math.Abs(r.Surface.FirstRect.Left + r.Surface.FirstRect.Right - 2 * spine) < .1,
+            "Switching to a single picture restores centered placement");
+        await w.Execute("ExitWorkspace");
+        await w.Execute("Comics");
+        Check(w.Workspace is ReadingView { Surface.Paired: true }, "The explicit two-page action re-enters paired mode");
+        await w.Execute("ExitWorkspace");
+        foreach (var file in Directory.EnumerateFiles(directory)) File.Delete(file);
+        Directory.Delete(directory);
+
+        await w.OpenAsync(Path.Combine(Samples, "pages.tiff"));
+        Check(w.ImagePageSpread.IsVisible && w.PageNumber.Text == "1 / 2", "Multipage TIFF defaults to one image");
+        await w.Execute((string)w.ImagePageSpread.Tag);
+        r = (ReadingView)w.Workspace!;
+        Check(r.Count == 2 && r.Surface.Paired && r.Surface.FirstRect.Width > r.Surface.SecondRect.Width,
+            "TIFF shows two distinct internal pages instead of neighboring files");
+        await r.Command("Last");
+        await w.Execute("ExitWorkspace");
+        Check(w.PageNumber.Text == "2 / 2", "Leaving the TIFF spread restores the selected frame");
+    }
+
     private static async Task VerifyEbooks(MainWindow w)
     {
         string input = Path.Combine(Reports, "ebooks", "fixtures-" + Guid.NewGuid().ToString("N"));
@@ -126,6 +228,8 @@ internal static partial class Program
             var reader = (ReadingView)w.Workspace!;
             Check(reader.Rendered && reader.Count >= 4 && reader.Index == 0 && !reader.Surface.Paired,
                 $"EPUB opens at the cover of a {reader.Count}-page book");
+            Check(Math.Abs(reader.Surface.FirstRect.Left - reader.Surface.ActualWidth / 2) < 0.1,
+                "EPUB starts in two-page mode with a reserved left slot for the cover");
             Check(reader.Author.Text == "모아뷰" && reader.BookTitle.Text == "여백의 기록", "EPUB metadata");
             await Snap("01-cover");
             Press(w, Key.Right);
@@ -203,6 +307,9 @@ internal static partial class Program
             Check(reader.CursorPoint == target && reader.Index == reader.PageOf(target),
                 "A page turn during a typography change retains its text anchor");
             w.Width = 690;
+            await Task.Delay(350);
+            Check(reader.Surface.Paired && reader.CursorPoint == target, "Default EPUB spread survives a narrow window");
+            await reader.Command("AutoPages");
             await Until(() => !reader.Surface.Paired, "Reflow as a single page");
             Check(reader.CursorPoint == target && reader.Index == reader.PageOf(target),
                 "Narrow window keeps the target passage");
@@ -229,6 +336,12 @@ internal static partial class Program
             Check(reader.Rendered && reader.Count == 6, "Pasting a local PDF replaces the open book through the worker");
             await reader.Command("Next");
             await Task.Delay(450);
+            Check(reader.Index == 1 && !reader.Surface.Paired &&
+                Math.Abs(reader.Surface.FirstRect.Left + reader.Surface.FirstRect.Right - reader.Surface.ActualWidth) < .1,
+                "A new PDF starts centered in single-page mode even in a wide window");
+            await Snap("08a-pdf-single");
+            await reader.Command("Double");
+            await reader.Command("SeparateWide");
             reader.ShowTools();
             await Snap("08-pdf");
             Check(reader.Surface.Paired && reader.Strip.Children.Count == 6, "PDF spread and bounded previews");
@@ -266,7 +379,19 @@ internal static partial class Program
             items.Search.Text = "스케치";
             Check(items.MatchCount == 1, "Filter ZIP by Korean filename");
             await items.Command("OpenMember");
-            Check(w.Workspace is ReadingView { Count: 6, Rendered: true }, "Open selected nested PDF");
+            Check(w.Workspace is ReadingView { Count: 6, Rendered: true, Surface.Paired: false }, "Open selected nested PDF");
+            reader = (ReadingView)w.Workspace!;
+            await reader.Command("CoverAlone");
+            await reader.Command("Instant");
+            await reader.Command("Last");
+            Check(reader.Index == 5 && !reader.Surface.Paired &&
+                Math.Abs(reader.Surface.FirstRect.Right - reader.Surface.ActualWidth / 2) < .1,
+                "Even a landscape final PDF leaf keeps the left slot in fixed pairs");
+            await reader.Command("Reverse");
+            Check(Math.Abs(reader.Surface.FirstRect.Left - reader.Surface.ActualWidth / 2) < .1,
+                "Reading right to left moves the final PDF leaf to the right slot");
+            await reader.Command("PairFirst");
+            Check(reader.Index == 5 && reader.Spread.First == 4 && reader.Surface.Paired, "PDF regroup keeps selected page");
             await w.Execute("Escape");
             Check(w.Workspace == items && items.Search.Text == "스케치", "Return to filtered ZIP list");
             items.Search.Text = ".epub";
@@ -274,11 +399,13 @@ internal static partial class Program
             Check(w.Workspace is ReadingView { Rendered: true, Index: 0 }, "Open nested EPUB beside PDF");
             await w.OpenItemsAsync([manual, novel]);
             Check(w.Workspace is ArchiveBrowser { MatchCount: 2 }, "Select multiple standalone books");
+            await VerifyImageSpreads(w, input);
             await w.OpenAsync(comics);
             var album = (BookView)w.Workspace!;
             await album.Command("Spread");
             reader = (ReadingView)w.Workspace!;
             Check(reader.Count == 8 && reader.Index == 0 && !reader.Surface.Paired, "CBZ cover is single");
+            await reader.Command("SeparateWide");
             await reader.Command("Next");
             await Task.Delay(490);
             reader.ShowTools();

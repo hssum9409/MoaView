@@ -161,7 +161,14 @@ public partial class MainWindow : Window
                 if (command == "Escape" && Workspace is ReadingView reading && reading.Dismiss()) return;
                 if (command == "Escape" && _full) SetFullscreen(false);
                 else if (command is "Escape" or "ExitWorkspace" && _readers.Count != 0) await ReaderBack();
-                else if (command is "Escape" or "ExitWorkspace") await CloseWorkspace();
+                else if (command is "Escape" or "ExitWorkspace")
+                {
+                    var reader = Workspace as ReadingView;
+                    string? picture = reader?.CurrentPicture;
+                    await CloseWorkspace();
+                    if (!_closing && picture != null) await GoTo(Array.IndexOf(_files, picture));
+                    else if (!_closing && reader?.ImagePages == true) await SelectImagePage(reader.Index);
+                }
                 else await Workspace.Command(command);
                 return;
             }
@@ -223,6 +230,11 @@ public partial class MainWindow : Window
                     var books = new OpenFileDialog { Filter = "전자책 (EPUB, PDF)|" + MediaLibrary.Ebooks,
                         Title = "전자책 열기", Multiselect = true };
                     if (books.ShowDialog(this) == true) await OpenItemsAsync(books.FileNames);
+                    break;
+                case "ImagePages" when _image?.Info is { Count: > 1, Animated: false } image:
+                    var pages = new ReadingView(_stamp, image.Count, _frameIndex);
+                    PushReader(pages, Path.GetFileName(_stamp.Path));
+                    await pages.Start();
                     break;
                 case "Comics": await ReadVertically(true); break;
                 case "Vertical": await ReadVertically(); break;

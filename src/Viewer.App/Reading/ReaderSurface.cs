@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using Viewer.Core;
 
 namespace Viewer.App;
 
@@ -27,14 +28,16 @@ internal sealed class ReaderSurface : Grid
     private MeshGeometry3D? _mesh;
     private const int Segments = 32;
     private double _side, _hinge, _leafWidth;
-    private bool _pair;
+    private PageSlot _slot;
+    private bool HasSpine => Paired || _slot != PageSlot.Full;
     private PaperPage? _first, _second;
     private Brush _paper = Brushes.White;
     internal bool Turning => _mesh != null;
     internal Vector Offset { get; private set; }
     internal double Zoom { get; private set; } = 1;
     internal bool Pannable { get; private set; }
-    internal bool Paired => _pair;
+    internal bool Paired => _second != null;
+    internal double LayoutWidth => Math.Max(FirstRect.Width, Paired ? SecondRect.Width : 0) * (HasSpine ? 2 : 1);
     internal Rect FirstRect { get; private set; }
     internal Rect SecondRect { get; private set; }
     internal IReadOnlyList<PageLink> Links => _links;
@@ -54,22 +57,22 @@ internal sealed class ReaderSurface : Grid
         SizeChanged += (_, _) => { Stop(); if (_first != null) Compose(); };
     }
 
-    public void Present(PaperPage first, PaperPage? second, Brush paper, int turn, double zoom, bool resetOffset)
+    public void Present(PaperPage first, PaperPage? second, PageSlot slot, Brush paper, int turn, double zoom, bool resetOffset)
     {
         Stop();
         var previous = _current;
-        bool paired = _pair;
+        bool hadSpine = HasSpine;
         var previousRect = FirstRect;
         _first = first;
         _second = second;
         _paper = paper;
-        _pair = second != null;
+        _slot = slot;
         Zoom = zoom;
         if (resetOffset) Offset = default;
         Compose();
         if (turn != 0 && previous != null && _current != null && ActualWidth > 0 && ActualHeight > 0 &&
             SystemParameters.ClientAreaAnimation && IsVisible && Zoom == 1)
-            Begin(previous, _current, turn, paired, previousRect);
+            Begin(previous, _current, turn, hadSpine, previousRect);
     }
 
     public void Pan(Vector to)
@@ -85,12 +88,16 @@ internal sealed class ReaderSurface : Grid
         _links.Clear();
         double w = ActualWidth, h = ActualHeight;
         double maxAspect = Math.Max(_first.Aspect, _second?.Aspect ?? 0);
-        double height = Math.Min(h, w / (_pair ? 2 : 1) / maxAspect) * Zoom;
-        double leftWidth = height * _first.Aspect, rightWidth = height * (_second?.Aspect ?? 0);
-        double dx = Math.Max(0, (leftWidth + rightWidth - w) / 2), dy = Math.Max(0, (height - h) / 2);
-        Pannable = dx > 0.4 || dy > 0.4;
-        Offset = new Vector(Math.Clamp(Offset.X, -dx, dx), Math.Clamp(Offset.Y, -dy, dy));
-        double x = (w - leftWidth - rightWidth) / 2 + Offset.X, y = (h - height) / 2 + Offset.Y;
+        double height = Math.Min(h, w / (HasSpine ? 2 : 1) / maxAspect) * Zoom;
+        double firstWidth = height * _first.Aspect, secondWidth = height * (_second?.Aspect ?? 0);
+        // Pin both inside edges to the same spine, even when pages differ
+        // in size. Only the occupied area contributes to the zoom pan limits.
+        double start = _slot == PageSlot.Right ? w / 2 : HasSpine ? w / 2 - firstWidth : (w - firstWidth) / 2;
+        double minX = Math.Min(0, w - start - firstWidth - secondWidth), maxX = Math.Max(0, -start);
+        double dy = Math.Max(0, (height - h) / 2);
+        Pannable = maxX - minX > 0.4 || dy > 0.4;
+        Offset = new Vector(Math.Clamp(Offset.X, minX, maxX), Math.Clamp(Offset.Y, -dy, dy));
+        double x = start + Offset.X, y = (h - height) / 2 + Offset.Y;
         var drawing = new DrawingGroup();
         using (var dc = drawing.Open())
         {
@@ -108,13 +115,13 @@ internal sealed class ReaderSurface : Grid
                     _links.Add(new(bounds, link.Block));
                 }
             }
-            Draw(_first, FirstRect = new Rect(x, y, leftWidth, height));
+            Draw(_first, FirstRect = new Rect(x, y, firstWidth, height));
             SecondRect = Rect.Empty;
             if (_second != null)
             {
-                double fold = x + leftWidth;
-                Draw(_second, SecondRect = new Rect(fold, y, rightWidth, height));
-                double shade = Math.Min(25, Math.Min(leftWidth, rightWidth) * 0.08);
+                double fold = x + firstWidth;
+                Draw(_second, SecondRect = new Rect(fold, y, secondWidth, height));
+                double shade = Math.Min(25, Math.Min(firstWidth, secondWidth) * 0.08);
                 dc.DrawRectangle(_foldShadow, null, new Rect(fold - shade, y, 2 * shade, height));
             }
             dc.Pop();
@@ -125,14 +132,14 @@ internal sealed class ReaderSurface : Grid
         _sheet.Source = _current;
     }
 
-    private void Begin(DrawingImage old, DrawingImage next, int direction, bool wasPair, Rect previousRect)
+    private void Begin(DrawingImage old, DrawingImage next, int direction, bool hadSpine, Rect previousRect)
     {
         double w = ActualWidth, h = ActualHeight;
         _side = Math.Sign(direction);
-        // A centered cover has no center crease. Move the whole sheet from its
-        // binding; cutting it down the middle would leave half the cover behind.
-        bool spread = wasPair && _pair;
-        if (wasPair) previousRect = new Rect(0, 0, w, h);
+        // A blank half still turns around the spine. A full-width single
+        // page or panorama turns as one sheet instead.
+        bool spread = hadSpine && HasSpine;
+        if (hadSpine) previousRect = new Rect(0, 0, w, h);
         _leafWidth = spread ? w / 2 : previousRect.Width;
         _hinge = spread ? w / 2 : _side > 0 ? previousRect.Left : previousRect.Right;
         if (spread)

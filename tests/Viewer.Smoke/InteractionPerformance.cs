@@ -210,6 +210,7 @@ internal static partial class Program
                 throw new Exception("Incorrect comic spread.");
             Evidence("pair", i, $"{reader.Spread}|{RasterHash(reader.Surface)}");
         }
+        await reader.Command("SeparateWide");
         // Visit the same deep spreads before and after discovering a panorama.
         await Cached("cbz-cached");
         await reader.Go(6000);

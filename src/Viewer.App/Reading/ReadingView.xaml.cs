@@ -43,11 +43,20 @@ internal partial class ReadingView : UserControl, IWorkspace
     internal int Count { get; private set; }
     internal int Index { get; private set; }
     internal BookSpread Spread => _spread;
+    internal string? CurrentPicture => _source == null && _pictures != null ? _pictures[Index].Name : null;
+    internal bool ImagePages { get; }
     internal ReadingPoint CursorPoint => _state.Position;
     internal int BookmarkCount => _state.Marks.Count;
     internal bool Rendered { get; private set; }
 
     internal ReadingView(BookSource source, string name) : this(source, name, null) { }
+
+    internal ReadingView(FileStamp image, int count, int first) : this(new BookSource(image), image.Path, null)
+    {
+        ImagePages = true;
+        Count = count;
+        _initial = first;
+    }
 
     internal ReadingView(ArchivePicture[] pages, FileStamp? archive, int first, DecoderClient? decoder) :
         this(archive is { } file ? new BookSource(file) : null,
@@ -110,7 +119,7 @@ internal partial class ReadingView : UserControl, IWorkspace
                 Author.Text = _epub.Author;
             }
             else if (_pictures != null) Count = _pictures.Length;
-            else
+            else if (!ImagePages)
             {
                 int edge = Edge();
                 var first = await MainWindow.ReadFrame(_decoder, _source!.Value.File, 0, edge, token, false, _source.Value.Entry, pdf: true);
@@ -121,8 +130,19 @@ internal partial class ReadingView : UserControl, IWorkspace
             string identity = _source is { } source
                 ? $"{source.File.Path.ToUpperInvariant()}|{source.File.Size}|{source.File.WriteTime}|{source.Entry}"
                 : _pictures![0].Name + "|" + _pictures.Length + "|" + _pictures[^1].Name;
-            _state = ReadingState.Load(identity, _epub?.RightToLeft ?? false);
-            if (_initial is int initial) _state.Position = new(initial);
+            _state = ReadingState.Load(identity, new ReadingStyle
+            {
+                Mode = _text || _initial != null ? PageMode.Double : PageMode.Single,
+                PairFromFirst = _text ? _epub!.Blocks[0].Kind != "cover" : _source == null || ImagePages,
+                Reverse = _epub?.RightToLeft ?? false
+            });
+            // Ordinary photos and archives open in the single-image viewer.
+            // Entering through the two-page action is an explicit layout request.
+            if (_initial is int initial)
+            {
+                _state.Position = new(initial);
+                _state.Style = OptionsNow with { Mode = PageMode.Double };
+            }
             Author.Visibility = Visible(Author.Text.Length > 0);
             ApplyInk();
             _started = true;
@@ -213,7 +233,9 @@ internal partial class ReadingView : UserControl, IWorkspace
             if (await preview.Through(0, _state.Position, token) is { } pages && !formatting.IsCompleted)
             {
                 int page = pages.PageOf(_state.Position);
-                var pair = new BookSpread(pages.Count, page, _two);
+                var pair = PreviewSpread(page);
+                if (pair.Last >= pages.Count && await preview.Through(pair.Last, default, token) == null)
+                    return await formatting;
                 var (first, second) = await PreviewPages(pages, pair, token);
                 token.ThrowIfCancellationRequested();
                 if (!formatting.IsCompleted)
@@ -232,7 +254,7 @@ internal partial class ReadingView : UserControl, IWorkspace
             token.ThrowIfCancellationRequested();
             // Honor a pending turn even if the worker reaches the end first.
             if (_preview == preview && _requestedPage is int target)
-                _state.Position = layout.Start(new BookSpread(layout.Count, target, _two).First);
+                _state.Position = layout.Start(At(layout.Count, target).First);
             return layout;
         }
         finally
@@ -255,16 +277,17 @@ internal partial class ReadingView : UserControl, IWorkspace
         return (first, second);
     }
 
+    // While pagination is in progress the end is unknown. Use the same
+    // navigation rules, and let the final layout resolve an incomplete pair.
+    private BookSpread PreviewSpread(int page) => At(int.MaxValue, page);
+
     private async Task TurnPreview(EpubLayout.Preview preview, int delta)
     {
-        // The cover is a single leaf. Wait for both halves of each following
-        // spread. The final layout handles a lone last page.
-        int current = _requestedPage ?? _spread.First;
-        int step = _two ? 2 : 1;
-        int page = delta > 0 ? (current == 0 ? 1 : current + step) : Math.Max(0, current - step);
-        if (page == current) return;
+        var current = PreviewSpread(_requestedPage ?? _spread.First);
+        int page = delta > 0 ? current.Next : current.Previous;
+        if (page == current.First) return;
         _requestedPage = page;
-        int last = _two && page > 0 ? page + 1 : page;
+        var pair = PreviewSpread(page);
         // Keep just one pending spread when key repeat outruns pagination.
         _previewTurn?.Cancel();
         using var turn = CancellationTokenSource.CreateLinkedTokenSource(_load.Token);
@@ -272,9 +295,8 @@ internal partial class ReadingView : UserControl, IWorkspace
         var token = turn.Token;
         try
         {
-            var pages = await preview.Through(last, default, token);
+            var pages = await preview.Through(pair.Last, default, token);
             if (token.IsCancellationRequested || pages == null) return;
-            var pair = new BookSpread(pages.Count, page, _two);
             var (first, second) = await PreviewPages(pages, pair, token);
             if (token.IsCancellationRequested) return;
             Index = page;
@@ -330,7 +352,7 @@ internal partial class ReadingView : UserControl, IWorkspace
         {
             var source = _source!.Value;
             result = await MainWindow.ReadFrame(_decoder, source.File, _text ? 0 : index, edge, token, false,
-                source.Entry, pdf: !_text, epubImage: _text ? index : -1);
+                source.Entry, pdf: !_text && !ImagePages, epubImage: _text ? index : -1);
         }
         token.ThrowIfCancellationRequested();
         Remember(index, edge, result.Bitmap);
@@ -377,7 +399,9 @@ internal partial class ReadingView : UserControl, IWorkspace
 
     internal int PageOf(ReadingPoint point) => _layout?.PageOf(point) ?? Math.Clamp(point.Block, 0, Math.Max(0, Count - 1));
     internal ReadingPoint StartOf(int page) => _layout?.Start(page) ?? new(page);
-    private BookSpread At(int page) => new(Count, page, _two, _wide);
+    private BookSpread At(int count, int page) => new(count, page, _two,
+        OptionsNow.SeparateWide && !_text ? _wide : null, !OptionsNow.PairFromFirst);
+    private BookSpread At(int page) => At(Count, page);
 
     private async Task Display(int page, CancellationToken token, int turn = 0, ReadingPoint? anchor = null, bool preservePan = false)
     {
@@ -392,7 +416,7 @@ internal partial class ReadingView : UserControl, IWorkspace
         var first = await PageAt(pair.First, token, archive);
         token.ThrowIfCancellationRequested();
         PaperPage? second = null;
-        if (pair.HasSecond && !_wide.Contains(pair.First))
+        if (pair.HasSecond && (!OptionsNow.SeparateWide || !_wide.Contains(pair.First)))
             second = await PageAt(pair.Last, token, archive);
         token.ThrowIfCancellationRequested();
         // Newly discovered landscape pages consume an entire spread. Re-pair
@@ -413,7 +437,8 @@ internal partial class ReadingView : UserControl, IWorkspace
     private void Present(PaperPage first, PaperPage? second, int turn, bool preservePan)
     {
         if (OptionsNow.Reverse && second != null) (first, second) = (second, first);
-        Surface.Present(first, second, _colors.Page, OptionsNow.Reverse ? -turn : turn, _zoom, !preservePan);
+        Surface.Present(first, second, _spread.SingleSlot(OptionsNow.Reverse), _colors.Page,
+            OptionsNow.Reverse ? -turn : turn, _zoom, !preservePan);
     }
 
     internal async Task Go(int page, int direction = 0, bool remember = false, ReadingPoint? anchor = null, bool preservePan = false)

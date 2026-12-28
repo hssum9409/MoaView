@@ -269,7 +269,7 @@
                                 <TextBlock Text="읽기 및 파일 작업" Style="{StaticResource Heading}"/>
                             <Button Tag="Paste" Content="사진 · 파일 붙여넣기   Ctrl+V" Style="{StaticResource PanelAction}" ToolTip="클립보드의 사진이나 로컬 파일을 엽니다."/>
                                 <Button Tag="Ebook" Content="전자책 열기  ·  EPUB / PDF" Style="{StaticResource PanelAction}"/>
-                                <Button Tag="Comics" Content="만화책 보기  ·  두 쪽 펼치기" Style="{StaticResource PanelAction}"/>
+                                <Button Tag="Comics" Content="이미지 두 장 보기  ·  만화책" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Vertical" Content="세로 이어보기" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Archive" Content="압축 파일 목록  ·  ZIP / CBZ" Style="{StaticResource PanelAction}"/>
                                 <Button Tag="Duplicates" Content="중복·유사 사진 찾기" Style="{StaticResource PanelAction}"/>
@@ -608,6 +608,7 @@
                     </StackPanel>
                     <Viewbox Grid.Column="1" StretchDirection="DownOnly" Margin="10,0">
                         <StackPanel Orientation="Horizontal" x:Name="PhotoTools">
+                            <Button Tag="Comics" x:Name="ImageSpread" Content="두 장" ToolTip="이미지 두 장 보기 · 묶는 순서와 방향은 읽기 설정에서 변경" AutomationProperties.Name="이미지 두 장 보기"/>
                             <Button Tag="Smaller" ToolTip="축소 (-)"><Path Width="14" Height="14" Stretch="None" Data="M1 7H13"/></Button>
                             <Button Tag="Actual" x:Name="ZoomButton" Background="#292C32" MinWidth="66" Height="30" ToolTip="원본 크기 (1)" Content="100%"/>
                             <Button Tag="Larger" ToolTip="확대 (+)"><Path Width="14" Height="14" Data="M0 7H14 M7 0V14"/></Button>
@@ -620,6 +621,7 @@
                         </StackPanel>
                     </Viewbox>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" x:Name="Pages" Visibility="Collapsed">
+                        <Button x:Name="ImagePageSpread" Tag="ImagePages" Content="두 장" ToolTip="이 이미지의 페이지를 두 장씩 보기"/>
                         <Button Tag="PageBack" ToolTip="이전 페이지" Content="‹"/>
                         <TextBlock x:Name="PageNumber"/>
                         <Button Tag="PageNext" ToolTip="다음 페이지" Content="›"/>

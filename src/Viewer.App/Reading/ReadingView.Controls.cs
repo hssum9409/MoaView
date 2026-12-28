@@ -20,10 +20,14 @@ internal partial class ReadingView
     private void UpdateControls()
     {
         PageLabel.Content = _spread.HasSecond ? $"{_spread.First + 1}–{_spread.Last + 1} / {Count}" : $"{Index + 1} / {Count}";
-        Prev.IsEnabled = _spread.Previous != _spread.First;
-        Next.IsEnabled = _spread.Next != _spread.First;
-        Left.IsEnabled = OptionsNow.Reverse ? Next.IsEnabled : Prev.IsEnabled;
-        Right.IsEnabled = OptionsNow.Reverse ? Prev.IsEnabled : Next.IsEnabled;
+        bool reverse = OptionsNow.Reverse;
+        bool back = _spread.Previous != _spread.First, forward = _spread.Next != _spread.First;
+        Prev.IsEnabled = Left.IsEnabled = reverse ? forward : back;
+        Next.IsEnabled = Right.IsEnabled = reverse ? back : forward;
+        Prev.ToolTip = reverse ? "다음 쪽 (Page Down)" : "이전 쪽 (Page Up)";
+        Next.ToolTip = reverse ? "이전 쪽 (Page Up)" : "다음 쪽 (Page Down)";
+        ProgressDirection.ScaleX = reverse ? -1 : 1;
+        Pair.ToolTip = _two ? "한 쪽 보기" : "두 쪽 보기";
         ReturnPanel.Visibility = Visible(_return != null && !Aside.IsVisible && !Preferences.IsVisible);
         if (_return is { } prior) ReturnButton.Content = $"↶  {PageOf(prior) + 1}쪽으로 돌아가기";
         Scale.Content = $"{Math.Round(_zoom * 100)}%";
@@ -156,7 +160,7 @@ internal partial class ReadingView
         else
         {
             for (int i = 0; i < Count; i++) Add(_pictures != null ? _pictures[i].Name : $"페이지 {i + 1}", new(i));
-            AsideInfo.Text = _pictures != null ? $"{Count}장" : $"PDF  ·  {Count}쪽";
+            AsideInfo.Text = _pictures != null || ImagePages ? $"{Count}장" : $"PDF  ·  {Count}쪽";
         }
         Items.ItemsSource = list;
         int current = _tab == "Search" ? (list.Count > 0 ? 0 : -1) :
@@ -255,7 +259,9 @@ internal partial class ReadingView
             ("미색", "Ivory", s.Paper == Paper.Ivory), ("검정", "Black", s.Paper == Paper.Black));
         Row("쪽 보기", ("자동", "AutoPages", s.Mode == PageMode.Auto), ("한 쪽", "Single", s.Mode == PageMode.Single),
             ("두 쪽", "Double", s.Mode == PageMode.Double));
-        Row("읽는 방향", ("왼쪽부터", "Forward", !s.Reverse), ("오른쪽부터", "Reverse", s.Reverse));
+        Row("두 쪽 묶기", ("1 / 2–3 / 4–5", "CoverAlone", !s.PairFromFirst), ("1–2 / 3–4 / 5–6", "PairFirst", s.PairFromFirst));
+        if (!_text) Row("가로 쪽", ("함께 펼치기", "KeepPairs", !s.SeparateWide), ("한 장 크게", "SeparateWide", s.SeparateWide));
+        Row("읽는 방향", ("왼쪽 → 오른쪽", "Forward", !s.Reverse), ("오른쪽 → 왼쪽", "Reverse", s.Reverse));
         Row("넘김 효과", ("종이", "Animate", s.Animate), ("없음", "Instant", !s.Animate));
     }
 
@@ -331,14 +337,16 @@ internal partial class ReadingView
             case "Full" when Window.GetWindow(this) is MainWindow w: await w.Execute("Full"); break;
             case "Larger" or "Smaller" or "Fit" or "Width" or "Actual" when !_text:
                 _zoom = action switch { "Larger" => Math.Min(4, _zoom * 1.2), "Smaller" => Math.Max(.5, _zoom / 1.2),
-                    "Width" => Math.Clamp(ActualWidth / Math.Max(1, Surface.FirstRect.Width * (_spread.HasSecond ? 2 : 1)) * _zoom, .5, 4), _ => 1 };
+                    "Width" => Math.Clamp(ActualWidth / Math.Max(1, Surface.LayoutWidth) * _zoom, .5, 4), _ => 1 };
                 _edge = Edge();
                 await Go(Index, preservePan: true);
                 break;
             default:
                 var style = action switch
                 {
-                    "Pair" => s with { Mode = _two ? PageMode.Single : PageMode.Double },
+                    "Pair" or "Comics" => s with { Mode = _two ? PageMode.Single : PageMode.Double },
+                    "CoverAlone" or "PairFirst" => s with { Mode = PageMode.Double, PairFromFirst = action == "PairFirst" },
+                    "SeparateWide" or "KeepPairs" => s with { SeparateWide = action == "SeparateWide" },
                     "AutoPages" => s with { Mode = PageMode.Auto },
                     "Single" => s with { Mode = PageMode.Single },
                     "Double" => s with { Mode = PageMode.Double },

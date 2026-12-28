@@ -13,7 +13,9 @@ internal readonly record struct ReadingPoint(int Block, int Offset = 0) : ICompa
         Block != other.Block ? Block.CompareTo(other.Block) : Offset.CompareTo(other.Offset);
 }
 
-internal enum PageMode { Auto, Single, Double }
+// Value 0 used to mean automatic for every book. Old untouched records
+// adopt the format default. An explicit new Auto choice remains distinct.
+internal enum PageMode { Default, Single, Double, Auto }
 internal enum Paper { Auto, White, Ivory, Black }
 internal enum ReadingFont { Sans, Serif, Publisher }
 
@@ -25,6 +27,8 @@ internal sealed record ReadingStyle
     public ReadingFont Font { get; init; }
     public bool Justify { get; init; } = true;
     public bool Reverse { get; init; }
+    public bool PairFromFirst { get; init; }
+    public bool SeparateWide { get; init; }
     public bool Animate { get; init; } = true;
     public Paper Paper { get; init; }
     public PageMode Mode { get; init; }
@@ -36,7 +40,7 @@ internal sealed record ReadingStyle
         Margin = Math.Clamp(Margin, 0, 2),
         Font = Enum.IsDefined(Font) ? Font : ReadingFont.Sans,
         Paper = Enum.IsDefined(Paper) ? Paper : Paper.Auto,
-        Mode = Enum.IsDefined(Mode) ? Mode : PageMode.Auto
+        Mode = Enum.IsDefined(Mode) ? Mode : PageMode.Default
     };
 }
 
@@ -69,11 +73,11 @@ internal sealed class ReadingState
     public ReadingStyle Style { get; set; } = new();
     private string? _file;
 
-    internal static ReadingState Load(string identity, bool reverse = false)
+    internal static ReadingState Load(string identity, ReadingStyle defaults)
     {
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
         string file = Path.Combine(AppStorage.DataPath, "Books", key + ".json");
-        var fallback = new ReadingState { _file = file, Style = new() { Reverse = reverse } };
+        var fallback = new ReadingState { _file = file, Style = defaults };
         try
         {
             var info = new FileInfo(file);
@@ -82,6 +86,8 @@ internal sealed class ReadingState
             {
                 saved._file = file;
                 saved.Style = saved.Style.Checked();
+                if (saved.Style.Mode == PageMode.Default)
+                    saved.Style = saved.Style with { Mode = defaults.Mode, PairFromFirst = defaults.PairFromFirst };
                 saved.Marks = saved.Marks.Where(p => p.Block >= 0 && p.Offset >= 0).Distinct().Order().Take(512).ToList();
                 return saved;
             }

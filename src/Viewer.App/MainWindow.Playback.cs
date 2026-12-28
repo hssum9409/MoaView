@@ -293,24 +293,27 @@ public partial class MainWindow
                 }
                 break;
             case "PageNext" or "PageBack" when _image?.Info is { Count: > 1, Animated: false } page:
-                int to = Math.Clamp(_frameIndex + (command == "PageBack" ? -1 : 1), 0, page.Count - 1);
-                if (to != _frameIndex)
-                {
-                    var seq = _request;
-                    try
-                    {
-                        var frame = await ReadFrame(_reader, _stamp, to, 0, _loading.Token);
-                        if (!_selection.IsCurrent(seq)) return;
-                        _frameIndex = to;
-                        _fullRequested = false;
-                        _view = new Viewport();
-                        Present(frame);
-                    }
-                    catch (OperationCanceledException) { }
-                    catch (Exception ex) { if (_selection.IsCurrent(seq)) Notify(ErrorReason(ex)); }
-                }
+                await SelectImagePage(Math.Clamp(_frameIndex + (command == "PageBack" ? -1 : 1), 0, page.Count - 1));
                 break;
         }
+    }
+
+    private async Task SelectImagePage(int to)
+    {
+        if (to == _frameIndex || _image?.Info is not { Count: > 1, Animated: false } page ||
+            (uint)to >= page.Count) return;
+        var seq = _request;
+        try
+        {
+            var frame = await ReadFrame(_reader, _stamp, to, 0, _loading.Token);
+            if (!_selection.IsCurrent(seq)) return;
+            _frameIndex = to;
+            _fullRequested = false;
+            _view = new Viewport();
+            Present(frame);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { if (_selection.IsCurrent(seq)) Notify(ErrorReason(ex)); }
     }
 
     private void ConfigureTransport(int frames)

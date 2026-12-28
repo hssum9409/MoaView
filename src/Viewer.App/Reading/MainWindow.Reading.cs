@@ -79,7 +79,7 @@ public partial class MainWindow
     {
         if (pictures.Length == 0 || _closing) return;
         var comic = new ReadingView(pictures, archive, first, decoder);
-        PushReader(comic, archive == null ? "만화책 보기" : Path.GetFileName(archive.Value.Path));
+        PushReader(comic, archive == null ? "이미지 읽기" : Path.GetFileName(archive.Value.Path));
         await comic.Start();
     }
 

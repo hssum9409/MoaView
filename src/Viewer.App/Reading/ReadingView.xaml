@@ -130,18 +130,18 @@
                 </DockPanel>
             </Border>
             <Border x:Name="Preferences" Style="{StaticResource Float}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                    Margin="0,10,0,10" Padding="12" Width="328" Visibility="Collapsed">
+                    Margin="0,10,0,10" Padding="12" Width="354" Visibility="Collapsed">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="Options"/>
                 </ScrollViewer>
             </Border>
             <Border Grid.Row="1" x:Name="Bar" Style="{StaticResource Float}" HorizontalAlignment="Center" Margin="5,0,5,3">
                 <StackPanel Orientation="Horizontal">
-                    <Button Tag="PreviousPage" x:Name="Prev" ToolTip="이전 쪽 (Page Up)"><Path Data="M11 2L4 10L11 18" Height="14"/></Button>
+                    <Button Tag="TurnLeft" x:Name="Prev" ToolTip="이전 쪽 (Page Up)"><Path Data="M11 2L4 10L11 18" Height="14"/></Button>
                     <Button x:Name="PageLabel" Tag="Jump" ToolTip="쪽 번호 입력 (Ctrl+G)" MinWidth="77" FontWeight="SemiBold"/>
                     <TextBox x:Name="Jump" Width="77" MaxLength="6" Height="30" Margin="0" TextAlignment="Center" PreviewKeyDown="TextKey"
                              Visibility="Collapsed" AutomationProperties.Name="이동할 쪽 번호"/>
-                    <Button Tag="NextPage" x:Name="Next" ToolTip="다음 쪽 (Page Down)"><Path Data="M4 2L11 10L4 18" Height="14"/></Button>
+                    <Button Tag="TurnRight" x:Name="Next" ToolTip="다음 쪽 (Page Down)"><Path Data="M4 2L11 10L4 18" Height="14"/></Button>
                     <Border Style="{StaticResource Split}"/>
                     <Button Tag="Contents" x:Name="TocButton" ToolTip="목차와 책갈피 (T)"><Path Data="M2 3H19 M2 10H14 M2 17H17" Width="16"/></Button>
                     <Button Tag="Search" x:Name="FindButton" ToolTip="본문 찾기 (Ctrl+F)"><Path Data="M16 9A7 7 0 1 1 2 9A7 7 0 1 1 16 9M14 14L20 20" Width="16"/></Button>
@@ -152,13 +152,14 @@
                     <Button Tag="Larger" x:Name="Plus" Content="A⁺" ToolTip="크게 (+)"/>
                     <Button Tag="Pair" x:Name="Pair" ToolTip="한 쪽 / 두 쪽"><Path Data="M1 2H21V19H1Z M11 2V19" Height="15"/></Button>
                     <Button Tag="Film" x:Name="Film" ToolTip="미리보기 띠 표시"><Path Data="M1 3H9V10H1Z M13 3H21V10H13Z M1 14H9V21H1Z M13 14H21V21H13Z" Width="15"/></Button>
-                    <Button Tag="Style" x:Name="StyleButton" FontSize="15" Content="Aa" ToolTip="읽기 설정"/>
+                    <Button Tag="Style" x:Name="StyleButton" FontSize="15" Content="Aa" ToolTip="읽기 설정 · 두 쪽 묶기와 읽는 방향 (F2)"/>
                     <Border Style="{StaticResource Split}"/>
                     <Button Tag="Full" ToolTip="전체 화면 (F11)"><Path Data="M2 9V2H9 M13 2H20V9 M20 13V20H13 M9 20H2V13" Width="15"/></Button>
                 </StackPanel>
             </Border>
             <StackPanel x:Name="Strip" Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center"/>
-            <Grid Grid.Row="3" x:Name="Progress" Background="Transparent" Cursor="Hand" Margin="12,0" ToolTip="원하는 위치로 이동">
+            <Grid Grid.Row="3" x:Name="Progress" Background="Transparent" Cursor="Hand" Margin="12,0" ToolTip="원하는 위치로 이동" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><ScaleTransform x:Name="ProgressDirection"/></Grid.RenderTransform>
                 <Border Height="2" Background="{DynamicResource Rule}" CornerRadius="1"/>
                 <Border x:Name="Fill" Height="2.5" HorizontalAlignment="Left" Background="{DynamicResource AccentInk}"/>
                 <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource AccentInk}" HorizontalAlignment="Left"/>

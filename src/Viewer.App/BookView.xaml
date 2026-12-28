@@ -8,7 +8,7 @@
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                     <Button x:Name="Shelf" Tag="Shelf" Content="목록" ToolTip="압축 안의 사진, 영상과 전자책"/>
                     <Button Tag="Single" x:Name="One" Content="한 장씩"/>
-                    <Button Tag="Spread" Content="두 쪽" ToolTip="만화책으로 펼쳐 보기"/>
+                    <Button Tag="Spread" Content="두 장" ToolTip="이미지 두 장 보기 · 묶는 순서와 방향은 읽기 설정에서 변경"/>
                     <Button Tag="Continuous" x:Name="Many" Content="세로" ToolTip="세로 이어보기"/>
                     <Border Style="{StaticResource Divider}"/>
                     <Button Tag="Previous" ToolTip="이전 사진 (←)"><Path Data="M13 1L4 10L13 19" Height="14"/></Button>
