@@ -1,6 +1,7 @@
 ; The public payload is extracted and audited by BuildInstaller.ps1.
 [Setup]
-AppId=MoaView
+AppId={code:AppIdentity}
+UsePreviousLanguage=no
 AppName=MoaView
 AppVersion={#AppVersion}
 AppVerName=MoaView {#AppVersion}
@@ -87,9 +88,42 @@ begin
   Result := (Attr <> $FFFFFFFF) and ((Attr and $400) <> 0);
 end;
 
+function VerificationRoot: String;
+begin
+  Result := GetEnv('MOAVIEW_SETUP_TEST_ROOT');
+end;
+
+function AppIdentity(Param: String): String;
+begin
+  if VerificationRoot <> '' then Result := 'MoaView.Verify' else Result := 'MoaView';
+end;
+
+function ProfileDirectory: String;
+begin
+  if VerificationRoot <> '' then Result := VerificationRoot + '\MoaView'
+  else Result := ExpandConstant('{localappdata}\MoaView');
+end;
+
+{ One audited payload for both real updates and isolated installation tests.
+  Refuse malformed fixtures before Setup can touch files or an uninstall entry. }
+function InitializeSetup: Boolean;
+var Root, Leaf: String; I: Integer;
+begin
+  Root := VerificationRoot;
+  Result := (Root = '') and (ExpandConstant('{param:MOAVERIFY|}') = '');
+  if Root = '' then Exit;
+  Result := False;
+  Leaf := ExtractFileName(Root);
+  if not WizardSilent or (ExpandConstant('{param:MOAVERIFY|}') <> '1') or
+    (CompareText(ExpandConstant('{param:DIR|}'), Root + '\설치 테스트') <> 0) or
+    (Length(Leaf) <> 38) or (Copy(Leaf, 1, 6) <> 'setup-') or not DirExists(Root) or IsLink(Root) then Exit;
+  for I := 7 to 38 do if Pos(Leaf[I], '0123456789abcdef') = 0 then Exit;
+  Result := True;
+end;
+
 function CanImport: Boolean;
 begin
-  Result := not DirExists(ExpandConstant('{localappdata}\MoaView'));
+  Result := not DirExists(ProfileDirectory);
 end;
 
 function HasRegistration: Boolean;
@@ -123,6 +157,10 @@ var App, Root: String; Marker: AnsiString; Existing, Incoming: Int64;
 begin
   Result := '';
   App := ExpandConstant('{app}');
+  if (VerificationRoot <> '') and (CompareText(App, VerificationRoot + '\설치 테스트') <> 0) then begin
+    Result := '설치 검사 경로가 일치하지 않습니다.';
+    Exit;
+  end;
   Root := AddBackslash(App);
   Backup := Root + '.moaview-rollback';
   Upgrade := DirExists(App) and not IsEmpty(App);
@@ -267,7 +305,7 @@ procedure InstallMedia;
 var Code: Integer; Success, Retry, NewData, NewPlayback: Boolean;
 begin
   NewData := CanImport;
-  NewPlayback := not DirExists(ExpandConstant('{localappdata}\MoaView\Playback'));
+  NewPlayback := not DirExists(ProfileDirectory + '\Playback');
   TransferTitle.Caption := '미디어 확장을 설치하고 있습니다';
   TransferHint.Caption := '지금 모아뷰를 사용하려면 백그라운드에서 진행하세요. 설치를 마치면 앱에서 알려드립니다.';
   WizardForm.StatusLabel.Show;
@@ -312,8 +350,8 @@ begin
   if not Success and (Code <> 10) then begin
     { Do not block a later portable import after a failed download.
       RemoveDir refuses non-empty folders, including any concurrent user data. }
-    if NewPlayback then RemoveDir(ExpandConstant('{localappdata}\MoaView\Playback'));
-    if NewData then RemoveDir(ExpandConstant('{localappdata}\MoaView'));
+    if NewPlayback then RemoveDir(ProfileDirectory + '\Playback');
+    if NewData then RemoveDir(ProfileDirectory);
   end;
 end;
 
@@ -389,13 +427,17 @@ begin
     end;
   end else if CurStep = ssPostInstall then begin
     Committed := True;
+    if Upgrade then begin
+      if RunViewer('--setup-file-icons') then Log('MoaView file icons checked')
+      else Warn('파일 아이콘을 갱신하지 못했습니다. F2에서 파일 연결 등록을 확인하세요.');
+    end;
     { Preserve this copy's profile, file associations and shortcut choices. }
     if InPlaceUpdate then begin
       UpdateProgress('기존 미디어 확장을 확인하는 중', 98);
       if PortableUpdate then begin
         if DirExists(ExpandConstant('{app}\Data\Playback')) and not RunViewer('--setup-refresh-portable') then
           Warn('미디어 확장을 확인하지 못했습니다. Windows 기본 재생으로 시작합니다.');
-      end else if DirExists(ExpandConstant('{localappdata}\MoaView\Playback')) and not RunViewer('--setup-refresh') then
+      end else if DirExists(ProfileDirectory + '\Playback') and not RunViewer('--setup-refresh') then
         Warn('미디어 확장을 확인하지 못했습니다. Windows 기본 재생으로 시작합니다.');
       UpdateProgress('업데이트 완료', 100);
       Log('MoaView in-place update verified');
@@ -408,7 +450,7 @@ begin
       if not Imported then
         Warn('포터블 데이터를 가져오지 못했습니다. 기존 데이터는 유지됩니다. 폴더와 파일 상태를 확인한 뒤 설치를 다시 실행하세요.');
     end;
-    if DirExists(ExpandConstant('{localappdata}\MoaView\Playback')) and not RunViewer('--setup-refresh') then
+    if DirExists(ProfileDirectory + '\Playback') and not RunViewer('--setup-refresh') then
       Warn('미디어 확장을 확인하지 못했습니다. Windows 기본 재생으로 시작합니다.');
     { A single portable selection migrates the existing registration after a
       successful data copy. Never change the user's defaults or drop a format. }
@@ -419,7 +461,7 @@ begin
       if not RunViewer('--setup-register ' + Relocate + ' ' + Types) then
         Warn('파일 연결을 등록하지 못했습니다. 모아뷰 설정(F2)에서 현재 등록 경로를 확인하세요.');
     end;
-    if AutoUpdates.Checked <> FileExists(ExpandConstant('{localappdata}\MoaView\automatic-update-check')) then begin
+    if AutoUpdates.Checked <> FileExists(ProfileDirectory + '\automatic-update-check') then begin
       if not RunViewer('--setup-updates ' + Flag(AutoUpdates)) then
         Warn('새 버전 자동 확인 설정을 저장하지 못했습니다. 모아뷰 설정(F2)에서 확인하세요.')
       else Log('MoaView update preference saved');

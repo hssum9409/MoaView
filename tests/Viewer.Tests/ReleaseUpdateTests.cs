@@ -285,4 +285,19 @@ public sealed class ReleaseUpdateTests : IDisposable
         Assert.Equal(Path.Combine(local, "MoaView"), AppStorage.Resolve(app, local, true));
         Assert.Throws<IOException>(() => AppStorage.Resolve(app, "", true));
     }
+
+    [Fact]
+    public void IsolatedInstallerProfileNeverRedirectsTheRegularInstallation()
+    {
+        string local = _temp.FullName;
+        string qa = Path.Combine(local, "setup-" + Guid.NewGuid().ToString("N"));
+        string fixture = Path.Combine(qa, "설치 테스트");
+        string regular = Path.Combine(local, "Programs", "MoaView");
+        Assert.Equal(Path.Combine(qa, "MoaView"), AppStorage.Resolve(fixture + Path.DirectorySeparatorChar, local, true, qa));
+        Assert.Equal(Path.Combine(local, "MoaView"), AppStorage.Resolve(regular, local, true, qa));
+        Assert.Equal(Path.Combine(fixture, "Data"), AppStorage.Resolve(fixture, local, false, qa));
+        Assert.Equal(Path.Combine(local, "MoaView"), AppStorage.Resolve(fixture, local, true, local));
+        string bad = Path.Combine(local, "setup-" + new string('x', 32));
+        Assert.Equal(Path.Combine(local, "MoaView"), AppStorage.Resolve(Path.Combine(bad, "설치 테스트"), local, true, bad));
+    }
 }

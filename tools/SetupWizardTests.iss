@@ -30,6 +30,11 @@ begin
   Result := (ReadAttributes(Path) and $400) <> 0;
 end;
 
+function ProfileDirectory: String;
+begin
+  Result := ExpandConstant('{tmp}\MoaView');
+end;
+
 function CanImport: Boolean;
 begin
   Result := True;

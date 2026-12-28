@@ -7,7 +7,8 @@ public static class AppStorage
     public const string RunningMutex = @"Local\MoaView.Installed.Running";
     public static bool Installed { get; } = IsInstallation(AppContext.BaseDirectory);
     public static string DataPath { get; } = Resolve(AppContext.BaseDirectory,
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Installed);
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Installed,
+        Environment.GetEnvironmentVariable("MOAVIEW_SETUP_TEST_ROOT"));
 
     internal static bool IsInstallation(string directory)
     {
@@ -21,9 +22,16 @@ public static class AppStorage
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    internal static string Resolve(string app, string local, bool installed)
+    internal static string Resolve(string app, string local, bool installed, string? fixture = null)
     {
         if (!installed) return Path.Combine(app, "Data");
+        // Only the disposable installation created by VerifyInstaller -Isolated
+        // may use its sibling profile. An unrelated path cannot redirect a viewer.
+        if (fixture != null && Path.IsPathFullyQualified(fixture) &&
+            Path.GetFileName(fixture) is { Length: 38 } name && name.StartsWith("setup-", StringComparison.Ordinal) &&
+            Guid.TryParseExact(name.AsSpan(6), "N", out _) &&
+            Path.TrimEndingDirectorySeparator(app).Equals(Path.Combine(fixture, "설치 테스트"), StringComparison.OrdinalIgnoreCase))
+            local = fixture;
         if (!Path.IsPathFullyQualified(local)) throw new IOException("로컬 앱 데이터 폴더를 찾을 수 없습니다.");
         return Path.Combine(local, "MoaView");
     }

@@ -2,7 +2,8 @@
 param(
     [ValidatePattern('^[\w-][\w.-]*$')][string]$Name,
     [string]$Directory,
-    [switch]$InstallPlayback
+    [switch]$InstallPlayback,
+    [switch]$Isolated
 )
 . "$PSScriptRoot\Environment.ps1"
 $version = ([xml](Get-Content -LiteralPath "$RepoRoot\Directory.Build.props" -Raw)).Project.PropertyGroup.Version
@@ -23,16 +24,45 @@ $shortcuts = @("$([Environment]::GetFolderPath('DesktopDirectory'))\MoaView.lnk"
 $check = "$RepoRoot\artifacts\checks\$version\setup-$([Guid]::NewGuid().ToString('N'))"
 $app = "$check\설치 테스트"
 $uninstall = "$app\unins000.exe"
+if (Test-Path Env:MOAVIEW_SETUP_TEST_ROOT) { throw 'Unexpected inherited installer test environment.' }
+$legacy = 'HKCU:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\MoaView_is1'
+$realFiles = @("$data\settings.json","$data\automatic-update-check","$default\MoaView.exe","$default\SHA256SUMS.txt") + $shortcuts
+$realKey = $key
+if ($Isolated) {
+    $key = $key.Replace('MoaView_is1','MoaView.Verify_is1')
+    $legacy = $legacy.Replace('MoaView_is1','MoaView.Verify_is1')
+    $data = "$check\MoaView"
+}
 function Get-Digest([string]$File) { (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Assert-CleanMachine {
-    $legacy = 'HKCU:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\MoaView_is1'
-    foreach ($path in @($key,$legacy,$default,$data) + $shortcuts) {
+    $paths = @($key,$legacy,$data)
+    if (!$Isolated) { $paths += @($default) + $shortcuts }
+    foreach ($path in $paths) {
         if (Test-Path -LiteralPath $path) { throw "Use a clean test account. Existing entry at $path." }
     }
     if (Get-Process -Name 'MoaView' -ErrorAction SilentlyContinue) { throw 'Close MoaView first.' }
 }
 function Get-AssociationSnapshot {
     $state = @()
+    if ($Isolated) {
+        foreach ($file in $realFiles) {
+            if (Test-Path -LiteralPath $file -PathType Leaf) { $state += "$file=$(Get-Digest $file)" }
+        }
+        if (Test-Path -LiteralPath $realKey) {
+            $real = Get-ItemProperty -LiteralPath $realKey
+            $state += "$($real.InstallLocation) $($real.DisplayVersion) $($real.UninstallString)"
+        }
+        $types = 'HKCU:\Software\MoaView\Capabilities\FileAssociations'
+        if (Test-Path -LiteralPath $types) {
+            foreach ($ext in (Get-Item -LiteralPath $types).GetValueNames() | Sort-Object) {
+                if ($ext -notmatch '^\.[a-z0-9]+$') { throw 'Unexpected format.' }
+                foreach ($sub in 'DefaultIcon','shell\open\command') {
+                    $target = "HKCU:\Software\Classes\MoaView$ext\$sub"
+                    if (Test-Path -LiteralPath $target) { $state += "$target=$((Get-Item -LiteralPath $target).GetValue(''))" }
+                }
+            }
+        }
+    }
     foreach ($path in 'HKCU:\Software\MoaView\Capabilities','HKCU:\Software\MoaView\Capabilities\FileAssociations',
         'HKCU:\Software\Classes\Applications\MoaView.exe\shell\open\command','HKCU:\Software\RegisteredApplications') {
         if (!(Test-Path -LiteralPath $path)) { continue }
@@ -60,6 +90,7 @@ function Invoke-InstallerStep([string]$Label, [switch]$ExpectFailure, [switch]$R
     $log = "$check\$Label.log"
     $options = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=`"$log`"")
     if (!$Remove) { $options += @('/SP-','/NOICONS','/TASKS=""',"/DIR=`"$app`"") }
+    if ($Isolated -and !$Remove) { $options += '/MOAVERIFY=1' }
     if ($Media) { $options += '/MEDIA=1' }
     if ($Updates -in '0','1') { $options += "/UPDATES=$Updates" }
     # Inno runs removal from a temporary child that deletes unins000.exe after
@@ -220,6 +251,7 @@ function Test-UpdateView {
         !(Test-Path -LiteralPath "$portable\MoaView.UpdateTests")) { throw 'Unexpected update test location.' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }
+if (Test-Path -LiteralPath $check) { throw 'Expected a fresh setup test location.' }
 Assert-CleanMachine
 $before = Get-AssociationSnapshot
 $setupHash = Get-Digest $setup
@@ -239,6 +271,10 @@ Write-Host "Installer logs in $check"
 Push-Location $RepoRoot
 try {
     Test-UpdateView
+    if ($Isolated) {
+        $env:MOAVIEW_SETUP_TEST_ROOT = $check
+        Write-Host 'Checking the same Setup in an isolated installation, uninstall entry and profile.'
+    }
     Invoke-InstallerStep 'clean'
     Assert-InstalledFiles
     Test-InstalledView
@@ -309,19 +345,23 @@ try {
 }
 finally {
     Pop-Location
-    # If a check failed during a handoff, allow only this installation's worker
-    # to finish before removing the program it is still running from.
-    if ($InstallPlayback -and (Test-Path -LiteralPath $uninstall)) {
-        foreach ($worker in Get-Process -Name MoaView -ErrorAction SilentlyContinue) {
-            if ($worker.Path -eq "$app\MoaView.exe") { [void]$worker.WaitForExit(960000) }
+    try {
+        # If a check failed during a handoff, allow only this installation's worker
+        # to finish before removing the program it is still running from.
+        if ($InstallPlayback -and (Test-Path -LiteralPath $uninstall)) {
+            foreach ($worker in Get-Process -Name MoaView -ErrorAction SilentlyContinue) {
+                if ($worker.Path -eq "$app\MoaView.exe") { [void]$worker.WaitForExit(960000) }
+            }
         }
-    }
-    if ((Test-Path -LiteralPath $uninstall) -and (Test-Path -LiteralPath $key) -and
-        (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -eq $app) {
-        Invoke-InstallerStep 'cleanup' -Remove
-    }
-    if ($InstallPlayback -and $expected -and (Test-Path -LiteralPath $data)) {
-        if ($withOptIn -and (Test-Path -LiteralPath "$data\automatic-update-check")) { Save-TestMedia $withOptIn }
-        else { Save-TestMedia $expected }
+        if ((Test-Path -LiteralPath $uninstall) -and (Test-Path -LiteralPath $key) -and
+            (Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -eq $app) {
+            Invoke-InstallerStep 'cleanup' -Remove
+        }
+        if ($InstallPlayback -and $expected -and (Test-Path -LiteralPath $data)) {
+            if ($withOptIn -and (Test-Path -LiteralPath "$data\automatic-update-check")) { Save-TestMedia $withOptIn }
+            else { Save-TestMedia $expected }
+        }
+    } finally {
+        if ($Isolated) { Remove-Item -LiteralPath Env:MOAVIEW_SETUP_TEST_ROOT -ErrorAction SilentlyContinue }
     }
 }

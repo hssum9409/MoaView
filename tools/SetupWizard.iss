@@ -309,7 +309,7 @@ begin
   end;
   Box := Area(Basics.Surface, 0, 279, W, 73, TileColor);
   AutoUpdates := Choice(Box, ScaleX(20), 9, Inside, '모아뷰를 시작할 때 새 버전 확인',
-    FileExists(ExpandConstant('{localappdata}\MoaView\automatic-update-check')) or
+    FileExists(ProfileDirectory + '\automatic-update-check') or
     (not WizardSilent and CanImport and not FileExists(AddBackslash(WizardDirValue) + 'MoaView.install')));
   Note(Box, ScaleX(42), 41, Inside - ScaleX(22), 25, 9, SecondaryColor, False,
     'GitHub에서 정식 버전을 확인합니다. 종료 시 자동 설치는 설정(F2)에서 켤 수 있습니다.');
@@ -589,7 +589,7 @@ begin
   else if CurPageID = Media.ID then begin
     SetStep(2);
     WizardForm.NextButton.Caption := '설치 시작(&I)';
-    if ImportSelected or DirExists(ExpandConstant('{localappdata}\MoaView\Playback')) then begin
+    if ImportSelected or DirExists(ProfileDirectory + '\Playback') then begin
       UseWindows.Caption := '  기존 재생 설정 유지';
       BasicDetail.Caption := '설치된 미디어 확장이 있으면 재사용하고, 없으면 Windows 코덱을 사용합니다.';
     end else begin

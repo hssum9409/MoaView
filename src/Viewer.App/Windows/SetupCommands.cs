@@ -11,6 +11,11 @@ internal static class SetupCommands
         if (!PlaybackComponents.PublicBuild) return 2;
         try
         {
+            if (args is ["--setup-file-icons"])
+            {
+                FileAssociations.CurrentUser().RefreshFileIcons();
+                return 0;
+            }
             if (!AppStorage.Installed)
                 return args switch
                 {
@@ -21,8 +26,8 @@ internal static class SetupCommands
             switch (args)
             {
                 case ["--setup-check", var version]:
-                    return CheckFiles(version, Path.Combine(Environment.GetFolderPath(
-                        Environment.SpecialFolder.LocalApplicationData), "MoaView"));
+                    return CheckFiles(version, Path.Combine(Environment.GetEnvironmentVariable("MOAVIEW_SETUP_TEST_ROOT") ??
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MoaView"));
                 case ["--setup-import", var selected]:
                     PortableImport.Copy(selected, AppStorage.DataPath);
                     return 0;
@@ -62,6 +67,7 @@ internal static class SetupCommands
     private static int CheckFiles(string version, string expectedData) =>
         version == typeof(Bootstrap).Assembly.GetName().Version?.ToString(3) &&
         string.Equals(ViewerSettings.DataPath, expectedData, StringComparison.OrdinalIgnoreCase) &&
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "MoaFileIcons.dll")) &&
         File.Exists(Path.Combine(AppContext.BaseDirectory, "MoaView.DecodeHost.exe")) &&
         File.Exists(Path.Combine(AppContext.BaseDirectory, "frames", "MoaView.FrameReader.exe")) ? 0 : 2;
 }
