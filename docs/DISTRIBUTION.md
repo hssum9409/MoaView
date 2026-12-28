@@ -1,6 +1,6 @@
 # MoaView Windows x64 배포 조건
 
-## 0.11.0 공개용 구성
+## 0.11.1 공개용 구성
 
 공개 배포를 위한 기술 검토 기록이다. 공개 ZIP에는 `tools/Package.ps1 -Public`으로 만든 실행 파일을 사용한다. `-Public`을 생략하면 기존 로컬 검증용 패키지가 생성된다. 두 패키지의 파일명은 같을 수 있어 결과 폴더와 승인된 파일 구성을 모두 검사한다. [수동 게시 절차](RELEASING.md)를 참고한다.
 
@@ -8,7 +8,7 @@
 |---|---|
 | 사용자별 설치 파일 | [Inno Setup 7.1.1](https://jrsoftware.org/inno-setup/)의 수정하지 않은 설치 엔진을 사용한다. [사용 조건](https://jrsoftware.org/files/is/license.txt)에 따라 원래 저작권과 웹 주소 표시를 유지한다. 설치본은 공개 포터블과 같은 파일, 설치 표식과 제거 프로그램으로 구성된다. 설치 도구 입력과 사용법은 소스 ZIP에 있다. |
 | 사용자 경로와 기호 | Release 빌드에서 내장 PDB를 끄고, 개발 PC 경로가 남았던 로컬 FFmpeg DLL을 제외한다. 압축을 풀어 앱·문서의 사용자 경로와 내장 디버그 정보, 원본 소스 압축 파일의 SHA-256을 검사한다. |
-| 확장자별 파일 아이콘 | [BuildFileIcons.ps1](../tools/BuildFileIcons.ps1)이 기존 모아뷰의 산과 해 모양에 확장자를 넣어 10가지 크기로 그린다. `MoaFileIcons.dll`은 실행 진입점이 없는 Windows 아이콘 리소스 파일이다. 글꼴 파일을 포함하지 않는다. |
+| 확장자별 파일 아이콘 | [BuildFileIcons.ps1](../tools/BuildFileIcons.ps1)이 앱의 [Theme.xaml](../src/Viewer.App/Theme.xaml)에 있는 기본 아이콘의 색과 도형을 그대로 사용해 확장자만 다르게 10가지 크기로 그린다. `MoaFileIcons.dll`은 실행 진입점이 없는 Windows 아이콘 리소스 파일이다. 글꼴 파일을 포함하지 않는다. |
 | 전자책과 압축 파일 | PDF는 이 프로젝트의 [MoaPdf.cpp](../src/Native/MoaPdf.cpp)로 빌드한 MoaPdf.dll이 Windows에 포함된 Windows.Data.Pdf를 호출한다. EPUB, ZIP·CBZ와 자막은 자체 코드와 .NET으로 읽는다. 샘플 ZIP에는 직접 만든 문서와 기존 테스트용 미디어만 사용한다. |
 | 영상과 음악 | 기본 재생은 Windows에 맡긴다. 기존 네이티브 LibVLC 본체와 플러그인 152개는 ZIP에 포함하지 않는다. 모듈별 조건은 [VideoLAN 안내](https://github.com/videolan/vlc/blob/master/doc/standalone/libvlc.md#license)를 따른다. |
 | LibVLCSharp 3.10.2 | 관리형 바인딩 두 DLL은 [지정 리비전](https://github.com/videolan/libvlcsharp/tree/3082c09ca955131c705fc4767fde03e9c4a14999)의 데스크톱 소스로 빌드한다. 소스·라이선스·교체용 빌드 프로젝트와 사용법을 `licenses/LibVLCSharp-source.zip`에 넣는다. |
