@@ -57,6 +57,7 @@ if (!(Test-Path -LiteralPath "$tools\python\Scripts\cmake.exe")) {
 }
 Push-Location $RepoRoot
 try {
+    if (!$LibrariesOnly) { & "$PSScriptRoot\BuildFileIcons.ps1" }
     & "$PSScriptRoot\CompileNative.cmd" $(if ($LibrariesOnly) { 'libs' } elseif ($CheckHeif) { 'check-heif' } else { 'all' })
     if ($LASTEXITCODE) { throw 'Native image or display build failed' }
 } finally { Pop-Location }

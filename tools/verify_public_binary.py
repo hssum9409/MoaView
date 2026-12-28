@@ -27,7 +27,7 @@ ARCHIVES = {
 }
 NATIVE = {
     **{name: "native/" + name for name in ("MoaRaw.dll", "LibRaw.dll", "MoaWebp.dll", "MoaColor.dll",
-                                          "MoaAvif.dll", "MoaDisplay.dll", "MoaPdf.dll")},
+                                          "MoaAvif.dll", "MoaDisplay.dll", "MoaPdf.dll", "MoaFileIcons.dll")},
     "frames/MoaView.FrameReader.exe": "winreader/MoaView.FrameReader.exe",
     "extensions/MoaView.FrameReader.exe": "ffreader/bin/MoaView.FrameReader.exe",
     "extensions/MoaHeif.dll": "public-heif/bin/MoaHeif.dll",
@@ -64,7 +64,7 @@ def build_inputs(sources=None):
     """Bind the portable directory to source inputs without embedding absolute paths."""
     names = {"Directory.Build.props", "Directory.Build.targets", "global.json", "NuGet.Config", "Viewer.slnx",
              "tools/Package.ps1", "tools/binding_sources.py", "tools/BuildImageLibraries.cmd",
-             "tools/Bootstrap.ps1", *SOURCE.values()}
+             "tools/Bootstrap.ps1", "tools/BuildFileIcons.ps1", *SOURCE.values()}
     if sources is None:
         names.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "src").rglob("*")
                      if p.is_file() and not {"bin", "obj", "Data", "TestResults"}.intersection(p.relative_to(ROOT).parts)

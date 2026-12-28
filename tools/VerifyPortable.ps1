@@ -185,6 +185,8 @@ try {
         Write-Host (Invoke-PortableCheck '--ebooks' 150000)
         if ($Public) {
             Write-Host (Invoke-PortableCheck '--public-windows' 90000)
+            Write-Host (Invoke-PortableCheck '--associations' 90000)
+            Write-Host (Invoke-PortableCheck '--books' 90000)
             Write-Host (Invoke-PortableCheck '--raw' 90000)
             Write-Host (Invoke-PortableCheck '--repeat-defaults' 90000)
             if ($ReferenceRaw) { Write-Host (Invoke-PortableCheck '--camera-raw' 600000) }

@@ -28,6 +28,49 @@ internal static partial class Program
         await Capture(w, "0.7.0/associations-readonly");
     }
 
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string file, int index, out IntPtr large, out IntPtr small, uint count);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
+
+    private static void CheckFileIcons(string executable, Func<string, string, string?> read)
+    {
+        string library = Path.Combine(Path.GetDirectoryName(executable)!, "MoaFileIcons.dll");
+        HashSet<int> resources = [];
+        HashSet<string> largePixels = [], smallPixels = [];
+        foreach (string ext in FileAssociations.Formats)
+        {
+            int id = FileAssociations.IconId(ext);
+            if (!resources.Add(id) || read(@"Software\Classes\MoaView" + ext + @"\DefaultIcon", "") != $"\"{library}\",-{id}")
+                throw new Exception($"Wrong file icon registration: {ext}");
+            var count = ExtractIconEx(library, -id, out var large, out var small, 1);
+            try
+            {
+                if (count == 0 || large == IntPtr.Zero || small == IntPtr.Zero)
+                    throw new Exception($"Windows cannot extract both icon sizes: {ext}");
+                foreach (var (handle, pixels) in new[] { (large, largePixels), (small, smallPixels) })
+                {
+                    var bitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(handle, Int32Rect.Empty,
+                        System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                    int stride = (bitmap.PixelWidth * bitmap.Format.BitsPerPixel + 7) / 8;
+                    var bytes = new byte[stride * bitmap.PixelHeight];
+                    bitmap.CopyPixels(bytes, stride, 0);
+                    if (bytes.All(b => b == 0) || !pixels.Add(Convert.ToBase64String(bytes)))
+                        throw new Exception($"Blank or duplicate {bitmap.PixelWidth}px icon: {ext}");
+                }
+            }
+            finally
+            {
+                if (large != IntPtr.Zero) DestroyIcon(large);
+                if (small != IntPtr.Zero) DestroyIcon(small);
+            }
+        }
+        Check(largePixels.Count == FileAssociations.Formats.Length && smallPixels.Count == largePixels.Count,
+            $"Windows extracts distinct large and small file icons for all {largePixels.Count} formats");
+        Check(read(FileAssociations.Applications + @"\DefaultIcon", "") == $"\"{executable}\",0" &&
+            read(FileAssociations.Capabilities, "ApplicationIcon") == $"\"{executable}\",0", "Application branding is unchanged");
+    }
+
     private static async Task VerifyAssociations(MainWindow w)
     {
         string sandbox = @"Software\MoaView-QA-" + Guid.NewGuid().ToString("N");
@@ -130,6 +173,7 @@ internal static partial class Program
                 read(@"Software\Classes\MoaView.epub", "") == "EPUB 전자책" &&
                 read(@"Software\Classes\MoaView.pdf", "") == "PDF 전자책",
                 "Current-user application registration");
+            CheckFileIcons(app, read);
             await w.Execute("ClearTypes");
             Check(w.RegisterTypes.Content as string == "모든 등록 해제", "Explicit unregister action");
             await w.Execute("SelectAllTypes");
@@ -138,7 +182,31 @@ internal static partial class Program
             var moved = Path.Combine(relocated, "MoaView.exe");
             File.Copy(app, moved);
             var other = new FileAssociations(user, moved, () => notices++);
+            const string pdfIcon = @"Software\Classes\MoaView.pdf\DefaultIcon";
+            const string jpgIcon = @"Software\Classes\MoaView.jpg\DefaultIcon";
+            const string pngIcon = @"Software\Classes\MoaView.png\DefaultIcon";
+            string stock = $"\"{app}\",0";
+            using (var key = user.CreateSubKey(pdfIcon)) key.SetValue("", stock);
+            using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", "Custom.ico");
+            using (var key = user.CreateSubKey(pngIcon)) key.SetValue("", stock);
+            Check(!other.RefreshFileIcons() && read(pdfIcon, "") == stock, "A different installation cannot take over legacy icons");
+            using (var key = user.CreateSubKey(jpgCommand)) key.SetValue("", "Foreign");
+            using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", stock);
+            Check(w.Associations.RefreshFileIcons() && read(pdfIcon, "") == FileAssociations.FileIcon(app, ".pdf") &&
+                read(pngIcon, "") == FileAssociations.FileIcon(app, ".png") && read(jpgIcon, "") == stock &&
+                read(jpgCommand, "") == "Foreign" && read(jpgKey, "") == "Original.Image",
+                "An in-place upgrade migrates only stock icons with matching commands");
+            using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", "Custom.ico");
+            using (var key = user.CreateSubKey(jpgCommand)) key.SetValue("", $"\"{app}\" \"%1\"");
+            Check(!w.Associations.RefreshFileIcons() && read(jpgIcon, "") == "Custom.ico" && notices == 4,
+                "Repeat icon refresh leaves a custom icon untouched and does not notify the shell");
+            try { other.Apply([".jpg"]); throw new Exception("Overwrote a custom icon"); }
+            catch (InvalidOperationException) { }
+            using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", stock);
+            using (var key = user.CreateSubKey(pdfIcon)) key.SetValue("", stock);
             other.Apply([".jpg", ".mp4"]);
+            Check(read(jpgIcon, "") == FileAssociations.FileIcon(moved, ".jpg") && read(pdfIcon, "") == null,
+                "Move and removal accept the previous version's stock icon");
             Check(other.Read().Extensions.Length == 2 && read(jpgCommand, "") == $"\"{moved}\" \"%1\"" &&
                 read(types, ".heic") == null && read(types, ".mp4") == "MoaView.mp4",
                 "Move installation and narrow registration without orphaned commands");

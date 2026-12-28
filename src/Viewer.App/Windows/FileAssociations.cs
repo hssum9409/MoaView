@@ -78,6 +78,19 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
 
     public static string ProgId(string extension) => Name + extension;
 
+    // Negative indices refer to resource IDs, not list positions. Keep
+    // existing registrations stable when formats are added or reordered.
+    internal static int IconId(string extension)
+    {
+        int id = 0;
+        foreach (char c in extension) id = (37 * id + c) % 30000;
+        return id + 1;
+    }
+
+    private static Slot IconSlot(string ext) => new(Classes + ProgId(ext) + @"\DefaultIcon", "");
+    internal static string FileIcon(string path, string ext) =>
+        $"\"{Path.Combine(Path.GetDirectoryName(path)!, "MoaFileIcons.dll")}\",-{IconId(ext)}";
+
     private object? Get(Slot slot)
     {
         using var key = user.OpenSubKey(slot.Path);
@@ -118,7 +131,7 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
             string key = Classes + prog;
             string kind = Pictures.Contains(ext) ? "이미지" : Raw.Contains(ext) ? "RAW 사진" : Ebooks.Contains(ext) ? "전자책" : "동영상";
             plan[new(key, "")] = $"{ext[1..].ToUpperInvariant()} {kind}";
-            plan[new(key + @"\DefaultIcon", "")] = icon;
+            plan[IconSlot(ext)] = FileIcon(path, ext);
             plan[new(key + @"\Application", "ApplicationName")] = Name;
             plan[new(key + @"\Application", "ApplicationIcon")] = icon;
             plan[new(key + @"\shell\open\command", "")] = command;
@@ -203,6 +216,28 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
             return true;
         });
 
+    // In-place installers may refresh only this copy's old stock icon.
+    // Neither recreate a missing slot nor move a registration, change the
+    // selected formats, follow preference, open command or Windows UserChoice.
+    internal bool RefreshFileIcons() => WithWriteLock(() =>
+    {
+        var previous = Read();
+        if (previous.Executable == null || !string.Equals(previous.Executable, Executable, StringComparison.OrdinalIgnoreCase) ||
+            Get(Journal) is not string || !Equals(Get(new(RegisteredApps, Name)), Capabilities)) return false;
+        var changes = new List<(Slot, string?, string?)>();
+        foreach (string ext in previous.Extensions)
+        {
+            var slot = IconSlot(ext);
+            string stock = $"\"{previous.Executable}\",0";
+            if (Equals(Get(slot), stock) && Equals(Get(new(Classes + ProgId(ext) + @"\shell\open\command", "")),
+                $"\"{previous.Executable}\" \"%1\""))
+                changes.Add((slot, stock, FileIcon(previous.Executable, ext)));
+        }
+        if (changes.Count == 0) return false;
+        Commit(new(changes, [], []));
+        return true;
+    });
+
     internal bool RemoveInstallation() => WithWriteLock(() =>
     {
         var previous = Read();
@@ -246,6 +281,14 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
             if (Exists(Classes + ProgId(ext))) throw new InvalidOperationException(conflict);
 
         var old = Values(previous.Executable, previous.Extensions);
+        // Versions through 0.10.1 used the application icon for every file.
+        // Only the exact icon of that registered copy is a valid predecessor.
+        foreach (var ext in previous.Extensions)
+        {
+            var slot = IconSlot(ext);
+            string stock = $"\"{previous.Executable}\",0";
+            if (Equals(Get(slot), stock)) old[slot] = stock;
+        }
         var next = Values(formats.Length > 0 ? Executable : null, formats);
         if (previous.FollowFrom != null) old[Follow] = previous.FollowFrom.ToString();
         else if (Get(Follow) != null) throw new InvalidOperationException(conflict);
