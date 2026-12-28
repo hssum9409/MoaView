@@ -219,21 +219,31 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
     // In-place installers may refresh only this copy's old stock icon.
     // Neither recreate a missing slot nor move a registration, change the
     // selected formats, follow preference, open command or Windows UserChoice.
-    internal bool RefreshFileIcons() => WithWriteLock(() =>
+    internal bool RefreshFileIcons(bool libraryReplaced = false) => WithWriteLock(() =>
     {
         var previous = Read();
         if (previous.Executable == null || !string.Equals(previous.Executable, Executable, StringComparison.OrdinalIgnoreCase) ||
             Get(Journal) is not string || !Equals(Get(new(RegisteredApps, Name)), Capabilities)) return false;
         var changes = new List<(Slot, string?, string?)>();
+        bool usingLibrary = false;
+        string stock = $"\"{previous.Executable}\",0";
         foreach (string ext in previous.Extensions)
         {
+            if (!Equals(Get(new(Classes + ProgId(ext) + @"\shell\open\command", "")),
+                $"\"{previous.Executable}\" \"%1\"")) continue;
             var slot = IconSlot(ext);
-            string stock = $"\"{previous.Executable}\",0";
-            if (Equals(Get(slot), stock) && Equals(Get(new(Classes + ProgId(ext) + @"\shell\open\command", "")),
-                $"\"{previous.Executable}\" \"%1\""))
-                changes.Add((slot, stock, FileIcon(previous.Executable, ext)));
+            string? current = Get(slot) as string;
+            string fileIcon = FileIcon(previous.Executable, ext);
+            if (current == stock) changes.Add((slot, stock, fileIcon));
+            else if (current == fileIcon) usingLibrary = true;
         }
-        if (changes.Count == 0) return false;
+        if (changes.Count == 0)
+        {
+            // An in-place update can replace the artwork at the same DLL path
+            // and resource IDs. Invalidate Explorer's cache without a write.
+            if (libraryReplaced && usingLibrary) refreshShell();
+            return false;
+        }
         Commit(new(changes, [], []));
         return true;
     });

@@ -13,7 +13,7 @@ internal static class SetupCommands
         {
             if (args is ["--setup-file-icons"])
             {
-                FileAssociations.CurrentUser().RefreshFileIcons();
+                FileAssociations.CurrentUser().RefreshFileIcons(libraryReplaced: true);
                 return 0;
             }
             if (!AppStorage.Installed)

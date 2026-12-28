@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Viewer.App;
 using Microsoft.Win32;
 
@@ -38,6 +40,7 @@ internal static partial class Program
         string library = Path.Combine(Path.GetDirectoryName(executable)!, "MoaFileIcons.dll");
         HashSet<int> resources = [];
         HashSet<string> largePixels = [], smallPixels = [];
+        Dictionary<int, int[]> marks = [];
         foreach (string ext in FileAssociations.Formats)
         {
             int id = FileAssociations.IconId(ext);
@@ -52,11 +55,19 @@ internal static partial class Program
                 {
                     var bitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(handle, Int32Rect.Empty,
                         System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-                    int stride = (bitmap.PixelWidth * bitmap.Format.BitsPerPixel + 7) / 8;
-                    var bytes = new byte[stride * bitmap.PixelHeight];
-                    bitmap.CopyPixels(bytes, stride, 0);
-                    if (bytes.All(b => b == 0) || !pixels.Add(Convert.ToBase64String(bytes)))
-                        throw new Exception($"Blank or duplicate {bitmap.PixelWidth}px icon: {ext}");
+                    var image = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+                    int size = image.PixelWidth;
+                    var argb = new int[size * image.PixelHeight];
+                    image.CopyPixels(argb, size * 4, 0);
+                    // All formats share the mint background and dark mountain/sun.
+                    // Only the extension below the mark may differ.
+                    var top = argb.AsSpan(0, size * (image.PixelHeight * 55 / 100));
+                    if (!marks.TryGetValue(size, out var mark)) marks[size] = mark = top.ToArray();
+                    if (!top.SequenceEqual(mark) || !top.Contains(unchecked((int)0xff92e8c0)) ||
+                        !top.Contains(unchecked((int)0xff152d28)))
+                        throw new Exception($"Unexpected MoaView mark or palette in {size}px icon: {ext}");
+                    if (!pixels.Add(Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(argb.AsSpan()))))
+                        throw new Exception($"Duplicate {size}px icon: {ext}");
                 }
             }
             finally
@@ -66,7 +77,7 @@ internal static partial class Program
             }
         }
         Check(largePixels.Count == FileAssociations.Formats.Length && smallPixels.Count == largePixels.Count,
-            $"Windows extracts distinct large and small file icons for all {largePixels.Count} formats");
+            $"Windows extracts the same MoaView mark and distinct labels at both sizes for all {largePixels.Count} formats");
         Check(read(FileAssociations.Applications + @"\DefaultIcon", "") == $"\"{executable}\",0" &&
             read(FileAssociations.Capabilities, "ApplicationIcon") == $"\"{executable}\",0", "Application branding is unchanged");
     }
@@ -189,7 +200,7 @@ internal static partial class Program
             using (var key = user.CreateSubKey(pdfIcon)) key.SetValue("", stock);
             using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", "Custom.ico");
             using (var key = user.CreateSubKey(pngIcon)) key.SetValue("", stock);
-            Check(!other.RefreshFileIcons() && read(pdfIcon, "") == stock, "A different installation cannot take over legacy icons");
+            Check(!other.RefreshFileIcons(libraryReplaced: true) && read(pdfIcon, "") == stock && notices == 3, "A different installation cannot take over legacy icons");
             using (var key = user.CreateSubKey(jpgCommand)) key.SetValue("", "Foreign");
             using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", stock);
             Check(w.Associations.RefreshFileIcons() && read(pdfIcon, "") == FileAssociations.FileIcon(app, ".pdf") &&
@@ -200,6 +211,9 @@ internal static partial class Program
             using (var key = user.CreateSubKey(jpgCommand)) key.SetValue("", $"\"{app}\" \"%1\"");
             Check(!w.Associations.RefreshFileIcons() && read(jpgIcon, "") == "Custom.ico" && notices == 4,
                 "Repeat icon refresh leaves a custom icon untouched and does not notify the shell");
+            Check(!w.Associations.RefreshFileIcons(libraryReplaced: true) && notices == 5 &&
+                read(jpgIcon, "") == "Custom.ico" && read(pdfIcon, "") == FileAssociations.FileIcon(app, ".pdf"),
+                "Replacing the icon library refreshes Explorer once without rewriting registrations");
             try { other.Apply([".jpg"]); throw new Exception("Overwrote a custom icon"); }
             catch (InvalidOperationException) { }
             using (var key = user.CreateSubKey(jpgIcon)) key.SetValue("", stock);

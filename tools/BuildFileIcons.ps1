@@ -10,41 +10,58 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $output = Join-Path $root '.tools\native\file-icons'
 [IO.Directory]::CreateDirectory($output) | Out-Null
 $library = [IO.File]::ReadAllText("$root\src\Viewer.Core\MediaLibrary.cs")
+# Use the same geometry and brushes as the app and its .ico. Only the
+# extension changes from one file type to the next.
+[xml]$theme = [IO.File]::ReadAllText("$root\src\Viewer.App\Theme.xaml")
+$node = $theme.SelectSingleNode("//*[local-name()='DrawingImage' and @*[local-name()='Key']='Mark']/*/*")
+$mark = [Markup.XamlReader]::Parse($node.OuterXml)
+if ($mark.Children.Count -ne 3 -or $mark.Bounds -ne [Rect]::new(0, 0, 40, 40)) {
+    throw 'Check the application mark layout before generating file icons.'
+}
+$mark.Freeze()
+$background, $mountains, $sun = $mark.Children
+$ink = $mountains.Brush
 $face = [Typeface]::new([FontFamily]::new('Segoe UI'), [FontStyles]::Normal, [FontWeights]::Bold, [FontStretches]::Normal)
-$page = [Geometry]::Parse('M21,3 H62 L86,27 V90 Q86,97 79,97 H21 Q14,97 14,90 V10 Q14,3 21,3 Z')
-$fold = [Geometry]::Parse('M62,3 V21 Q62,27 68,27 H86 Z')
-$mountains = [Geometry]::Parse('M23,41 L33,24 Q34,22 35,24 L40,32 44,27 Q45,25 46,27 L55,41 Q56,43 54,43 H24 Q22,43 23,41 Z')
-$outline = [Pen]::new([BrushConverter]::new().ConvertFromString('#91A1B4'), 2)
 $sizes = 16,20,24,32,40,48,64,96,128,256
 
-function Write-FormatIcon([string]$Extension, [string]$Color) {
-    $ink = [BrushConverter]::new().ConvertFromString($Color)
+function Write-FormatIcon([string]$Extension) {
     $text = [FormattedText]::new($Extension.ToUpperInvariant(), [Globalization.CultureInfo]::InvariantCulture,
-        [FlowDirection]::LeftToRight, $face, 48, [Brushes]::White, 1)
+        [FlowDirection]::LeftToRight, $face, 48, $ink, 1)
     $label = $text.BuildGeometry([Point]::new(0, 0))
     $box = $label.Bounds
     $frames = foreach ($size in $sizes) {
-        $small = $size -le 24
+        # Align the cap height and baseline to whole pixels at Explorer sizes.
+        # At larger sizes the original 24-unit mountain/sun group simply moves up.
+        $cap, $bottom, $gap, $top = switch ($size) {
+            16 { 5, 2, 1, 1 }
+            20 { 5, 2, 1, 2 }
+            24 { 6, 2, 1, 2 }
+            32 { 7, 3, 1, 3 }
+            40 { 8, 3, 2, 3 }
+            default { (7.5 * $size / 40), (3 * $size / 40), (2 * $size / 40), (3.5 * $size / 40) }
+        }
+        $scale = [Math]::Min($size / 40, ($size - $cap - $bottom - $gap - $top) / 24)
         $drawing = [DrawingVisual]::new()
         $context = $drawing.RenderOpen()
         try {
-            $context.PushTransform([ScaleTransform]::new($size / 100, $size / 100))
-            $context.DrawGeometry([Brushes]::White, $outline, $page)
-            $context.PushOpacity(0.42)
-            $context.DrawGeometry($ink, $null, $fold)
+            $context.PushTransform([ScaleTransform]::new($size / 40, $size / 40))
+            $context.DrawDrawing($background)
             $context.Pop()
-            # The same mountain and sun motif as the application mark.
-            $context.DrawGeometry($ink, $null, $mountains)
-            $context.DrawEllipse($ink, $null, [Point]::new(46, 19), 4, 4)
-            $band = if ($small) { [Rect]::new(1, 48, 98, 49) } else { [Rect]::new(5, 51, 90, 39) }
-            $context.DrawRoundedRectangle($ink, $null, $band, 6, 6)
-            $sy = $(if ($small) { 31 } else { 21 }) / $box.Height
-            $sx = [Math]::Min($sy, ($band.Width - 12) / $box.Width)
-            $context.PushTransform([TranslateTransform]::new(50 - $sx * ($box.X + $box.Width / 2),
-                $band.Y + $band.Height / 2 - $sy * ($box.Y + $box.Height / 2)))
+
+            $context.PushTransform([TranslateTransform]::new(($size - 40 * $scale) / 2, $top - 7 * $scale))
+            $context.PushTransform([ScaleTransform]::new($scale, $scale))
+            $context.DrawDrawing($mountains)
+            $context.DrawDrawing($sun)
+            $context.Pop()
+            $context.Pop()
+
+            $sy = $cap / $box.Height
+            $margin = [Math]::Max(1, [Math]::Round($size * 0.09))
+            $sx = [Math]::Min($sy, ($size - 2 * $margin) / $box.Width)
+            $context.PushTransform([TranslateTransform]::new($size / 2 - $sx * ($box.X + $box.Width / 2),
+                $size - $bottom - $sy * $box.Bottom))
             $context.PushTransform([ScaleTransform]::new($sx, $sy))
-            $context.DrawGeometry([Brushes]::White, $null, $label)
-            $context.Pop()
+            $context.DrawGeometry($ink, $null, $label)
             $context.Pop()
             $context.Pop()
         } finally { $context.Close() }
@@ -70,9 +87,8 @@ function Write-FormatIcon([string]$Extension, [string]$Color) {
     } finally { $writer.Dispose() }
 }
 
-$colors = [ordered]@{ Pictures='#1764AF'; RawPictures='#A34E0E'; Videos='#7047B5'; Ebooks='#007758' }
 $icons = @{}
-foreach ($group in $colors.Keys) {
+foreach ($group in 'Pictures','RawPictures','Videos','Ebooks') {
     $spec = [regex]::Match($library, 'public const string ' + $group + ' = "([^"]+)";').Groups[1].Value
     foreach ($pattern in $spec.Split(';')) {
         if ($pattern -cnotmatch '^\*\.([a-z0-9]+)$') { throw "Invalid format: $pattern" }
@@ -82,14 +98,7 @@ foreach ($group in $colors.Keys) {
         $id = 0
         foreach ($ch in ".$ext".ToCharArray()) { $id = (37 * $id + [int]$ch) % 30000 }
         $icons.Add($id + 1, $ext)
-        $color = switch ($ext) {
-            'pdf' { '#CC2A38' }
-            'png' { '#087B8D' }
-            'gif' { '#B12F76' }
-            'webp' { '#345BC6' }
-            default { $colors[$group] }
-        }
-        Write-FormatIcon $ext $color
+        Write-FormatIcon $ext
     }
 }
 $resources = foreach ($id in $icons.Keys | Sort-Object) {
