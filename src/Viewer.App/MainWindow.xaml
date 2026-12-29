@@ -509,6 +509,9 @@
                                 <CheckBox x:Name="StartWithSound" Content="동영상 소리 켜고 시작" Tag="Preferences"
                                           ToolTip="다음에 여는 영상부터 적용합니다. 현재 영상은 M으로 소리를 켜고 끌 수 있습니다."/>
                                 <CheckBox x:Name="UseGpu" Content="하드웨어 가속 우선" Tag="Preferences"/>
+                                <TextBlock Text="동영상 · 음악" Foreground="{StaticResource Accent}" Margin="0,17,0,6"/>
+                                <StackPanel x:Name="MediaKeyOptions"/>
+                                <TextBlock Text="Home / End  처음 · 끝&#x0a;Page Up / Down  이전 · 다음 파일" Style="{StaticResource Quiet}" Margin="0,8,0,0"/>
                                 <TextBlock Text="단축키" Foreground="{StaticResource Accent}" Margin="0,17,0,6"/>
                                 <TextBlock Text="단축키를 눌러 재지정할 수 있습니다." Style="{StaticResource Quiet}" Margin="0,0,0,6"/>
                                 <StackPanel x:Name="KeyRows"/>
@@ -597,7 +600,7 @@
                         <Border Style="{StaticResource Divider}" Height="12" Margin="21,0"/>
                         <TextBlock Style="{StaticResource Quiet}" Text="Ctrl + V    사진 붙여넣기"/>
                         <Border Style="{StaticResource Divider}" Height="12" Margin="21,0"/>
-                        <TextBlock Style="{StaticResource Quiet}" Text="←  →    파일 이동"/>
+                        <TextBlock Style="{StaticResource Quiet}" Text="←  →    사진 이동"/>
                     </StackPanel>
                 </Grid>
                 <Grid x:Name="MediaTools" Height="58" Visibility="Collapsed">
@@ -605,8 +608,8 @@
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="ThumbButton" Tag="Thumbs" ToolTip="썸네일 표시 (T)"><Path Data="M0 1H8V9H0Z M13 1H21V9H13Z M0 14H8V22H0Z M13 14H21V22H13Z"/></Button>
                         <Border Style="{StaticResource Divider}" Margin="6,0"/>
-                        <Button Tag="Previous" x:Name="PreviousButton" ToolTip="이전 파일 (←)"><Path Data="M14 2L6 10L14 18" Height="15" Width="15"/></Button>
-                        <Button Tag="Next" x:Name="NextButton" ToolTip="다음 파일 (→)"><Path Data="M6 2L14 10L6 18" Height="15" Width="15"/></Button>
+                        <Button Tag="Previous" x:Name="PreviousButton" ToolTip="이전 파일 (Page Up)"><Path Data="M14 2L6 10L14 18" Height="15" Width="15"/></Button>
+                        <Button Tag="Next" x:Name="NextButton" ToolTip="다음 파일 (Page Down)"><Path Data="M6 2L14 10L6 18" Height="15" Width="15"/></Button>
                         <Button Tag="RandomPhoto" x:Name="RandomButton" ToolTip="무작위 사진 (S)" AutomationProperties.Name="무작위 사진">
                             <Path Data="M1 5H4C10 5 11 17 17 17H21 M17 13L21 17L17 21 M1 17H4C6 17 7 16 9 13 M13 9C15 6 16 5 18 5H21 M17 1L21 5L17 9"/>
                         </Button>
@@ -641,6 +644,22 @@
         </Border>
         <ContentControl x:Name="WorkspaceHost" Grid.Row="1" Grid.RowSpan="3" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         <Popup x:Name="MusicPopup" Placement="Relative" StaysOpen="False" AllowsTransparency="True"/>
+        <Popup x:Name="MediaFeedback" Placement="Center" StaysOpen="True" AllowsTransparency="True"
+               Focusable="False" IsHitTestVisible="False">
+            <Border CornerRadius="14" Background="#E8191D24" BorderBrush="#69576A69" BorderThickness="1"
+                    Padding="20,12" MinWidth="146" IsHitTestVisible="False">
+                <StackPanel>
+                    <TextBlock x:Name="MediaAction" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource Light}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="MediaPosition" Foreground="#DCE3E7" FontSize="13" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                    <Grid x:Name="MediaGauge" Height="3" Margin="0,10,0,1" Background="#504D6669">
+                        <Border x:Name="MediaProgress" Background="{StaticResource Accent}" RenderTransformOrigin="0,0.5">
+                            <Border.RenderTransform><ScaleTransform ScaleX="0"/></Border.RenderTransform>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Popup>
         <Popup x:Name="WebPopup" Placement="Relative" StaysOpen="True" AllowsTransparency="True">
             <Border x:Name="WebStatus" CornerRadius="10" BorderThickness="1" BorderBrush="#46504E" Background="#F522262C"
                     Width="458" Padding="14,10" TextElement.Foreground="{StaticResource Light}" TextElement.FontSize="13">
@@ -660,9 +679,9 @@
         <Border x:Name="MiniBar" CornerRadius="10" Background="#EB181B20" BorderBrush="#804B555C" BorderThickness="1"
                 Padding="4,2" ButtonBase.Click="OnAction" Visibility="Collapsed">
             <StackPanel Orientation="Horizontal">
-                <Button Tag="Previous" ToolTip="이전 파일 (←)" Padding="5,0"><Path Width="13" Height="14" Data="M14 2L6 10L14 18"/></Button>
+                <Button Tag="Previous" ToolTip="이전 파일 (Page Up)" Padding="5,0"><Path Width="13" Height="14" Data="M14 2L6 10L14 18"/></Button>
                 <Button Tag="Play" x:Name="MiniPlay" ToolTip="재생 / 일시 정지 (Space)" Padding="5,0" Foreground="{StaticResource Accent}"><Path x:Name="MiniPlayback" Width="14" Height="14"/></Button>
-                <Button Tag="Next" ToolTip="다음 파일 (→)" Padding="5,0"><Path Width="13" Height="14" Data="M6 2L14 10L6 18"/></Button>
+                <Button Tag="Next" ToolTip="다음 파일 (Page Down)" Padding="5,0"><Path Width="13" Height="14" Data="M6 2L14 10L6 18"/></Button>
                 <Button Tag="Mute" x:Name="MiniSound" ToolTip="음소거 (M)" Padding="5,0"><Path x:Name="MiniSpeaker" Width="16" Height="16"/></Button>
                 <Button Tag="Slide" x:Name="MiniSlide" ToolTip="슬라이드쇼 시작 / 중지 (F5)" Padding="5,0">
                     <Path Width="17" Height="15" Data="M1 2H21V17H1Z M8 6L15 10L8 14Z"/>

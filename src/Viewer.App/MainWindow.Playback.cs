@@ -143,6 +143,7 @@ public partial class MainWindow
             if (!_outputStarted && _clock.Elapsed.TotalSeconds > 9 && !player.Paused) { VideoFailed(); return; }
         }
         long length = Math.Max(0, player.Length), pos = _videoPlayer.DisplayTime;
+        if (!IsAudio && Workspace == null && _outputStarted) ObserveVideo(_videoPlayer, Stage);
         if (_loopA.HasValue && _loopB.HasValue && pos >= _loopB.Value && player.IsPlaying) _videoPlayer.Seek(_loopA.Value);
         PlayIcon.Data = player.IsPlaying ? PauseGlyph : PlayGlyph;
         var fraction = _videoPlayer.DisplayedFrame != null ? $".{pos % 1000:000}" : "";
@@ -226,9 +227,6 @@ public partial class MainWindow
                 }
                 break;
             case "Mute" when p != null: SetMuted(!_isMuted); break;
-            case "Back5" or "Forward5" when p != null:
-                _videoPlayer.Seek(_videoPlayer.DisplayTime + (command == "Back5" ? -5000 : 5000));
-                break;
             case "StepBack" or "Step" when p != null && !IsAudio:
                 if (_slides) SetSlideshow(false);
                 await _videoPlayer.StepAsync(command == "Step" ? 1 : -1);

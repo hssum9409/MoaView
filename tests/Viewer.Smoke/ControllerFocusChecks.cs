@@ -186,9 +186,17 @@ internal static partial class Program
             string clip = Path.Combine(mixed, "04.mp4");
             await w.OpenAsync(clip);
             await Until(() => w.VolumeSlider.IsVisible && w.VolumeSlider.ActualWidth > 0, "Video volume ready");
+            await Until(() => w.Playback.Session is { Length: > 1000 } && w.Playback.HasVideoOutput, "Video playback ready");
+            await w.Execute("Play");
+            await Until(() => w.Playback.Session?.Paused == true, "Pause before seeking");
+            w.Playback.Seek(0);
             MouseClick(w.VolumeSlider);
             Check(!w.VolumeSlider.IsKeyboardFocusWithin && FocusedKey(Key.Right), "Video volume releases Right to the viewer");
-            await Until(() => w.FileTitle.Text == "05.png", "Right after volume changes the video to the next picture");
+            await Until(() => w.Playback.Session is { } video && video.Time >= Math.Min(10000, video.Length - 1) - 500 ||
+                w.FileTitle.Text != "04.mp4", "Right seeks within the video");
+            Check(w.FileTitle.Text == "04.mp4" && w.Playback.Session?.Paused == true, "Right after volume seeks without leaving the paused video");
+            Check(FocusedKey(Key.PageDown), "Page Down navigates out of playback");
+            await Until(() => w.FileTitle.Text == "05.png", "Page Down opens the next picture");
 
             using (var zip = ZipFile.Open(playlist, ZipArchiveMode.Create))
             {
@@ -205,7 +213,9 @@ internal static partial class Program
             var player = (ArchivePlayer)w.Workspace!;
             MouseClick(player.Speed);
             Check(!player.Speed.IsKeyboardFocused && FocusedKey(Key.Right), "Archive video overlay releases Right to the viewer");
-            await Until(() => player.Index == 1 && player.Video.HasVideoOutput, "Right plays the next archived clip", 16000);
+            Check(player.Index == 0, "Right stays on the selected archived clip");
+            Check(FocusedKey(Key.PageDown), "Archive accepts Page Down after seeking");
+            await Until(() => player.Index == 1 && player.Video.HasVideoOutput, "Page Down plays the next archived clip", 16000);
             await w.Execute("ExitWorkspace");
             await w.Execute("ExitWorkspace");
         }

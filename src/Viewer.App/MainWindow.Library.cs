@@ -131,7 +131,7 @@ public partial class MainWindow
             ? preferred : catalog.Files[0];
         bool retain = keepCurrent && string.Equals(next, _path, StringComparison.OrdinalIgnoreCase);
         if (!keepCurrent) SetSlideshow(false);
-        ChangeRoots(roots, recursive, audioOnly);
+        ChangeRoots(roots, recursive, audioOnly, retain);
         SetFiles(catalog, next);
         Observe();
         if (!retain) await SelectFile(next, _index);
@@ -167,8 +167,9 @@ public partial class MainWindow
         }
     }
 
-    private void ChangeRoots(string[] roots, bool recursive, bool audioOnly = false)
+    private void ChangeRoots(string[] roots, bool recursive, bool audioOnly = false, bool retain = false)
     {
+        if (!retain) _videoPlayer.Arrows.BeginFolder();
         SaveCheckpoint();
         _activeList = null;
         _filter = null;
@@ -363,6 +364,7 @@ public partial class MainWindow
         _detailTimer.Stop();
         _slideTimer.Stop();
         _playTimer.Stop();
+        HideMediaFeedback();
         _toastTimer.Stop();
         _drag = null;
         Stage.ReleaseMouseCapture();
@@ -404,6 +406,7 @@ public partial class MainWindow
         var sequence = _request;
         var token = _loading.Token;
         _path = path;
+        _videoPlayer.SelectForArrows(path);
         if (BookmarksPanel.Visibility == Visibility.Visible) ShowBookmarks();
         _index = index ?? Array.FindIndex(_files, p => p.Equals(path, StringComparison.OrdinalIgnoreCase));
         Title = Path.GetFileName(path) + "  ·  모아뷰";

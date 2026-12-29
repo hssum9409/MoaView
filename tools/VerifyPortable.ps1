@@ -185,6 +185,7 @@ try {
         Write-Host (Invoke-PortableCheck '--ebooks' 150000)
         Write-Host (Invoke-PortableCheck '--pdf-scroll' 90000)
         Write-Host (Invoke-PortableCheck '--controller-focus' 90000)
+        Write-Host (Invoke-PortableCheck '--media-keys' 90000)
         if ($Public) {
             Write-Host (Invoke-PortableCheck '--public-windows' 90000)
             Write-Host (Invoke-PortableCheck '--associations' 90000)
@@ -198,6 +199,7 @@ try {
                 Write-Host (Invoke-PortableCheck '--public-extended' 90000)
                 Write-Host (Invoke-PortableCheck '--ebooks' 150000)
                 Write-Host (Invoke-PortableCheck '--controller-focus' 90000)
+                Write-Host (Invoke-PortableCheck '--media-keys' 90000)
                 Write-Host (Invoke-PortableCheck '--setup-data' 90000)
                 $installed=@(Get-ChildItem -LiteralPath "$folder\Data\Playback" -Directory)
                 if ($installed.Count -ne 1) { throw 'Unexpected installation directory.' }

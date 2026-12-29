@@ -16,6 +16,13 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface) : IAsyncDispo
     private int _generation;
     private int? _lastAudioTrack;
     internal PlaybackSession? Session { get; private set; }
+    internal PlaybackArrows Arrows { get; } = new();
+    internal bool AnnouncedBrowsing { get; set; }
+    internal void SelectForArrows(string path)
+    {
+        Arrows.Select(MediaLibrary.Classify(path));
+        AnnouncedBrowsing = false;
+    }
     internal MediaPlayer? Player => Session?.Native;
     public bool Initialized => _engine != null || Session != null;
     public bool HardwareRequested { get; private set; }
@@ -181,6 +188,7 @@ internal sealed partial class VideoPlayback(Func<Grid> getSurface) : IAsyncDispo
     public Task StopAsync()
     {
         ++_generation;
+        Arrows.Interrupt();
         ClearFrame();
         _videoPath = null;
         if (Session is not { } session) return _stopping;

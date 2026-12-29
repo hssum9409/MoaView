@@ -21,7 +21,8 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        return args is ["--controller-focus", ..] ? RunOnFocusDesktop(args.ElementAtOrDefault(1)) : Run(args);
+        return args is ["--controller-focus" or "--media-keys", ..]
+            ? RunOnFocusDesktop(args[0], args.ElementAtOrDefault(1)) : Run(args);
     }
 
     private static int Run(string[] args)
@@ -78,9 +79,9 @@ internal static partial class Program
                     // Synthesized PreviewKeyDown must not inherit a physical Ctrl/Alt key from the desktop.
                     ReadModifiers = static () => ModifierKeys.None,
                     WindowStartupLocation = WindowStartupLocation.Manual,
-                    Left = args is ["--controller-focus"] ? 20 : -16000,
+                    Left = args is ["--controller-focus" or "--media-keys"] ? 20 : -16000,
                     Top = 50,
-                    ShowActivated = args is ["--controller-focus"],
+                    ShowActivated = args is ["--controller-focus" or "--media-keys"],
                     ShowInTaskbar = false,
                     Width = 1100,
                     Height = 720
@@ -120,6 +121,7 @@ internal static partial class Program
                 else if (args is ["--early-close"]) Check(!window.Playback.Initialized, "Close during startup");
                 else if (args is ["--library"]) await VerifyLibrary(window);
                 else if (args is ["--controller-focus"]) await VerifyControllerFocus(window);
+                else if (args is ["--media-keys"]) await VerifyMediaKeys(window);
                 else if (args is ["--folders"]) await VerifyFolders(window);
                 else if (args is ["--split"]) await VerifySplit(window);
                 else if (args is ["--music"]) await VerifyMusic(window);

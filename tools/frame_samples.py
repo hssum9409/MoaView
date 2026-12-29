@@ -47,8 +47,16 @@ def encode(name, rate, options):
     print("Frame codes 0-95", name)
 
 
+def navigation_clip():
+    """Long enough for three ten-second seeks, including on the Windows decoder."""
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc2=s=320x180:r=24:d=40", "-an", "-c:v", "libx264", "-preset", "veryfast",
+                    "-g", "24", "-threads", "2", str(OUT / "navigation.mp4")], check=True)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    navigation_clip()
     h264 = ["-c:v", "libx264", "-bf", "3", "-g", "12", "-crf", "9"]
     encode("frame-24.mp4", "24", h264)
     encode("frame-ntsc.mp4", "30000/1001", h264)

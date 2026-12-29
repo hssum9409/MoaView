@@ -58,6 +58,8 @@ public partial class MainWindow : Window
     private void MountControls()
     {
         InitializeComponent();
+        _feedbackTimer.Tick += (_, _) => HideMediaFeedback();
+        Deactivated += (_, _) => HideMediaFeedback();
         SizeChanged += (_, e) =>
         {
             BrandName.Visibility = ShowIf(e.NewSize.Width >= 716);
@@ -143,6 +145,8 @@ public partial class MainWindow : Window
     {
         try
         {
+            if (HandleMediaKey(command)) return;
+            if (command is "Previous" or "Next" or "ExitWorkspace" or "Escape") HideMediaFeedback();
             if (command == "ExpandBar") { ExpandBar(); return; }
             if (command == "Music") { ShowMusic(!MusicPopup.IsOpen); return; }
             if (command == "PlayMusic") { await Music.Command("Play"); return; }
@@ -152,7 +156,7 @@ public partial class MainWindow : Window
             {
                 if (command is "Escape" or "Full" or "Present") { EndPresentation(); return; }
                 if (command is not ("Close" or "Previous" or "Next" or "Slide" or "Mute" or "Play" or "First" or "Last" or
-                    "Back5" or "Forward5" or "Step" or "StepBack" or "Repeat" or "Longer" or "Shorter" or "RandomPhoto" or "PreviousFolder" or "NextFolder")) return;
+                    "Back5" or "Forward5" or "Step" or "StepBack" or "Larger" or "Smaller" or "Repeat" or "Longer" or "Shorter" or "RandomPhoto" or "PreviousFolder" or "NextFolder")) return;
             }
             if (command == "Paste" && (Workspace is null or SplitView || IsReading)) { await PasteImage(); return; }
             if (Workspace != null && command is not ("Full" or "Minimize" or "Maximize" or "Close") &&
@@ -272,7 +276,15 @@ public partial class MainWindow : Window
                     SetSlideshow(!_slides);
                     if (_slides && HasPlayback && (_settings.PicturesOnly || _videoPlayer.HasEnded)) await AdvanceSlide();
                     break;
-                case "ResetKeys": _settings.Keys.Clear(); BuildKeyRows(); ChangePreferences(); break;
+                case "ResetKeys":
+                    _settings.Keys.Clear();
+                    _settings.MediaArrows = MediaArrowMode.Auto;
+                    _settings.SeekSeconds = 10;
+                    _settings.FineSeekSeconds = _settings.VolumeStep = 5;
+                    BuildKeyRows();
+                    BuildMediaOptions();
+                    ChangePreferences();
+                    break;
                 case "Escape":
                     if (SidePanel.IsVisible) TogglePanel("HidePanel");
                     else if (_slides) SetSlideshow(false);
@@ -352,6 +364,7 @@ public partial class MainWindow : Window
         _componentDownload?.Cancel();
         StopUpdates();
         StopWeb();
+        HideMediaFeedback();
         StopOverlays();
         if (MusicPopup != null) MusicPopup.IsOpen = false;
         _archiveLoad?.Cancel();

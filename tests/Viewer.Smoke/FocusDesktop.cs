@@ -53,7 +53,7 @@ internal static partial class Program
 
     // WPF focus needs an active HWND. Keep the viewer and LibVLC worker windows
     // together on a private desktop without switching the user's input desktop.
-    private static int RunOnFocusDesktop(string? expected)
+    private static int RunOnFocusDesktop(string scenario, string? expected)
     {
         const string prefix = "MoaViewCheck";
         if (Viewer.Core.AppStorage.Installed) throw new InvalidOperationException("Use a disposable portable profile");
@@ -65,7 +65,7 @@ internal static partial class Program
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             if (!expected.StartsWith(prefix, StringComparison.Ordinal) || current.ToString() != expected)
                 throw new InvalidOperationException("Expected private focus test desktop");
-            return Run(["--controller-focus"]);
+            return Run([scenario]);
         }
 
         string name = prefix + Guid.NewGuid().ToString("N");
@@ -81,7 +81,7 @@ internal static partial class Program
             const int useStdHandles = 0x100, noConsole = 0x08000000;
             var startup = new StartupInfo { Size = Marshal.SizeOf<StartupInfo>(), Desktop = name, Flags = useStdHandles,
                 Output = log.SafeFileHandle.DangerousGetHandle(), Error = log.SafeFileHandle.DangerousGetHandle() };
-            var command = new StringBuilder($"\"{exe}\" --controller-focus {name}");
+            var command = new StringBuilder($"\"{exe}\" {scenario} {name}");
             if (!CreateProcess(exe, command, 0, 0, true, noConsole, 0, null, ref startup, out var child))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             try

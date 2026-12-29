@@ -27,6 +27,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
     private bool _closed, _busy, _animating, _retry, _repeat, _seeking;
     private ShuffleOrder? _order;
     private bool _defaultMuted, _trackMuted, _audio;
+    private int? _movieLevel, _trackLevel;
     internal VideoPlayback Video { get; }
     internal Viewport View { get; private set; } = new();
     internal string? Current => _at >= 0 && _at < _files.Length ? _files[_at] : null;
@@ -165,6 +166,11 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
                     if (next != null && !token.IsCancellationRequested) await Open(next, audioFolder: album);
                     break;
                 case "Mute" when Video.Session != null:
+                    if (Muted && Volume == 0)
+                    {
+                        AdjustVolume(_audio ? 30 : ViewerSettings.DefaultVolume);
+                        break;
+                    }
                     Muted = !Muted;
                     if (_audio) _trackMuted = Muted;
                     else _defaultMuted = Muted;
@@ -172,7 +178,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
                     UpdateStatus();
                     break;
                 case "Back5" or "Forward5" when Video.Session != null:
-                    Video.Seek(Video.DisplayTime + (action == "Back5" ? -5000 : 5000));
+                    Video.SeekBy(action == "Back5" ? -Settings.FineSeekSeconds : Settings.FineSeekSeconds);
                     break;
                 case "Step" or "StepBack" when Video.Session != null && !_audio:
                     if (Sliding) await Slideshow(false);
@@ -231,8 +237,19 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         catch (Exception ex) { if (!_closed) Status.Text = MainWindow.ErrorReason(ex); }
     }
 
-    private int Volume => _audio ? (Settings.TrackVolume > 0 ? Settings.TrackVolume : 30) :
-        (Settings.Volume > 0 ? Settings.Volume : ViewerSettings.DefaultVolume);
+    internal int Volume => _audio ? _trackLevel ?? (Settings.TrackVolume > 0 ? Settings.TrackVolume : 30) :
+        _movieLevel ?? (Settings.Volume > 0 ? Settings.Volume : ViewerSettings.DefaultVolume);
+
+    internal int AdjustVolume(int delta)
+    {
+        int volume = Math.Clamp(Volume + delta, 0, 100);
+        Muted = volume == 0;
+        if (_audio) { _trackLevel = volume; _trackMuted = Muted; }
+        else { _movieLevel = volume; _defaultMuted = Muted; }
+        Video.SetSound(Muted || _covered, volume);
+        UpdateStatus();
+        return volume;
+    }
     private void SeekChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_seeking && !_closed && Video?.Session is { Length: > 0 } player)
@@ -254,6 +271,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         if (_closed || photos.Length == 0) return;
         await Slideshow(false);
         _files = photos;
+        Video.Arrows.BeginFolder();
         await Select(0);
     }
 
@@ -310,6 +328,7 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
                 return;
             }
             _files = files;
+            Video.Arrows.BeginFolder();
             _order = null;
             if (Sliding && Candidates().Length < 2) await Slideshow(false);
             await Select(index, start);
@@ -338,7 +357,11 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         TrackHost.Content = null;
         _audio = false;
         bool replay = start?.Time == 0 && Current == _stamp.Path;
-        if (!replay) _repeat = false;
+        if (!replay)
+        {
+            _repeat = false;
+            Video.SelectForArrows(_files[index]);
+        }
         UpdateRepeat();
         _frame = _played = 0;
         _detailBusy = false;
@@ -480,6 +503,8 @@ internal partial class MediaPane : UserControl, IAsyncDisposable
         if (_photo?.Info.Animated == true && !_animating) detail = $"{_frame + 1} / {_photo.Info.Count}";
         if (Video.Session is { } player)
         {
+            if (!_audio && !_covered && Video.HasVideoOutput && Video.Arrows.Browsing &&
+                Window.GetWindow(this) is MainWindow host) host.ObserveVideo(Video, this);
             detail = MainWindow.TimeLabel(Video.DisplayTime);
             if (Video.DisplayedFrame != null) detail += $".{Video.DisplayTime % 1000:000}";
             if (!Seek.IsMouseCaptureWithin)

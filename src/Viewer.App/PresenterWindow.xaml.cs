@@ -62,23 +62,11 @@ internal partial class PresenterWindow : Window
         await _owner.Execute(command);
     }
 
-    private async void OnKey(object sender, KeyEventArgs e)
+    private void OnKey(object sender, KeyEventArgs e)
     {
-        string? action = e.Key switch
-        {
-            Key.Left => "Previous",
-            Key.Right => "Next",
-            Key.Space => "Play",
-            Key.OemComma => "StepBack",
-            Key.OemPeriod => "Step",
-            Key.L => "Repeat",
-            Key.M => "Mute",
-            Key.Escape or Key.F11 => "Escape",
-            Key.F5 => "Slide",
-            _ => null
-        };
-        if (action == null) return;
-        e.Handled = true;
-        if (!e.IsRepeat || action is "Previous" or "Next" or "Step" or "StepBack") await _owner.Execute(action);
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or
+            Key.Home or Key.End or Key.Space or Key.OemComma or Key.OemPeriod or Key.L or Key.M or
+            Key.Escape or Key.F11 or Key.F5)
+            _owner.OnKey(this, e);
     }
 }

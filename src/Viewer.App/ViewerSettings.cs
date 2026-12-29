@@ -5,6 +5,8 @@ using Viewer.Core;
 
 namespace Viewer.App;
 
+internal enum MediaArrowMode { Auto, Seek, Files }
+
 internal sealed class ViewerSettings
 {
     private const int MaxSettingsBytes = 65536;
@@ -18,6 +20,13 @@ internal sealed class ViewerSettings
     public bool AutoHideFullscreen { get; set; } = true;
     public int MusicVolume { get; set; } = 30;
     public int TrackVolume { get; set; } = 30;
+    internal static readonly int[] SeekChoices = [3, 5, 10, 15, 30, 60];
+    internal static readonly int[] FineSeekChoices = [1, 3, 5, 10];
+    internal static readonly int[] VolumeChoices = [1, 2, 5, 10];
+    public MediaArrowMode MediaArrows { get; set; }
+    public int SeekSeconds { get; set; } = 10;
+    public int FineSeekSeconds { get; set; } = 5;
+    public int VolumeStep { get; set; } = 5;
     public MusicRepeat MusicMode { get; set; }
     public bool Checker { get; set; } = true;
     public bool Thumbnails { get; set; }
@@ -64,6 +73,10 @@ internal sealed class ViewerSettings
             s.Volume = Math.Clamp(s.Volume, 0, 100);
             s.MusicVolume = Math.Clamp(s.MusicVolume, 0, 100);
             s.TrackVolume = Math.Clamp(s.TrackVolume, 0, 100);
+            if (!Enum.IsDefined(s.MediaArrows)) s.MediaArrows = MediaArrowMode.Auto;
+            if (!SeekChoices.Contains(s.SeekSeconds)) s.SeekSeconds = 10;
+            if (!FineSeekChoices.Contains(s.FineSeekSeconds)) s.FineSeekSeconds = 5;
+            if (!VolumeChoices.Contains(s.VolumeStep)) s.VolumeStep = 5;
             if (!Enum.IsDefined(s.MusicMode)) s.MusicMode = MusicRepeat.All;
             if (!Enum.IsDefined(s.Sort)) s.Sort = MediaSort.Name;
             s.Keys ??= [];

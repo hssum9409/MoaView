@@ -68,6 +68,7 @@ public partial class MainWindow
         if (_slides) SetSlideshow(false);
         _resumeMovie = _videoPlayer.Session?.WantsPlayback == true;
         _resumeAnimation = _animationPlaying;
+        _videoPlayer.Arrows.Interrupt();
         if (_resumeMovie) _videoPlayer.Session!.SetPause(true);
         if (_resumeAnimation) PauseAnimation();
         ClearOutput();
@@ -79,6 +80,7 @@ public partial class MainWindow
 
     private void AttachWorkspace(IWorkspace view, string heading)
     {
+        HideMediaFeedback();
         WorkspaceHost.Content = view;
         ExitWorkspace.Content = _readers.TryPeek(out var parent) ?
             parent.View is ArchiveBrowser ? "목록으로" : "사진첩으로" :
@@ -112,6 +114,7 @@ public partial class MainWindow
         if (workspace is SplitView { Comparing: false, First: { } first } && first.Current == _path &&
             first.Video.Session != null)
         {
+            _videoPlayer.Arrows.CopyFrom(first.Video.Arrows);
             resumeAt = first.Video.DisplayTime;
             _resumeMovie = first.WantsPlayback;
             SetMuted(first.Muted);
@@ -158,6 +161,7 @@ public partial class MainWindow
         }
         await Task.WhenAll(starts.Select((path, i) => deck.Panes[i].Open(path, i == 0 && HasPlayback
             ? new PlaybackPosition(_videoPlayer.DisplayTime, _resumeMovie, _isMuted) : null)));
+        if (deck.First is { } first && first.Current == _path) first.Video.Arrows.CopyFrom(_videoPlayer.Arrows);
     }
 
     private async Task CompareSelection()

@@ -161,6 +161,7 @@ internal partial class SplitView : UserControl, IWorkspace
     internal void Activate(MediaPane pane)
     {
         if (_closed || !_panes.Contains(pane)) return;
+        if (pane != Active && Window.GetWindow(this) is MainWindow window) window.HideMediaFeedback();
         Active = pane;
         foreach (var item in _panes) item.Highlight(item == pane);
     }

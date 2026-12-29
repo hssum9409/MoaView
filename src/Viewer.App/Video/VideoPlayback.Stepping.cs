@@ -41,9 +41,32 @@ internal sealed partial class VideoPlayback
         return VideoSnapshot.Orient(bitmap, orientation);
     }
 
+    private long _lastJumpAt, _lastJumpTarget;
+    private int _jumpSeconds;
+
+    internal (long Target, int TotalSeconds) SeekBy(int seconds)
+    {
+        if (Session is not { Length: > 0 } player) return default;
+        // Decoders report the old clock for a few frames. Accumulate quick
+        // presses from the last requested position, including direction changes.
+        long now = Environment.TickCount64;
+        bool recent = _jumpSeconds != 0 && now - _lastJumpAt < 750;
+        long origin = recent ? _lastJumpTarget : _seekHint ?? DisplayTime;
+        long target = Math.Clamp(origin + seconds * 1000L, 0, player.Length - 1);
+        int sum = seconds + (recent && Math.Sign(_jumpSeconds) == Math.Sign(seconds) ? _jumpSeconds : 0);
+        // Seeking to the boundary is an explicit stop, not natural completion.
+        if (target == player.Length - 1) player.SetPause(true);
+        Seek(target);
+        _lastJumpTarget = target;
+        _lastJumpAt = now;
+        _jumpSeconds = sum;
+        return (target, Math.Abs(sum));
+    }
+
     public void Seek(long milliseconds)
     {
         if (Session is not { } player) return;
+        Arrows.Interrupt();
         ClearFrame();
         var target = Math.Clamp(milliseconds, 0, Math.Max(0, player.Length - 1));
         _seekHint = player.IsPlaying ? null : target;
@@ -62,6 +85,7 @@ internal sealed partial class VideoPlayback
     public Task StepAsync(int delta)
     {
         if (_videoPath == null || Session is not { } player) return Task.CompletedTask;
+        _jumpSeconds = 0;
         _pending = Math.Clamp(_pending + delta, -4096, 4096);
         if (_steps != null) return _stepping;
         if (player.IsPlaying) _seekHint = null;
@@ -122,6 +146,7 @@ internal sealed partial class VideoPlayback
         _steps?.Cancel();
         _steps = null;
         _pending = 0;
+        _jumpSeconds = 0;
         _frameUs = _seekHint = null;
         if (_frameImage == null) return;
         getSurface().Children.Remove(_frameImage);

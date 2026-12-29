@@ -81,6 +81,7 @@ public partial class MainWindow
         SetupComponents();
         SetupUpdates();
         BuildKeyRows();
+        BuildMediaOptions();
         _syncPlayback = false;
     }
 
@@ -275,7 +276,13 @@ public partial class MainWindow
             var button = new Button { Tag = "Bind:" + name, Content = text, ToolTip = label + " 단축키 변경", Background = BrushOf("Line"), Height = 29, MinWidth = 62 };
             DockPanel.SetDock(button, Dock.Right);
             row.Children.Add(button);
-            row.Children.Add(new TextBlock { Text = label });
+            string caption = name switch
+            {
+                "Previous" or "Next" => label + " (사진)",
+                "Play" => "재생 / 사진 슬라이드",
+                _ => label
+            };
+            row.Children.Add(new TextBlock { Text = caption });
             KeyRows.Children.Add(row);
         }
         UpdateHints(Root);
@@ -291,7 +298,13 @@ public partial class MainWindow
                 var entry = Array.FindIndex(Actions, a => a.Name == command);
                 if (entry < 0) continue;
                 var (name, label, fallback) = Actions[entry];
-                button.ToolTip = $"{label} ({DisplayKey(KeyFor(name, fallback))})";
+                var key = KeyFor(name, fallback);
+                button.ToolTip = (name, key) switch
+                {
+                    ("Previous", "Left") => "이전 파일 (Page Up · 사진은 ←)",
+                    ("Next", "Right") => "다음 파일 (Page Down · 사진은 →)",
+                    _ => $"{label} ({DisplayKey(key)})"
+                };
             }
             else UpdateHints(child);
         }
@@ -311,7 +324,7 @@ public partial class MainWindow
         if (_binding != null) BuildKeyRows();
     }
 
-    private async void OnKey(object sender, KeyEventArgs e)
+    internal async void OnKey(object sender, KeyEventArgs e)
     {
         var modifiers = ReadModifiers();
         if (_closing || (modifiers & (ModifierKeys.Alt | ModifierKeys.Windows)) != 0) return;
@@ -388,11 +401,11 @@ public partial class MainWindow
             ControllerFocus.Restore(this);
             return;
         }
-        if (e.OriginalSource is Slider && k is Key.Left or Key.Right or Key.Home or Key.End) return;
+        if (e.OriginalSource is Slider && k is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown) return;
         if (e.OriginalSource is CheckBox && k == Key.Space) return;
         if (FolderList.IsKeyboardFocusWithin && k is Key.Up or Key.Down or Key.Home or Key.End or Key.PageDown or Key.PageUp) return;
         if (e.OriginalSource is ListBoxItem && k is Key.Up or Key.Down or Key.Home or Key.End) return;
-        if (!_shortcuts.TryGetValue(key, out var action))
+        if (ResolveShortcut(key, e.IsRepeat) is not { } action)
         {
             if (Workspace is ReadingView { Continuous: true } pdf && modifiers == ModifierKeys.None && k is Key.Up or Key.Down)
             {
@@ -403,7 +416,7 @@ public partial class MainWindow
             return;
         }
         e.Handled = true;
-        if (e.IsRepeat && action is not ("Previous" or "Next" or "Back5" or "Forward5" or "Larger" or "Smaller" or "Step" or "StepBack") &&
+        if (e.IsRepeat && !CanRepeat(action) &&
             !(Workspace is ReadingView { Continuous: true } && action is "PageBack" or "PageNext")) return;
         await Execute(action);
     }

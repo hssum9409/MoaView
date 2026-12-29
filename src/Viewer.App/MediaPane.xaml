@@ -40,8 +40,8 @@
                     </DockPanel>
                     <DockPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                                <Button Tag="Previous" ToolTip="이전 파일 (←)" MinWidth="26" Padding="4,0"><Path Width="12" Height="14" Data="M13 1L4 10L13 19"/></Button>
-                                <Button Tag="Next" ToolTip="다음 파일 (→)" MinWidth="26" Padding="4,0"><Path Width="12" Height="14" Data="M4 1L13 10L4 19"/></Button>
+                                <Button Tag="Previous" ToolTip="이전 파일 (Page Up)" MinWidth="26" Padding="4,0"><Path Width="12" Height="14" Data="M13 1L4 10L13 19"/></Button>
+                                <Button Tag="Next" ToolTip="다음 파일 (Page Down)" MinWidth="26" Padding="4,0"><Path Width="12" Height="14" Data="M4 1L13 10L4 19"/></Button>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                 <Button x:Name="Play" Tag="Play" ToolTip="재생 또는 일시 정지 (Space)" Visibility="Collapsed" Padding="4,0" MinWidth="25" Content="▶"/>

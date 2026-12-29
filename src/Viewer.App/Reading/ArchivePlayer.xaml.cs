@@ -199,6 +199,18 @@ internal partial class ArchivePlayer : UserControl, IWorkspace
         await Command("Play");
     }
 
+    internal int AdjustVolume(int delta)
+    {
+        Volume.Value = Math.Clamp(_volume + delta, 0, 100);
+        if (_silent && _volume > 0)
+        {
+            _silent = false;
+            Video.SetSound(false, _volume);
+        }
+        ShowTransport();
+        return _volume;
+    }
+
     private void Level(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_sync || _closed || Video == null) return;
@@ -257,8 +269,8 @@ internal partial class ArchivePlayer : UserControl, IWorkspace
                 _rate = action == "Rate" && _rate >= 2f ? .5f : Math.Clamp(_rate + (action == "Slower" ? -.25f : .25f), .5f, 2f);
                 player.SetRate(_rate);
                 break;
-            case "Back5" or "Forward5": Video.Seek(Video.DisplayTime + (action == "Back5" ? -5000 : 5000)); break;
-            case "Step" or "StepBack":
+            case "Back5" or "Forward5": Video.SeekBy(action == "Back5" ? -_settings.FineSeekSeconds : _settings.FineSeekSeconds); break;
+            case "Step" or "StepBack" when _tracks[Index].Kind == ArchiveKind.Video:
                 try { await Video.StepAsync(action == "Step" ? 1 : -1); }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 { if (!_closed) Info.Text = "이 파일은 프레임 이동을 지원하지 않습니다."; }
