@@ -486,7 +486,7 @@ begin
   if SourceFolders <> nil then SourceFolders.Free;
   if Registered <> nil then Registered.Free;
   if Additions <> nil then Additions.Free;
-  for I := 0 to 3 do if Groups[I] <> nil then Groups[I].Free;
+  for I := 0 to LastFormatGroup do if Groups[I] <> nil then Groups[I].Free;
   if not FinishPayload then
     Warn('일부 파일을 복구하지 못했습니다. 모아뷰 폴더의 .moaview-rollback을 보존하고 확인하세요.');
 end;

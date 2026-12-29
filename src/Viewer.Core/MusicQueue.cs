@@ -4,7 +4,7 @@ public enum MusicRepeat { All, One, Off }
 
 public sealed class MusicQueue
 {
-    public const string Formats = "*.mp3;*.wav;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wma;*.aiff;*.aif";
+    public const string Formats = MediaLibrary.Audio;
     private readonly List<string> _tracks = [];
     public IReadOnlyList<string> Tracks => _tracks;
     public int Index { get; set; } = -1;

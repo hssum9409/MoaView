@@ -49,6 +49,8 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
     private readonly record struct Slot(string Path, string Name);
     private sealed record ChangeSet(List<(Slot Slot, string? Before, string? After)> Values,
         string[] Missing, string[] Obsolete);
+    private static readonly Slot Description = new(Capabilities, "ApplicationDescription");
+    private const string LegacyDescription = "사진과 동영상을 한 창에서 탐색하고 재생합니다.";
     private static readonly Slot Journal = new(Capabilities, Created);
     private static readonly Slot Follow = new(Capabilities, "MoaViewFollowVersion");
     public string Executable { get; } = Path.GetFullPath(executable);
@@ -60,7 +62,8 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
     public static readonly string[] Videos = MediaLibrary.Videos.Split(';').Select(s => s[1..]).ToArray();
     public static readonly string[] Raw = MediaLibrary.RawPictures.Split(';').Select(s => s[1..]).ToArray();
     public static readonly string[] Ebooks = MediaLibrary.Ebooks.Split(';').Select(s => s[1..]).ToArray();
-    public static readonly string[] Formats = [.. Pictures, .. Videos, .. Raw, .. Ebooks];
+    public static readonly string[] Audio = MediaLibrary.Audio.Split(';').Select(s => s[1..]).ToArray();
+    public static readonly string[] Formats = [.. Pictures, .. Videos, .. Raw, .. Ebooks, .. Audio];
 
     public static FileAssociations CurrentUser() =>
         new(Registry.CurrentUser, Path.Combine(AppContext.BaseDirectory, "MoaView.exe"), NotifyWindows, ShellDefault.Lookup);
@@ -117,10 +120,9 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
         Dictionary<Slot, string> plan = [];
         if (path == null) return plan;
         string icon = $"\"{path}\",0", command = $"\"{path}\" \"%1\"";
-        const string description = "사진과 동영상을 한 창에서 탐색하고 재생합니다.";
         plan[new(Capabilities, Owner)] = path;
         plan[new(Capabilities, "ApplicationName")] = Name;
-        plan[new(Capabilities, "ApplicationDescription")] = description;
+        plan[Description] = "사진과 전자책을 보고 동영상과 오디오를 재생합니다.";
         plan[new(Capabilities, "ApplicationIcon")] = icon;
         plan[new(Applications, "FriendlyAppName")] = Name;
         plan[new(Applications + @"\DefaultIcon", "")] = icon;
@@ -129,7 +131,8 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
         {
             string prog = ProgId(ext);
             string key = Classes + prog;
-            string kind = Pictures.Contains(ext) ? "이미지" : Raw.Contains(ext) ? "RAW 사진" : Ebooks.Contains(ext) ? "전자책" : "동영상";
+            string kind = Pictures.Contains(ext) ? "이미지" : Raw.Contains(ext) ? "RAW 사진" :
+                Ebooks.Contains(ext) ? "전자책" : Audio.Contains(ext) ? "오디오" : "동영상";
             plan[new(key, "")] = $"{ext[1..].ToUpperInvariant()} {kind}";
             plan[IconSlot(ext)] = FileIcon(path, ext);
             plan[new(key + @"\Application", "ApplicationName")] = Name;
@@ -291,6 +294,9 @@ internal sealed class FileAssociations(RegistryKey user, string executable, Acti
             if (Exists(Classes + ProgId(ext))) throw new InvalidOperationException(conflict);
 
         var old = Values(previous.Executable, previous.Extensions);
+        // Accept only the exact description we registered before adding audio.
+        if (previous.Executable != null && Equals(Get(Description), LegacyDescription))
+            old[Description] = LegacyDescription;
         // Versions through 0.10.1 used the application icon for every file.
         // Only the exact icon of that registered copy is a valid predecessor.
         foreach (var ext in previous.Extensions)

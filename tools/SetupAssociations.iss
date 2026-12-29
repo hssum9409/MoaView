@@ -6,7 +6,7 @@ begin
   Registered.Clear;
   if not RegQueryStringValue(HKCU, 'Software\MoaView\Capabilities', 'MoaViewExecutable', Owner) or
      (Trim(Owner) = '') then Exit;
-  for I := 0 to 3 do
+  for I := 0 to LastFormatGroup do
     for J := 0 to Groups[I].Count - 1 do begin
       Ext := Groups[I][J];
       if RegQueryStringValue(HKCU, 'Software\MoaView\Capabilities\FileAssociations', Ext, Prog) and
@@ -23,12 +23,14 @@ begin
 end;
 
 procedure RefreshFormats;
-var I, J, Saved, Extra: Integer; Ext: String; Other: Boolean;
+var I, J, Saved, Extra, Total: Integer; Ext: String; Other: Boolean;
 begin
   UpdatingFormats := True;
   try
     Other := HasRegistration;
-    for I := 0 to 3 do begin
+    Total := 0;
+    for I := 0 to LastFormatGroup do begin
+      Total := Total + Groups[I].Count;
       Saved := 0;
       Extra := 0;
       for J := 0 to Groups[I].Count - 1 do begin
@@ -57,7 +59,7 @@ begin
     end else begin
       if Other then FormatHeading.Caption := '기존 연결 ' + IntToStr(Registered.Count) + '개를 설치판으로 가져옵니다'
       else FormatHeading.Caption := '기존 연결 ' + IntToStr(Registered.Count) + '개를 유지합니다';
-      if Registered.Count = Groups[0].Count + Groups[1].Count + Groups[2].Count + Groups[3].Count then
+      if Registered.Count = Total then
         FormatDetail.Caption := '지원하는 모든 확장자가 이미 등록되어 있습니다. 아래에서 목록을 확인할 수 있습니다.'
       else FormatDetail.Caption := '기존 항목은 그대로 유지됩니다. 추가로 연결할 형식만 선택하세요.';
     end;
@@ -148,14 +150,14 @@ var Tile: TPanel; Summary: TLabel;
 begin
   Groups[I] := TStringList.Create;
   Groups[I].CommaText := Extensions;
-  Tile := Area(Associations.Surface, X, Y, W, 76, TileColor);
-  GroupChecks[I] := Choice(Tile, ScaleX(14), 11, W - ScaleX(146), Kind, False);
+  Tile := Area(Associations.Surface, X, Y, W, 64, TileColor);
+  GroupChecks[I] := Choice(Tile, ScaleX(14), 6, W - ScaleX(146), Kind, False);
   GroupChecks[I].Tag := I;
   GroupChecks[I].OnClick := @ToggleGroup;
-  GroupDetails[I] := ActionButton(Tile, W - ScaleX(126), 9, ScaleX(112), '', @EditFormats);
+  GroupDetails[I] := ActionButton(Tile, W - ScaleX(126), 4, ScaleX(112), '', @EditFormats);
   GroupDetails[I].Tag := I;
-  Note(Tile, ScaleX(14), 45, ScaleX(124), 22, 9, SecondaryColor, False, Examples);
-  Summary := Note(Tile, ScaleX(138), 45, W - ScaleX(152), 22, 9, Mint, True, '');
+  Note(Tile, ScaleX(14), 36, ScaleX(124), 22, 9, SecondaryColor, False, Examples);
+  Summary := Note(Tile, ScaleX(138), 36, W - ScaleX(152), 22, 9, Mint, True, '');
   Summary.Alignment := taRightJustify;
   GroupSummary[I] := Summary;
 end;
@@ -175,10 +177,12 @@ begin
   Step := (W + ScaleX(12)) div 2;
   FormatTile(0, 0, 172, Step - ScaleX(12), '일반 사진', 'JPG · WebP · AVIF', '{#Pictures}');
   FormatTile(1, Step, 172, W - Step, '카메라 RAW', 'CR3 · NEF · ARW', '{#RawPictures}');
-  FormatTile(2, 0, 256, Step - ScaleX(12), '동영상', 'MP4 · MKV · MOV', '{#Videos}');
-  FormatTile(3, Step, 256, W - Step, '전자책', 'EPUB · PDF', '{#Ebooks}');
-  Box := Area(Associations.Surface, 0, 338, W, 40, SurfaceColor);
-  Defaults := Choice(Box, ScaleX(2), 7, W - ScaleX(8), '설치 완료 후 Windows 기본 앱 설정 열기', False);
+  FormatTile(2, 0, 242, Step - ScaleX(12), '동영상', 'MP4 · MKV · MOV', '{#Videos}');
+  FormatTile(3, Step, 242, W - Step, '전자책', 'EPUB · PDF', '{#Ebooks}');
+  FormatTile(4, 0, 312, Step - ScaleX(12), '오디오', 'MP3 · WAV · FLAC', '{#Audio}');
+  Box := Area(Associations.Surface, Step, 312, W - Step, 64, TileColor);
+  Defaults := Choice(Box, ScaleX(14), 6, Box.Width - ScaleX(28), '설치 후 기본 앱 설정 열기', False);
+  Note(Box, ScaleX(14), 36, Box.Width - ScaleX(28), 22, 9, SecondaryColor, False, 'Windows에서 모아뷰를 직접 선택하세요.');
 end;
 
 procedure ShowRegisteredFormats;

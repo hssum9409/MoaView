@@ -257,7 +257,7 @@ public partial class MainWindow : Window
                 case "SaveList" or "UpdateList" or "ResumeList" or "RestartList" or "ForgetList" or "RelinkList":
                     await CollectionCommand(command); break;
                 case "SaveBookmark" or "GoBookmark" or "ForgetBookmark": await BookmarkCommand(command); break;
-                case "SelectAllTypes" or "ClearTypes" or "MovieTypes" or "PictureTypes" or "RawTypes" or "EbookTypes" or "RegisterTypes" or "DefaultApps" or "RefreshTypes":
+                case "SelectAllTypes" or "ClearTypes" or "MovieTypes" or "AudioTypes" or "PictureTypes" or "RawTypes" or "EbookTypes" or "RegisterTypes" or "DefaultApps" or "RefreshTypes":
                     AssociationCommand(command);
                     break;
                 case "CopyPath": if (_path != null) { Clipboard.SetText(_path); Notify("경로를 복사했습니다."); } break;

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Viewer.App;
+using Viewer.Core;
 using Microsoft.Win32;
 
 namespace Viewer.Smoke;
@@ -107,6 +108,10 @@ internal static partial class Program
             Check(panel.IsVisible, "File association panel opens from settings");
             Check(w.PictureTypes.Children.Count == 16 && w.MovieTypes.Children.Count == 11 &&
                 w.RawTypes.Children.Count == FileAssociations.Raw.Length && w.RawTypes.Children.Count >= 45 &&
+                w.AudioTypes.Children.Count == 10 &&
+                w.AudioTypes.Children.OfType<CheckBox>().Select(box => box.Content as string)
+                    .SequenceEqual(MusicQueue.Formats.Split(';').Select(pattern => pattern[1..])) &&
+                FileAssociations.Audio.All(ext => MediaLibrary.Classify("track" + ext) == MediaKind.Audio) &&
                 w.EbookTypes.Children.Count == FileAssociations.Ebooks.Length &&
                 FileAssociations.Ebooks.SequenceEqual([".epub", ".pdf"]) &&
                 !FileAssociations.Formats.Contains(".zip", StringComparer.OrdinalIgnoreCase) &&
@@ -117,6 +122,9 @@ internal static partial class Program
                 using var key = user.OpenSubKey(path);
                 return key?.GetValue(value) as string;
             }
+            const string mp3Key = @"Software\Classes\.mp3";
+            const string mp3Command = @"Software\Classes\MoaView.mp3\shell\open\command";
+            using (var key = user.CreateSubKey(mp3Key)) key.SetValue("", "Existing.Player");
             const string jpgKey = @"Software\Classes\.jpg";
             const string jpgOpen = jpgKey + @"\OpenWithProgids";
             const string jpgCommand = @"Software\Classes\MoaView.jpg\shell\open\command";
@@ -133,6 +141,7 @@ internal static partial class Program
             Check(notices == 1 && w.Associations.Read().Extensions.Length == 16 &&
                 read(jpgCommand, "") == $"\"{app}\" \"%1\"" && read(types, ".mp4") == null &&
                 read(types, ".epub") == null && read(types, ".pdf") == null &&
+                FileAssociations.Audio.All(ext => read(types, ext) == null) &&
                 read(jpgOpen, "MoaView.jpg") == "" && read(jpgKey, "") == "Original.Image",
                 "Bulk pictures use quoted commands and preserve file defaults");
             Check(w.FindName("AssociationDefaults") is TextBlock summary &&
@@ -140,12 +149,34 @@ internal static partial class Program
                 "Open With registration is distinguished from the real Windows default");
             Check(w.FindName("LinkNewVersions") is CheckBox { IsChecked: false },
                 "New version path changes require an explicit opt-in");
+            using (var key = user.CreateSubKey(FileAssociations.Capabilities))
+                key.SetValue("ApplicationDescription", "사진과 동영상을 한 창에서 탐색하고 재생합니다.");
             defaults.UnionWith([".jpg", ".png"]);
             await w.Execute("MovieTypes");
             await w.Execute("RefreshTypes");
             Check(w.AssociationDefaults.Text.Contains("기본 2개") && w.RegisterTypes.Content.ToString()!.Contains("27") &&
                   System.Windows.Automation.AutomationProperties.GetItemStatus(jpg) == "Windows 기본 앱",
                 "Refresh reads ProgID and Applications defaults without losing pending checks");
+            var mp3 = w.AudioTypes.Children.OfType<CheckBox>().Single(c => c.Content as string == ".mp3");
+            SetCheckBox(mp3, true);
+            Check(w.AudioTypesLabel.Text == "오디오  1 / 10" && w.RegisterTypes.Content.ToString()!.Contains("28"),
+                "Selecting only MP3 adds one audio type");
+            await w.Execute("AudioTypes");
+            Check(w.AudioTypesLabel.Text == "오디오  10 / 10" && w.AudioTypesButton.Content as string == "오디오 해제" &&
+                w.AudioTypes.Children.OfType<CheckBox>().All(c => c.IsChecked == true) &&
+                w.RegisterTypes.Content.ToString()!.Contains("37"), "Complete a partial audio selection");
+            await w.Execute("AudioTypes");
+            Check(w.AudioTypes.Children.OfType<CheckBox>().All(c => c.IsChecked == false) &&
+                w.RegisterTypes.Content.ToString()!.Contains("27"), "Deselect audio without removing photos or movies");
+            await w.Execute("AudioTypes");
+            defaults.Add(".mp3");
+            await w.Execute("RefreshTypes");
+            Check(w.AssociationDefaults.Text.Contains("기본 3개") &&
+                System.Windows.Automation.AutomationProperties.GetItemStatus(mp3) == "Windows 기본 앱",
+                "Windows MP3 default is independent from pending registration");
+            w.AudioTypes.BringIntoView();
+            await Task.Delay(150);
+            await Capture(w, "audio-updates/associations");
             await w.Execute("RawTypes");
             Check(w.RawTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == true) &&
                 w.EbookTypes.Children.OfType<CheckBox>().All(box => box.IsChecked == false) &&
@@ -184,6 +215,11 @@ internal static partial class Program
                 read(@"Software\Classes\MoaView.epub", "") == "EPUB 전자책" &&
                 read(@"Software\Classes\MoaView.pdf", "") == "PDF 전자책",
                 "Current-user application registration");
+            Check(read(mp3Command, "") == $"\"{app}\" \"%1\"" && read(mp3Key, "") == "Existing.Player" &&
+                FileAssociations.Audio.All(ext => read(@"Software\Classes\MoaView" + ext, "") ==
+                    $"{ext[1..].ToUpperInvariant()} 오디오") &&
+                read(FileAssociations.Capabilities, "ApplicationDescription")!.Contains("오디오"),
+                "Upgrade the legacy description and register audio without changing the Windows default");
             CheckFileIcons(app, read);
             await w.Execute("ClearTypes");
             Check(w.RegisterTypes.Content as string == "모든 등록 해제", "Explicit unregister action");
@@ -221,6 +257,9 @@ internal static partial class Program
             other.Apply([".jpg", ".mp4"]);
             Check(read(jpgIcon, "") == FileAssociations.FileIcon(moved, ".jpg") && read(pdfIcon, "") == null,
                 "Move and removal accept the previous version's stock icon");
+            Check(read(mp3Key, "") == "Existing.Player" && read(mp3Command, "") == null &&
+                FileAssociations.Audio.All(ext => read(types, ext) == null),
+                "Removing audio leaves the original player in place");
             Check(other.Read().Extensions.Length == 2 && read(jpgCommand, "") == $"\"{moved}\" \"%1\"" &&
                 read(types, ".heic") == null && read(types, ".mp4") == "MoaView.mp4",
                 "Move installation and narrow registration without orphaned commands");

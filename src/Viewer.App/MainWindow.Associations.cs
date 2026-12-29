@@ -49,7 +49,8 @@ public partial class MainWindow
                 _extensionBoxes.Add(ext, check);
                 var panel = FileAssociations.Pictures.Contains(ext) ? PictureTypes :
                     FileAssociations.Raw.Contains(ext) ? RawTypes :
-                    FileAssociations.Ebooks.Contains(ext) ? EbookTypes : MovieTypes;
+                    FileAssociations.Ebooks.Contains(ext) ? EbookTypes :
+                    FileAssociations.Audio.Contains(ext) ? AudioTypes : MovieTypes;
                 panel.Children.Add(check);
             }
         }
@@ -111,19 +112,19 @@ public partial class MainWindow
 
     private void UpdateTypeCounts()
     {
-        int photos = FileAssociations.Pictures.Count(type => _extensionBoxes[type].IsChecked == true);
-        int videos = FileAssociations.Videos.Count(type => _extensionBoxes[type].IsChecked == true);
-        PictureTypesLabel.Text = $"사진  {photos} / {FileAssociations.Pictures.Length}";
-        MovieTypesLabel.Text = $"동영상  {videos} / {FileAssociations.Videos.Length}";
-        PictureTypesButton.Content = photos == FileAssociations.Pictures.Length ? "사진 해제" : "사진 전체";
-        MovieTypesButton.Content = videos == FileAssociations.Videos.Length ? "영상 해제" : "영상 전체";
-        int raw = FileAssociations.Raw.Count(type => _extensionBoxes[type].IsChecked == true);
-        RawTypesLabel.Text = $"카메라 RAW  {raw} / {FileAssociations.Raw.Length}";
-        RawTypesButton.Content = raw == FileAssociations.Raw.Length ? "RAW 해제" : "RAW 전체";
-        int ebooks = FileAssociations.Ebooks.Count(type => _extensionBoxes[type].IsChecked == true);
-        EbookTypesLabel.Text = $"전자책  {ebooks} / {FileAssociations.Ebooks.Length}";
-        EbookTypesButton.Content = ebooks == FileAssociations.Ebooks.Length ? "전자책 해제" : "전자책 전체";
-        int total = photos + videos + raw + ebooks;
+        void UpdateGroup(string[] types, TextBlock label, Button button, string name, string? shortName = null)
+        {
+            int selected = types.Count(type => _extensionBoxes[type].IsChecked == true);
+            label.Text = $"{name}  {selected} / {types.Length}";
+            button.Content = $"{shortName ?? name} {(selected == types.Length ? "해제" : "전체")}";
+        }
+
+        UpdateGroup(FileAssociations.Pictures, PictureTypesLabel, PictureTypesButton, "사진");
+        UpdateGroup(FileAssociations.Videos, MovieTypesLabel, MovieTypesButton, "동영상", "영상");
+        UpdateGroup(FileAssociations.Audio, AudioTypesLabel, AudioTypesButton, "오디오");
+        UpdateGroup(FileAssociations.Ebooks, EbookTypesLabel, EbookTypesButton, "전자책");
+        UpdateGroup(FileAssociations.Raw, RawTypesLabel, RawTypesButton, "카메라 RAW", "RAW");
+        int total = _extensionBoxes.Values.Count(box => box.IsChecked == true);
         RegisterTypes.IsEnabled = total != 0 || _registered.Executable != null;
         LinkNewVersions.IsEnabled = total > 0;
         bool same = total == _registered.Extensions.Length && _registered.Extensions.All(e => _extensionBoxes[e].IsChecked == true);
@@ -171,6 +172,7 @@ public partial class MainWindow
             {
                 "PictureTypes" => FileAssociations.Pictures,
                 "MovieTypes" => FileAssociations.Videos,
+                "AudioTypes" => FileAssociations.Audio,
                 "RawTypes" => FileAssociations.Raw,
                 "EbookTypes" => FileAssociations.Ebooks,
                 _ => FileAssociations.Formats

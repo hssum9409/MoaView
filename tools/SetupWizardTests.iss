@@ -107,14 +107,21 @@ begin
   RefreshFormats;
   Require(MovingRegistration and not MoveOnlyButton.Visible, 'one import also moves registrations');
   Require((GroupChecks[0].State = cbGrayed) and not GroupChecks[1].Checked and
-    (GroupChecks[2].State = cbGrayed) and not GroupChecks[3].Checked, 'partial groups');
+    (GroupChecks[2].State = cbGrayed) and not GroupChecks[3].Checked and not GroupChecks[4].Checked, 'partial groups');
   Require((Groups[3].Count = 2) and (Groups[3].IndexOf('.epub') >= 0) and
     (Groups[3].IndexOf('.pdf') >= 0) and (Groups[3].IndexOf('.zip') < 0),
     'ebook group only contains epub and pdf');
+  Require((Groups[4].Count = 10) and (Groups[4].IndexOf('.mp3') >= 0) and
+    (Groups[4].IndexOf('.flac') >= 0) and (Groups[4].IndexOf('.m4a') >= 0) and
+    (Groups[4].IndexOf('.aif') >= 0) and (Groups[4].IndexOf('.mp4') < 0),
+    'audio group contains music file types only');
   Require((GroupChecks[1].Parent.Left >= GroupChecks[0].Parent.Left + GroupChecks[0].Parent.Width) and
     (GroupChecks[2].Parent.Top >= GroupChecks[0].Parent.Top + GroupChecks[0].Parent.Height) and
     (GroupChecks[3].Parent.Left >= GroupChecks[2].Parent.Left + GroupChecks[2].Parent.Width) and
-    (Defaults.Parent.Top >= GroupChecks[3].Parent.Top + GroupChecks[3].Parent.Height),
+    (GroupChecks[4].Parent.Top >= GroupChecks[2].Parent.Top + GroupChecks[2].Parent.Height) and
+    (Defaults.Parent.Top >= GroupChecks[3].Parent.Top + GroupChecks[3].Parent.Height) and
+    (Defaults.Parent.Left >= GroupChecks[4].Parent.Left + GroupChecks[4].Parent.Width) and
+    (Defaults.Parent.Top + Defaults.Parent.Height <= Associations.SurfaceHeight),
     'association tiles and defaults checkbox do not overlap');
   ToggleGroup(GroupChecks[0]);
   Require(GroupChecks[0].Checked and (Additions.Count = Groups[0].Count - 1) and
@@ -141,9 +148,21 @@ begin
     'complete missing ebook format only');
   Additions.Clear;
   Registered.Clear;
-  for I := 0 to 3 do Registered.AddStrings(Groups[I]);
+  Registered.Add('.mp3');
   RefreshFormats;
-  for I := 0 to 3 do
+  Require((GroupChecks[4].State = cbGrayed) and GroupChecks[4].Enabled and
+    not GroupChecks[2].Checked, 'partial audio registration stays independent of video');
+  ToggleGroup(GroupChecks[4]);
+  Require(GroupChecks[4].Checked and (Additions.Count = Groups[4].Count - 1) and
+    (Additions.IndexOf('.mp3') < 0) and (Additions.IndexOf('.wav') >= 0),
+    'audio opt-in keeps existing MP3 and adds missing formats');
+  ToggleGroup(GroupChecks[4]);
+  Require((Additions.Count = 0) and (Registered.IndexOf('.mp3') >= 0),
+    'clearing audio preserves registered MP3');
+  Registered.Clear;
+  for I := 0 to LastFormatGroup do Registered.AddStrings(Groups[I]);
+  RefreshFormats;
+  for I := 0 to LastFormatGroup do
     Require(GroupChecks[I].Checked and not GroupChecks[I].Enabled and GroupDetails[I].Enabled,
       'show all saved formats in group ' + IntToStr(I));
   SourcePath.ItemIndex := 0;

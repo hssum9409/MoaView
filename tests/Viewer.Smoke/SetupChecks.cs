@@ -147,14 +147,23 @@ internal static partial class Program
             current.RegisterInstallation(false, FileAssociations.Raw);
             Check(current.Read().Extensions.Length == 3 + FileAssociations.Raw.Length, "RAW opt-in preserves other selections");
             current.RegisterInstallation(false, [.. FileAssociations.Pictures, .. FileAssociations.Videos]);
-            Check(current.Read().Extensions.Length == FileAssociations.Formats.Length - FileAssociations.Ebooks.Length &&
-                !current.Read().Extensions.Contains(".epub") && !current.Read().Extensions.Contains(".pdf"),
-                "Pictures, videos and RAW stay independent from optional ebooks");
+            Check(current.Read().Extensions.Length == FileAssociations.Formats.Length -
+                FileAssociations.Ebooks.Length - FileAssociations.Audio.Length &&
+                !current.Read().Extensions.Intersect(FileAssociations.Ebooks.Concat(FileAssociations.Audio)).Any(),
+                "Pictures, videos and RAW stay independent from optional ebooks and audio");
             try { current.RegisterInstallation(false, [".zip"]); throw new Exception("Accepted generic ZIP"); }
             catch (ArgumentException) { }
             Check(!current.Read().Extensions.Contains(".zip"), "Generic ZIP is never registered");
             current.RegisterInstallation(false, FileAssociations.Ebooks);
+            var beforeAudio = current.Read().Extensions;
+            Check(beforeAudio.Length == 87 && !beforeAudio.Intersect(FileAssociations.Audio).Any(),
+                "An existing 87-format selection does not opt into audio on upgrade");
+            current.RegisterInstallation(false, [".mp3"]);
+            Check(current.Read().Extensions.ToHashSet().SetEquals(beforeAudio.Append(".mp3")),
+                "The installer can add MP3 alone to an existing installation");
+            current.RegisterInstallation(false, FileAssociations.Audio);
             Check(current.Read().Extensions.Length == FileAssociations.Formats.Length &&
+                FileAssociations.Audio.All(current.Read().Extensions.Contains) &&
                 current.Read().Extensions.Contains(".epub") && current.Read().Extensions.Contains(".pdf"),
                 "All installer groups are additive");
             using (var custom = user.CreateSubKey(@"Software\Classes\MoaView.jpg\shell\open\command"))

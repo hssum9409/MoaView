@@ -111,8 +111,9 @@ internal static partial class Program
         }
         if (!windows)
         {
-            foreach (var path in Directory.GetFiles(music, "02 *"))
+            foreach (string ext in FileAssociations.Audio)
             {
+                string path = Path.Combine(music, "02 산책" + ext);
                 int before = _nonSilent;
                 await w.OpenAsync(path);
                 await Until(() => w.Playback.HasAudioOutput && _nonSilent > before, "Foreground PCM " + Path.GetExtension(path));
@@ -218,10 +219,10 @@ internal static partial class Program
         await Until(() => panel.Audio.Player == null, "Repeat off", 4000);
         Check(panel.Queue.Mode == MusicRepeat.Off && w.Picture.Source != null, "End playlist without touching the displayed picture");
         await panel.Command("Clear");
-        foreach (string ext in new[] { "mp3", "m4a", "flac", "ogg", "opus", "wav", "aiff", "wma", "aac" })
+        foreach (string ext in FileAssociations.Audio)
         {
             audio = _nonSilent;
-            await panel.AddFiles([file("02 산책." + ext)]);
+            await panel.AddFiles([file("02 산책" + ext)]);
             await Until(() => panel.Audio.Player?.IsPlaying == true && _nonSilent > audio, "Decode " + ext, 4000);
             Check(w.Picture.Source != null && panel.Queue.Tracks.Count == 1 && panel.Audio.Player?.VoutCount == 0, "PCM for " + ext);
             await panel.Command("Clear");

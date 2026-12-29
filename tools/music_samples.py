@@ -35,7 +35,7 @@ def main():
     second = OUT / "02 산책.wav"
     phrase(first, [(48, 55, 64, 74), (43, 55, 62, 71), (45, 52, 60, 67), (41, 53, 64, 69), (48, 55, 62, 64)])
     phrase(second, [(50, 57, 65, 72), (53, 60, 64, 69), (48, 57, 62, 67), (43, 55, 59, 62)])
-    for ext in ("mp3", "flac", "m4a", "aac", "ogg", "opus", "wma", "aiff"):
+    for ext in ("mp3", "flac", "m4a", "aac", "ogg", "opus", "wma", "aiff", "aif"):
         target = second.with_suffix("." + ext)
         subprocess.run(["ffmpeg", "-loglevel", "error", "-nostdin", "-y", "-i", str(second), str(target)], check=True)
     print(f"Audio samples ready in {OUT}")

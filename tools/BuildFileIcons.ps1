@@ -88,7 +88,7 @@ function Write-FormatIcon([string]$Extension) {
 }
 
 $icons = @{}
-foreach ($group in 'Pictures','RawPictures','Videos','Ebooks') {
+foreach ($group in 'Pictures','RawPictures','Videos','Ebooks','Audio') {
     $spec = [regex]::Match($library, 'public const string ' + $group + ' = "([^"]+)";').Groups[1].Value
     foreach ($pattern in $spec.Split(';')) {
         if ($pattern -cnotmatch '^\*\.([a-z0-9]+)$') { throw "Invalid format: $pattern" }

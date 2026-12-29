@@ -1,5 +1,6 @@
 { Custom pages for the per-user installer. Only standard Windows controls handle input. }
 const
+  LastFormatGroup = 4;
   SurfaceColor = $1D1917;
   TileColor = $292523;
   SecondaryColor = $BCB5B0;
@@ -12,10 +13,10 @@ var
   Steps: array[0..2] of TLabel;
   StepMark: TPanel;
   StartMenu, Desktop, AutoUpdates, Defaults: TNewCheckBox;
-  GroupChecks: array[0..3] of TNewCheckBox;
-  GroupSummary: array[0..3] of TLabel;
-  GroupDetails: array[0..3] of TNewButton;
-  Groups: array[0..3] of TStringList;
+  GroupChecks: array[0..LastFormatGroup] of TNewCheckBox;
+  GroupSummary: array[0..LastFormatGroup] of TLabel;
+  GroupDetails: array[0..LastFormatGroup] of TNewButton;
+  Groups: array[0..LastFormatGroup] of TStringList;
   Registered, Additions: TStringList;
   FormatHeading, FormatDetail: TLabel;
   MoveOnlyButton: TNewButton;

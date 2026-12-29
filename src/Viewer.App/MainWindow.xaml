@@ -416,6 +416,11 @@
                                 </DockPanel>
                                 <UniformGrid x:Name="MovieTypes" Columns="4"/>
                                 <DockPanel Margin="2,4,2,1">
+                                    <Button x:Name="AudioTypesButton" DockPanel.Dock="Right" Tag="AudioTypes" Height="28" Foreground="{StaticResource Accent}" ToolTip="오디오 확장자 일괄 선택 또는 해제"/>
+                                    <TextBlock x:Name="AudioTypesLabel"/>
+                                </DockPanel>
+                                <UniformGrid x:Name="AudioTypes" Columns="4"/>
+                                <DockPanel Margin="2,4,2,1">
                                     <Button x:Name="EbookTypesButton" DockPanel.Dock="Right" Tag="EbookTypes" Height="28" Foreground="{StaticResource Accent}" ToolTip="전자책 확장자 일괄 선택 또는 해제"/>
                                     <TextBlock x:Name="EbookTypesLabel"/>
                                 </DockPanel>
