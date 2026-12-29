@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.11.2</Version>
+    <Version>0.12.0</Version>
     <Product>MoaView</Product>
     <Authors>MoaView</Authors>
     <!-- Keep build-machine document tables out of portable assemblies. -->
