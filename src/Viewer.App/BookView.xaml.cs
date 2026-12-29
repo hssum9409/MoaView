@@ -227,7 +227,7 @@ internal partial class BookView : UserControl, IWorkspace
         e.Handled = true;
         if (e.Key == Key.Enter && int.TryParse(Jump.Text, out var n)) await Show(n - 1, Vertical);
         else UpdatePosition(Index);
-        Window.GetWindow(this)?.Focus();
+        ControllerFocus.Restore(this);
     }
 
     private void Scrolled(object sender, ScrollChangedEventArgs e)

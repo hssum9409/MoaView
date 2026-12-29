@@ -33,6 +33,7 @@ internal partial class ArchivePlayer : UserControl, IWorkspace
     public ArchivePlayer(FileStamp archive, ArchiveContents contents, ViewerSettings settings, VideoPlayback main, ArchiveMember? subtitle)
     {
         InitializeComponent();
+        ControllerFocus.Attach(Layer, this);
         _archive = archive;
         _preferredSubtitle = subtitle;
         _contents = contents;

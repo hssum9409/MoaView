@@ -19,6 +19,7 @@ internal partial class PresenterWindow : Window
     {
         _owner = owner;
         InitializeComponent();
+        ControllerFocus.Attach(this, this);
         _clock.Tick += (_, _) => owner.UpdatePresentation();
         Loaded += (_, _) => { owner.UpdatePresentation(); _clock.Start(); };
         Closed += (_, _) =>

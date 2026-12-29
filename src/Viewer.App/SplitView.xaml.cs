@@ -37,6 +37,7 @@ internal partial class SplitView : UserControl, IWorkspace
         _seconds = settings.Interval;
         RandomSlides = settings.ShuffleSlides;
         InitializeComponent();
+        ControllerFocus.Attach(MergeActions, this);
         Footer = new OverlayBar(DeckToolbar);
         Link.IsChecked = comparing;
         if (Comparing)

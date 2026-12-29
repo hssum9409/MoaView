@@ -328,7 +328,7 @@ public partial class MainWindow
             if (k is Key.Enter or Key.Escape)
             {
                 if (e.OriginalSource == SlideSeconds) CommitInterval();
-                Keyboard.Focus(this);
+                ControllerFocus.Restore(this);
                 e.Handled = true;
             }
             return;
@@ -385,7 +385,7 @@ public partial class MainWindow
                 }
             }
             CancelBinding();
-            Keyboard.Focus(this);
+            ControllerFocus.Restore(this);
             return;
         }
         if (e.OriginalSource is Slider && k is Key.Left or Key.Right or Key.Home or Key.End) return;

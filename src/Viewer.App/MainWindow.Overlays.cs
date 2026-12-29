@@ -19,6 +19,8 @@ public partial class MainWindow
 
     private void SetupOverlays()
     {
+        ControllerFocus.Attach(this, this);
+        ControllerFocus.Attach(WebPopup.Child, this);
         _dockedBar = new OverlayBar(Toolbar);
         _mini = new OverlayBar(MiniBar, true);
         MiniBar.Visibility = Visibility.Visible;

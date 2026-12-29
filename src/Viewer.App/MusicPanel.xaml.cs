@@ -27,6 +27,7 @@ internal partial class MusicPanel : UserControl, IAsyncDisposable
         Audio = new VideoPlayback(() => host.Root);
         host.Playback.ConfigureSibling(Audio);
         InitializeComponent();
+        ControllerFocus.Attach(this, host);
         Volume.Value = settings.MusicVolume;
         Queue.Mode = settings.MusicMode;
         _clock.Tick += (_, _) => UpdatePlayer();

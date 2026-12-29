@@ -33,6 +33,7 @@ internal sealed class OverlayBar
         _bar = bar;
         _dock = (Panel)bar.Parent;
         _index = _dock.Children.IndexOf(bar);
+        ControllerFocus.Attach(bar, _dock);
         TextElement.SetFontFamily(bar, new FontFamily("Segoe UI Variable Text, Malgun Gothic"));
         TextElement.SetFontSize(bar, 13);
         TextElement.SetForeground(bar, (Brush)bar.FindResource("Light"));
