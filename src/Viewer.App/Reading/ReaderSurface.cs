@@ -75,6 +75,16 @@ internal sealed class ReaderSurface : Grid
             Begin(previous, _current, turn, hadSpine, previousRect);
     }
 
+    public void ClearPages()
+    {
+        Stop();
+        _first = _second = null;
+        _sheet.Source = _current = null;
+        _links.Clear();
+        Pannable = false;
+        Offset = default;
+    }
+
     public void Pan(Vector to)
     {
         Stop();

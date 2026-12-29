@@ -54,6 +54,13 @@
     </UserControl.Resources>
     <Grid ClipToBounds="True">
         <local:ReaderSurface x:Name="Surface"/>
+        <!-- Reserve the track so fitting a short PDF to the width cannot repeatedly add and remove the scrollbar. -->
+        <ScrollViewer x:Name="PdfScroller" Visibility="Collapsed" CanContentScroll="True" PanningMode="Both"
+                      VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto"
+                      Background="Transparent" BorderThickness="0" Padding="0" Focusable="False"
+                      AutomationProperties.Name="PDF 연속 스크롤">
+            <local:PdfScrollSurface x:Name="PdfFlow" Cursor="Hand"/>
+        </ScrollViewer>
         <StackPanel x:Name="Status" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="430">
             <Border Style="{StaticResource Float}" Padding="24,16">
                 <TextBlock x:Name="StatusText" Text="책을 여는 중…" TextWrapping="Wrap" TextAlignment="Center"/>
@@ -151,6 +158,12 @@
                     <Button Tag="Fit" x:Name="Scale" MinWidth="48" ToolTip="화면 맞춤 (0)"/>
                     <Button Tag="Larger" x:Name="Plus" Content="A⁺" ToolTip="크게 (+)"/>
                     <Button Tag="Pair" x:Name="Pair" ToolTip="한 쪽 / 두 쪽"><Path Data="M1 2H21V19H1Z M11 2V19" Height="15"/></Button>
+                    <Button Tag="ToggleScroll" x:Name="ScrollMode" ToolTip="연속 스크롤로 읽기" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M2 1H18V8H2Z M2 12H18V19H2Z" Height="15" Width="14" Margin="0,0,5,0"/>
+                            <TextBlock Text="연속 스크롤" FontSize="12"/>
+                        </StackPanel>
+                    </Button>
                     <Button Tag="Film" x:Name="Film" ToolTip="미리보기 띠 표시"><Path Data="M1 3H9V10H1Z M13 3H21V10H13Z M1 14H9V21H1Z M13 14H21V21H13Z" Width="15"/></Button>
                     <Button Tag="Style" x:Name="StyleButton" FontSize="15" Content="Aa" ToolTip="읽기 설정 · 두 쪽 묶기와 읽는 방향 (F2)"/>
                     <Border Style="{StaticResource Split}"/>

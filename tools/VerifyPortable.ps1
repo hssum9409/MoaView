@@ -183,6 +183,7 @@ try {
             Test-Startup $folder $book 'PresentationCore.dll' @((Join-Path $examples $book))
         }
         Write-Host (Invoke-PortableCheck '--ebooks' 150000)
+        Write-Host (Invoke-PortableCheck '--pdf-scroll' 90000)
         if ($Public) {
             Write-Host (Invoke-PortableCheck '--public-windows' 90000)
             Write-Host (Invoke-PortableCheck '--associations' 90000)

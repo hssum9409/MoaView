@@ -45,6 +45,7 @@ internal partial class ReadingView : UserControl, IWorkspace
     internal BookSpread Spread => _spread;
     internal string? CurrentPicture => _source == null && _pictures != null ? _pictures[Index].Name : null;
     internal bool ImagePages { get; }
+    private bool IsPdf => !_text && _pictures == null && !ImagePages;
     internal ReadingPoint CursorPoint => _state.Position;
     internal int BookmarkCount => _state.Marks.Count;
     internal bool Rendered { get; private set; }
@@ -79,7 +80,14 @@ internal partial class ReadingView : UserControl, IWorkspace
         _thumbnails = !_text;
         _hide.Tick += (_, _) => HideTools();
         _hint.Tick += (_, _) => { Hint.Visibility = Visibility.Collapsed; _hint.Stop(); };
-        _resize.Tick += async (_, _) => { _resize.Stop(); if (!_closed && _started) await Reflow(); };
+        PdfFlow.Changed += PdfScrolled;
+        _resize.Tick += async (_, _) =>
+        {
+            _resize.Stop();
+            if (_closed || !_started) return;
+            if (!Continuous) await Reflow();
+            else if (_thumbnails && Chrome.IsVisible) await DrawStrip(_load.Token);
+        };
         Progress.SizeChanged += (_, _) => PositionBar();
         BookTitle.Text = _name;
         ApplyInk();
@@ -124,6 +132,7 @@ internal partial class ReadingView : UserControl, IWorkspace
                 int edge = Edge();
                 var first = await MainWindow.ReadFrame(_decoder, _source!.Value.File, 0, edge, token, false, _source.Value.Entry, pdf: true);
                 Count = first.Info.Count;
+                PdfFlow.Initialize(Count, first.Bitmap.Height / first.Bitmap.Width);
                 Remember(0, edge, first.Bitmap);
             }
             token.ThrowIfCancellationRequested();
@@ -184,8 +193,15 @@ internal partial class ReadingView : UserControl, IWorkspace
         var token = Begin();
         try
         {
-            _two = OptionsNow.Mode == PageMode.Double || OptionsNow.Mode == PageMode.Auto &&
-                ActualWidth >= (_text ? 800 : 730) && ActualWidth >= ActualHeight * 1.10;
+            _two = !Continuous && (OptionsNow.Mode == PageMode.Double || OptionsNow.Mode == PageMode.Auto &&
+                ActualWidth >= (_text ? 800 : 730) && ActualWidth >= ActualHeight * 1.10);
+            if (!Continuous && _pdfActive)
+            {
+                _pdfActive = false;
+                PdfScroller.Visibility = Visibility.Collapsed;
+                PdfFlow.ReleaseImages();
+                Surface.Visibility = Visibility.Visible;
+            }
             _edge = Edge();
             if (_epub is { } book)
             {
@@ -329,7 +345,7 @@ internal partial class ReadingView : UserControl, IWorkspace
     }
 
     private BitmapSource? CachedImage(int index, int edge) =>
-        _cache.Get((index, edge)) ?? (edge <= 160 ? _cache.Get((index, _edge)) : null);
+        _cache.Get((index, edge)) ?? (edge <= 160 && !Continuous ? _cache.Get((index, _edge)) : null);
 
     private async ValueTask<BitmapSource> ImageAt(int index, int edge, CancellationToken token, FileInfo? archive = null)
     {
@@ -406,6 +422,11 @@ internal partial class ReadingView : UserControl, IWorkspace
     private async Task Display(int page, CancellationToken token, int turn = 0, ReadingPoint? anchor = null, bool preservePan = false)
     {
         page = Math.Clamp(page, 0, Count - 1);
+        if (Continuous)
+        {
+            await DisplayScroll(anchor ?? new(page), token);
+            return;
+        }
         Index = page;
         _spread = At(page);
         UpdateControls();
@@ -564,6 +585,8 @@ internal partial class ReadingView : UserControl, IWorkspace
         _hide.Stop();
         _hint.Stop();
         Surface.Stop();
+        PdfFlow.Changed -= PdfScrolled;
+        PdfFlow.ReleaseImages();
         _lifetime.Cancel();
         _load.Cancel();
         _painter?.Dispose();

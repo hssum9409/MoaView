@@ -14,6 +14,7 @@ internal partial class ReadingView
     private Point? _pressed;
     private Vector _pan;
     private bool _scrubbing;
+    private readonly PdfPageWheel _pageWheel = new();
     private static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     private void Active(Button button, bool active) => button.Background = active ? _colors.Hover : Brushes.Transparent;
 
@@ -24,13 +25,23 @@ internal partial class ReadingView
         bool back = _spread.Previous != _spread.First, forward = _spread.Next != _spread.First;
         Prev.IsEnabled = Left.IsEnabled = reverse ? forward : back;
         Next.IsEnabled = Right.IsEnabled = reverse ? back : forward;
-        Prev.ToolTip = reverse ? "다음 쪽 (Page Down)" : "이전 쪽 (Page Up)";
-        Next.ToolTip = reverse ? "이전 쪽 (Page Up)" : "다음 쪽 (Page Down)";
+        Prev.ToolTip = reverse ? "다음 쪽 (←)" : "이전 쪽 (←)";
+        Next.ToolTip = reverse ? "이전 쪽 (→)" : "다음 쪽 (→)";
         ProgressDirection.ScaleX = reverse ? -1 : 1;
         Pair.ToolTip = _two ? "한 쪽 보기" : "두 쪽 보기";
         ReturnPanel.Visibility = Visible(_return != null && !Aside.IsVisible && !Preferences.IsVisible);
         if (_return is { } prior) ReturnButton.Content = $"↶  {PageOf(prior) + 1}쪽으로 돌아가기";
-        Scale.Content = $"{Math.Round(_zoom * 100)}%";
+        ScrollMode.Visibility = Visible(IsPdf);
+        ScrollMode.ToolTip = Continuous ? "페이지 보기로 돌아가기" : "연속 스크롤로 읽기";
+        ScrollMode.Foreground = Continuous ? _colors.Accent : _colors.Ink;
+        if (IsPdf) StyleButton.ToolTip = Continuous ? "PDF 보기와 배경 설정 (F2)" : "PDF 보기 · 휠 감도와 쪽 설정 (F2)";
+        Active(ScrollMode, Continuous);
+        double zoom = Continuous ? PdfFlow.Zoom : _zoom;
+        // Leave both scrollbar tracks accessible under the floating controls.
+        Chrome.Margin = Continuous ? new Thickness(0, 0, SystemParameters.VerticalScrollBarWidth,
+            zoom > 1 ? SystemParameters.HorizontalScrollBarHeight : 0) : default;
+        Scale.Content = $"{Math.Round(zoom * 100)}%";
+        Scale.ToolTip = Continuous ? "너비 맞춤 (0 / W)" : "화면 맞춤 (0)";
         Active(Pair, _two);
         Active(Film, _thumbnails);
         Active(StyleButton, Preferences.IsVisible);
@@ -39,8 +50,8 @@ internal partial class ReadingView
         bool marked = _state.Marks.Any(OnSpread);
         Ribbon.Fill = marked ? _colors.Accent : Brushes.Transparent;
         Active(MarkButton, marked);
-        Minus.IsEnabled = _text ? OptionsNow.FontSize > 12 : _zoom > 0.5;
-        Plus.IsEnabled = _text ? OptionsNow.FontSize < 36 : _zoom < 4;
+        Minus.IsEnabled = _text ? OptionsNow.FontSize > 12 : zoom > 0.5;
+        Plus.IsEnabled = _text ? OptionsNow.FontSize < 36 : zoom < 4;
         Strip.Visibility = Visible(_thumbnails);
         PositionBar();
     }
@@ -257,6 +268,13 @@ internal partial class ReadingView
         }
         Row(_text ? "종이" : "배경", ("기본", "AutoPaper", s.Paper == Paper.Auto), ("흰색", "White", s.Paper == Paper.White),
             ("미색", "Ivory", s.Paper == Paper.Ivory), ("검정", "Black", s.Paper == Paper.Black));
+        if (IsPdf)
+        {
+            Row("PDF 보기", ("페이지", "Paged", !Continuous), ("연속 스크롤", "Continuous", Continuous));
+            if (Continuous) return;
+            Row("휠로 넘김", ("1칸", "Wheel1", s.PdfWheelNotches == 1), ("2칸", "Wheel2", s.PdfWheelNotches == 2),
+                ("3칸", "Wheel3", s.PdfWheelNotches == 3), ("끔", "Wheel0", s.PdfWheelNotches == 0));
+        }
         Row("쪽 보기", ("자동", "AutoPages", s.Mode == PageMode.Auto), ("한 쪽", "Single", s.Mode == PageMode.Single),
             ("두 쪽", "Double", s.Mode == PageMode.Double));
         Row("두 쪽 묶기", ("1 / 2–3 / 4–5", "CoverAlone", !s.PairFromFirst), ("1–2 / 3–4 / 5–6", "PairFirst", s.PairFromFirst));
@@ -268,6 +286,11 @@ internal partial class ReadingView
     private async Task Change(ReadingStyle style)
     {
         var previous = OptionsNow;
+        if (_pressed != null)
+        {
+            _pressed = null;
+            Stage.ReleaseMouseCapture();
+        }
         _state.Style = style.Checked();
         if (OptionsNow.Paper != previous.Paper) ApplyInk();
         if (Preferences.IsVisible) BuildOptions();
@@ -285,15 +308,21 @@ internal partial class ReadingView
     public async Task Command(string action)
     {
         if (_closed || !_started || !CanTurn) return;
+        _pageWheel.Reset();
         var s = OptionsNow;
         switch (action)
         {
             case "TurnLeft" or "Previous": await Turn(s.Reverse ? 1 : -1); break;
             case "TurnRight" or "Next": await Turn(s.Reverse ? -1 : 1); break;
+            case "PageBack" when Continuous: PdfFlow.PageUp(); break;
+            case "PageNext" or "Play" when Continuous: PdfFlow.PageDown(); break;
             case "PreviousPage" or "PageBack": await Turn(-1); break;
             case "NextPage" or "PageNext" or "Play": await Turn(1); break;
             case var _ when Count == 0: return;
-            case "First" or "Last": await Go(action == "First" ? 0 : Count - 1, remember: true); break;
+            case "First" or "Last":
+                await Go(action == "First" ? 0 : Count - 1, remember: true,
+                    anchor: Continuous && action == "Last" ? PdfScrollSurface.EndOf(Count - 1) : null);
+                break;
             case "Return" when _return is { } point:
                 _return = null; await Go(PageOf(point), anchor: point); break;
             case "Bookmark" or "Bookmarks":
@@ -335,7 +364,16 @@ internal partial class ReadingView
                 if (_thumbnails) await DrawStrip(_load.Token);
                 break;
             case "Full" when Window.GetWindow(this) is MainWindow w: await w.Execute("Full"); break;
+            case "Wheel0" or "Wheel1" or "Wheel2" or "Wheel3" when IsPdf:
+                _state.Style = s with { PdfWheelNotches = action[^1] - '0' };
+                if (Preferences.IsVisible) BuildOptions();
+                break;
             case "Larger" or "Smaller" or "Fit" or "Width" or "Actual" when !_text:
+                if (Continuous)
+                {
+                    ScrollZoom(action switch { "Larger" => PdfFlow.Zoom * 1.2, "Smaller" => PdfFlow.Zoom / 1.2, _ => 1 });
+                    break;
+                }
                 _zoom = action switch { "Larger" => Math.Min(4, _zoom * 1.2), "Smaller" => Math.Max(.5, _zoom / 1.2),
                     "Width" => Math.Clamp(ActualWidth / Math.Max(1, Surface.LayoutWidth) * _zoom, .5, 4), _ => 1 };
                 _edge = Edge();
@@ -344,12 +382,14 @@ internal partial class ReadingView
             default:
                 var style = action switch
                 {
-                    "Pair" or "Comics" => s with { Mode = _two ? PageMode.Single : PageMode.Double },
-                    "CoverAlone" or "PairFirst" => s with { Mode = PageMode.Double, PairFromFirst = action == "PairFirst" },
+                    "ToggleScroll" when IsPdf => s with { PdfScroll = !s.PdfScroll },
+                    "Paged" or "Continuous" when IsPdf => s with { PdfScroll = action == "Continuous" },
+                    "Pair" or "Comics" => s with { PdfScroll = false, Mode = _two ? PageMode.Single : PageMode.Double },
+                    "CoverAlone" or "PairFirst" => s with { PdfScroll = false, Mode = PageMode.Double, PairFromFirst = action == "PairFirst" },
                     "SeparateWide" or "KeepPairs" => s with { SeparateWide = action == "SeparateWide" },
-                    "AutoPages" => s with { Mode = PageMode.Auto },
-                    "Single" => s with { Mode = PageMode.Single },
-                    "Double" => s with { Mode = PageMode.Double },
+                    "AutoPages" => s with { PdfScroll = false, Mode = PageMode.Auto },
+                    "Single" => s with { PdfScroll = false, Mode = PageMode.Single },
+                    "Double" => s with { PdfScroll = false, Mode = PageMode.Double },
                     "Smaller" or "Larger" => s with { FontSize = s.FontSize + (action == "Larger" ? 1 : -1) },
                     "Sans" or "Serif" or "Publisher" => s with { Font = Enum.Parse<ReadingFont>(action) },
                     "Justify" or "AlignLeft" => s with { Justify = action == "Justify" },
@@ -378,11 +418,23 @@ internal partial class ReadingView
         return Task.CompletedTask;
     }
 
+    private FrameworkElement Stage => Continuous ? PdfFlow : Surface;
+
     private void Motion(object sender, MouseEventArgs e)
     {
         if (_closed || Count < 1) return;
-        var p = e.GetPosition(Surface);
+        var p = e.GetPosition(Stage);
         if (_scrubbing) { Scrub(e.GetPosition(Progress).X); return; }
+        if (Continuous)
+        {
+            if (_pressed is { } origin && e.LeftButton == MouseButtonState.Pressed)
+            {
+                var offset = _pan - (p - origin);
+                PdfFlow.ScrollTo(offset.X, offset.Y);
+            }
+            else ShowTools();
+            return;
+        }
         if (_pressed is { } start && Surface.Pannable && e.LeftButton == MouseButtonState.Pressed)
         {
             Surface.Pan(_pan + (p - start));
@@ -405,6 +457,7 @@ internal partial class ReadingView
     private void Press(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left || !CanTurn || _closed) return;
+        _pageWheel.Reset();
         if (Progress.IsMouseOver)
         {
             _scrubbing = Progress.CaptureMouse();
@@ -412,11 +465,11 @@ internal partial class ReadingView
             e.Handled = true;
             return;
         }
-        if (!Surface.IsMouseOver) return;
+        if (!Stage.IsMouseOver) return;
         if (Dismiss()) { e.Handled = true; return; }
-        _pressed = e.GetPosition(Surface);
-        _pan = Surface.Offset;
-        Surface.CaptureMouse();
+        _pressed = e.GetPosition(Stage);
+        _pan = Continuous ? new Vector(PdfFlow.HorizontalOffset, PdfFlow.VerticalOffset) : Surface.Offset;
+        Stage.CaptureMouse();
         e.Handled = true;
         Focus();
     }
@@ -434,10 +487,19 @@ internal partial class ReadingView
         }
         if (_pressed is not { } start) return;
         _pressed = null;
-        Surface.ReleaseMouseCapture();
+        Stage.ReleaseMouseCapture();
         e.Handled = true;
-        var p = e.GetPosition(Surface);
+        var p = e.GetPosition(Stage);
         var delta = p - start;
+        if (Continuous)
+        {
+            if (delta.Length < 7)
+            {
+                if (Chrome.IsVisible) HideTools(true);
+                else ShowTools();
+            }
+            return;
+        }
         if (Math.Abs(delta.X) > 50 && Math.Abs(delta.X) > Math.Abs(delta.Y) && !Surface.Pannable)
             await Command(delta.X < 0 ? "Next" : "Previous");
         else if (delta.Length < 7)
@@ -456,9 +518,23 @@ internal partial class ReadingView
 
     private async void Wheel(object sender, MouseWheelEventArgs e)
     {
-        if (_closed || !CanTurn || Preferences.IsMouseOver || Aside.IsMouseOver) return;
+        if (_closed || !CanTurn || Preferences.IsMouseOver || Aside.IsMouseOver)
+        {
+            _pageWheel.Reset();
+            return;
+        }
         e.Handled = true;
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) await Command(e.Delta > 0 ? "Larger" : "Smaller");
-        else await Turn(e.Delta > 0 ? -1 : 1);
+        if (e.Delta == 0) return;
+        var modifiers = (Window.GetWindow(this) as MainWindow)?.ReadModifiers() ?? Keyboard.Modifiers;
+        if (Continuous)
+        {
+            double steps = e.Delta / 120d;
+            if (modifiers.HasFlag(ModifierKeys.Control))
+                ScrollZoom(PdfFlow.Zoom * Math.Pow(1.2, Math.Clamp(steps, -1, 1)), e.GetPosition(PdfFlow));
+            else PdfFlow.Wheel(steps, modifiers.HasFlag(ModifierKeys.Shift));
+        }
+        else if (modifiers.HasFlag(ModifierKeys.Control)) await Command(e.Delta > 0 ? "Larger" : "Smaller");
+        else if (!IsPdf || _pageWheel.Accept(e.Delta, e.Timestamp, OptionsNow.PdfWheelNotches))
+            await Turn(e.Delta > 0 ? -1 : 1);
     }
 }

@@ -32,6 +32,8 @@ internal sealed record ReadingStyle
     public bool Animate { get; init; } = true;
     public Paper Paper { get; init; }
     public PageMode Mode { get; init; }
+    public int PdfWheelNotches { get; init; } = 2;
+    public bool PdfScroll { get; init; }
 
     internal ReadingStyle Checked() => this with
     {
@@ -40,6 +42,7 @@ internal sealed record ReadingStyle
         Margin = Math.Clamp(Margin, 0, 2),
         Font = Enum.IsDefined(Font) ? Font : ReadingFont.Sans,
         Paper = Enum.IsDefined(Paper) ? Paper : Paper.Auto,
+        PdfWheelNotches = PdfWheelNotches is >= 0 and <= 3 ? PdfWheelNotches : 2,
         Mode = Enum.IsDefined(Mode) ? Mode : PageMode.Default
     };
 }

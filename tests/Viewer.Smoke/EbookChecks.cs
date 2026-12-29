@@ -230,6 +230,7 @@ internal static partial class Program
                 $"EPUB opens at the cover of a {reader.Count}-page book");
             Check(Math.Abs(reader.Surface.FirstRect.Left - reader.Surface.ActualWidth / 2) < 0.1,
                 "EPUB starts in two-page mode with a reserved left slot for the cover");
+            Check(reader.ScrollMode.Visibility == Visibility.Collapsed, "EPUB has no PDF scroll mode");
             Check(reader.Author.Text == "모아뷰" && reader.BookTitle.Text == "여백의 기록", "EPUB metadata");
             await Snap("01-cover");
             Press(w, Key.Right);
@@ -392,6 +393,11 @@ internal static partial class Program
                 "Reading right to left moves the final PDF leaf to the right slot");
             await reader.Command("PairFirst");
             Check(reader.Index == 5 && reader.Spread.First == 4 && reader.Surface.Paired, "PDF regroup keeps selected page");
+            await reader.Command("ToggleScroll");
+            Check(reader.Continuous && reader.PdfFlow.HasImage(5) && reader.Index == 5,
+                "Continuous scroll reads a PDF inside a ZIP");
+            await reader.Command("ToggleScroll");
+            Check(reader.Surface.Paired && reader.Spread.First == 4, "Restore the nested PDF spread");
             await w.Execute("Escape");
             Check(w.Workspace == items && items.Search.Text == "스케치", "Return to filtered ZIP list");
             items.Search.Text = ".epub";
@@ -405,6 +411,7 @@ internal static partial class Program
             await album.Command("Spread");
             reader = (ReadingView)w.Workspace!;
             Check(reader.Count == 8 && reader.Index == 0 && !reader.Surface.Paired, "CBZ cover is single");
+            Check(reader.ScrollMode.Visibility == Visibility.Collapsed, "Comic spread has no PDF scroll mode");
             await reader.Command("SeparateWide");
             await reader.Command("Next");
             await Task.Delay(490);

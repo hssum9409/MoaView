@@ -129,6 +129,7 @@ internal static partial class Program
                 else if (args is ["--organize"]) await VerifyOrganizer(window);
                 else if (args is ["--books"]) await VerifyBooks(window);
                 else if (args is ["--ebooks"]) await VerifyEbooks(window);
+                else if (args is ["--pdf-scroll"]) await VerifyPdfScrolling(window);
                 else if (args is ["--photos"]) await VerifyPhotoTools(window);
                 else if (args is ["--associations"]) await VerifyAssociations(window);
                 else if (args is ["--association-audit"]) await VerifyAssociationStatus(window);

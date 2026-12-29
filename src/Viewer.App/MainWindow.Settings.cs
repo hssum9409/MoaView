@@ -392,9 +392,19 @@ public partial class MainWindow
         if (e.OriginalSource is CheckBox && k == Key.Space) return;
         if (FolderList.IsKeyboardFocusWithin && k is Key.Up or Key.Down or Key.Home or Key.End or Key.PageDown or Key.PageUp) return;
         if (e.OriginalSource is ListBoxItem && k is Key.Up or Key.Down or Key.Home or Key.End) return;
-        if (!_shortcuts.TryGetValue(key, out var action)) return;
+        if (!_shortcuts.TryGetValue(key, out var action))
+        {
+            if (Workspace is ReadingView { Continuous: true } pdf && modifiers == ModifierKeys.None && k is Key.Up or Key.Down)
+            {
+                if (k == Key.Up) pdf.PdfFlow.LineUp();
+                else pdf.PdfFlow.LineDown();
+                e.Handled = true;
+            }
+            return;
+        }
         e.Handled = true;
-        if (e.IsRepeat && action is not ("Previous" or "Next" or "Back5" or "Forward5" or "Larger" or "Smaller" or "Step" or "StepBack")) return;
+        if (e.IsRepeat && action is not ("Previous" or "Next" or "Back5" or "Forward5" or "Larger" or "Smaller" or "Step" or "StepBack") &&
+            !(Workspace is ReadingView { Continuous: true } && action is "PageBack" or "PageNext")) return;
         await Execute(action);
     }
 }

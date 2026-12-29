@@ -9,7 +9,7 @@ internal static class BookSamples
     private const string EpubAuthor = "모아뷰";
     private const string CoverHref = "images/front%20cover.png";
 
-    internal static byte[] Pdf(int pages = 6)
+    internal static byte[] Pdf(int pages = 6, int? landscapePage = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pages, 1);
         var offsets = new long[checked(5 + 2 * pages)];
@@ -32,7 +32,7 @@ internal static class BookSamples
 
         for (int i = 0; i < pages; i++)
         {
-            bool wide = pages > 1 && i == pages - 1;
+            bool wide = pages > 1 && i == (landscapePage ?? pages - 1);
             var (width, height) = wide ? (842, 595) : (595, 842);
             int pageId = 5 + 2 * i;
             string art = PdfPage(i, pages, width, height, wide);
